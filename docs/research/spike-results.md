@@ -899,6 +899,11 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
     - Save a Copy opened the Windows save dialog suggesting "simple-text (edited)".
   - **Not driven:** saving through that dialog to the end. Windows 11's save dialog shows its file name and Save button in a form this script could not operate. The write itself is `SafeFile`, which the tests cover.
   - **Start-up timings were not settled locally:** the machine was saturated by other work. Today's build seemed slower to reach the window when given a file, and faster without one; nothing that runs before the window differs with a file. CI's clean runners are the measure.
+- **CI at `0f4986a`** (CI run 43209464982, Package run 43209465280): every job passed.
+  - **Tests:** all 143 ran on each OS. 140 passed on Windows; 139 on macOS and Linux, which also skip the Windows-only print test. So the page operations, `SafeFile`, outline and the rest pass on all three.
+  - **No start-up regression:** the window came in 73–81 ms (Windows NativeAOT folder), 68–121 ms (the .deb on five releases) and 149–283 ms (MSIX), the same as before. The slow local runs were the machine's load.
+  - **Every package** searched 2,000 pages in 1.8–3.3 s, drew the match and selected the page's text. The network check passed, and the glibc floor stayed at 2.34.
+  - The AppImage's first launch took 3.4 s to the window, over 3 s again (finding 48).
 
 ### Fuzz tests, and a weekly audit
 - **`FuzzTests`, using a fixed seed** so every run tries the same cases:
