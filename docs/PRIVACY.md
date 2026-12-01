@@ -1,0 +1,42 @@
+# Privacy statement (draft)
+
+> **Draft for the maintainer** (Windows release plan, item 10). The Microsoft Store asks for a privacy statement at a web address. Publish this one once it is reviewed and the product has its name; until then it describes the working-name builds. Each statement below is checked against the code, as noted in brackets, and must be checked again whenever the code changes.
+
+**Alpha PDF Suite (working name) collects no information about you, and sends nothing anywhere.**
+
+## What the app does with your documents
+
+- **They stay on your computer.** Documents are opened, shown, searched, printed, changed and saved on your computer, in two of the app's own processes. Nothing is uploaded. [The CI network check: the app and its worker make no network connection while reading; on Windows on every push, on Linux weekly. Saving and printing use local files and the printer only.]
+- **The app never changes a file you opened** unless you save over it yourself. Changes stay in memory until you choose Save a Copy, and saving writes a new file by default. [Decisions for review, Q7 and Q8.]
+
+## What the app stores
+
+- **A list of recently opened documents:** their names and locations, at most 10, kept so Open Recent can show them. It is stored in your user profile's application data folder, and nowhere else. Clear recent history, in the Open Recent menu, removes it. [`RecentFiles`; on Windows `%APPDATA%\PDF Suite (spike)\recent-files.json`, or the package's own copy of that folder when installed from the MSIX.]
+- **Nothing else.** No usage statistics, no crash reports, no identifiers, no account.
+
+## What goes into documents you save
+
+Some changes you make are saved inside the document, where anyone you share it with can read them:
+- **Comments:** their text, the date and time they were made, in UTC, and their colour. The app does not add your name to comments. [Q16.]
+- **Document details**, if you edit them: title, author, subject and keywords, and the date of the change, in UTC. [Q19.]
+
+The app tells you this where you make these changes.
+
+## Network use
+
+The app does not use the network. These open your web browser, and only when you choose them:
+- Help, Report a Bug;
+- Help, Report a Security Vulnerability;
+- About, Source Code, Security Policy or Report a Bug.
+
+From then on, the website's own privacy terms apply.
+
+## Third parties
+
+The app includes PDFium, qpdf, Avalonia, SkiaSharp, HarfBuzz and the .NET runtime. Each runs inside the app, and none of them sends data. [Dependency inventory §3: the telemetry found in development tools, and how it is turned off. None of it ships in the app.]
+
+If you install the app from the Microsoft Store, Microsoft's privacy statement covers the Store itself: installing, updating and licensing.
+
+## Contact
+
+*To be added by the maintainer:* who to contact about privacy.

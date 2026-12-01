@@ -1009,7 +1009,16 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - A portable ZIP is built, and launched from on a fresh runner.
   - CI also opens a PDF through the registration, as "Open with" does, using `tools/package/activate-for-file.ps1`; that is reported, not yet required. Locally, the script compiled, and the activation manager refused a made-up app, as it should.
 - **Evidence (Windows), through UI Automation:** the menu bar listed File, Edit, View, Document, Annotate and Help, each with its items; Undo and Redo were unavailable until Document, Rotate Right turned page 1, after which Undo was available. Help, About showed "Version 0.1.0, local build", "PDFium (chromium/8111) · qpdf 12.4.2 · .NET 10.0.14 · Avalonia 12.1.4" and its six buttons. The local build's executables showed their file details. All 182 tests passed or were skipped as expected.
-- **Not yet checked:** the PDF handler and the portable ZIP, until CI runs with the next push; access keys with the keyboard (the script sends no keystrokes).
+- **Not yet checked:** access keys with the keyboard (the script sends no keystrokes).
+- **CI at `ca0a3c8`** (CI run 46713673654, Package run 46713673822): **both runs passed**, the first fully green pair since `0f4986a`. On a push, the macOS and Linux packages were skipped, as Q25 intends.
+  - **Tests:** passed on Windows and Ubuntu.
+  - **File details:** the NativeAOT executables carry them: "Alpha PDF Suite (working name) 0.1.0", and the worker's "Alpha PDF Suite document engine", with the copyright.
+  - **The portable ZIP:** 25.2 MB. Unpacked on a fresh runner, the app opened, rendered, searched 2,000 pages in 3.7 s and selected text: the window in 104–123 ms.
+  - **The PDF handler:** the installed package registers .pdf. Opening a PDF through it failed: Windows said "This app does not support the contract specified or is not installed". The activation manager used serves UWP contracts, not full-trust desktop apps. The check now opens the file through the package's registered file class, as "Open with" does.
+  - **The MSIX:** installed and launched, the window in 164–264 ms, 59.9 MB on disk.
+- **Added after it:**
+  - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
+  - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
 ### CI at `518d9ce` (2026-12-01): every test on every OS; packages hit by GitHub and Ubuntu outages
 - **Tests (CI run 46664955989): all passed on Windows, macOS and Ubuntu.** macOS got a runner this time, so the thumbnails, comments, document details and merge are now tested on all three OSes.

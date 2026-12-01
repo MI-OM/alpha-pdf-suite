@@ -81,6 +81,12 @@ jobs:
         shell: pwsh
         run: ./tools/package/smoke-test.ps1 -Label 'MSIX installed' -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture packages/large-2000-pages.pdf
 
+      # PRD §9 on every push (Windows release plan, item 9): reading makes no network request. The Linux
+      # check under strace now runs weekly with the Linux packages (Q25).
+      - name: No network use while reading (Windows)
+        shell: pwsh
+        run: ./tools/package/network-check.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture packages/large-2000-pages.pdf
+
       # Windows release plan, item 8: the portable ZIP runs from wherever it is unpacked, with nothing installed.
       - name: Launch from the portable ZIP
         shell: pwsh

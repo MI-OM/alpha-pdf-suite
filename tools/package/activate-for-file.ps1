@@ -3,16 +3,22 @@
   Opens a file with an installed packaged app, as "Open with" does (Windows release plan, item 6).
 
 .DESCRIPTION
-  Uses IApplicationActivationManager.ActivateForFile, which goes through the package's file type
-  registration rather than its execution alias. Reports whether the app started with the file's path;
-  any problem is a warning, not a failure, until this has been seen to work on the CI runners.
+  Windows registers a packaged desktop app's file types under a class of its own (a ProgID such as
+  "AppX4f…") listed in the file type's OpenWithProgids, with the app's AppUserModelID beside it.
+  "Open with" runs the file through that class. This does the same with ShellExecuteEx, naming the
+  class, then reports whether the app started with the file's path. IApplicationActivationManager's
+  ActivateForFile cannot be used: it serves UWP contracts, and Windows refuses it for full-trust
+  desktop apps ("This app does not support the contract specified"; CI at ca0a3c8).
+
+  Any problem is a warning, not a failure, until this has been seen to work on the CI runners.
 
 .EXAMPLE
   pwsh tools/package/activate-for-file.ps1 -AppUserModelId 'PdfSuite.Spike_abc123!App' -File C:\docs\a.pdf
 #>
 param(
     [Parameter(Mandatory)] [string] $AppUserModelId,
-    [Parameter(Mandatory)] [string] $File
+    [Parameter(Mandatory)] [string] $File,
+    [string] $Extension = '.pdf'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -20,77 +26,81 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 
-public static class FileActivation
+public static class ShellOpen
 {
-    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IApplicationActivationManager
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShellExecuteInfo
     {
-        [PreserveSig] int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId, [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint processId);
-        [PreserveSig] int ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId, IntPtr itemArray, [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint processId);
-        [PreserveSig] int ActivateForProtocol([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId, IntPtr itemArray, out uint processId);
+        public int Size;
+        public uint Mask;
+        public IntPtr Window;
+        public string Verb;
+        public string File;
+        public string Parameters;
+        public string Directory;
+        public int Show;
+        public IntPtr InstanceApp;
+        public IntPtr IdList;
+        public string Class;
+        public IntPtr ClassKey;
+        public uint HotKey;
+        public IntPtr IconOrMonitor;
+        public IntPtr Process;
     }
 
-    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
-    private class ApplicationActivationManager
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool ShellExecuteExW(ref ShellExecuteInfo info);
+
+    // Opens the file through the named class, as "Open with" does.
+    public static void OpenWithClass(string path, string progId)
     {
-    }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    private static extern void SHCreateItemFromParsingName(string path, IntPtr bindContext, ref Guid riid, out IntPtr item);
-
-    [DllImport("shell32.dll", PreserveSig = false)]
-    private static extern void SHCreateShellItemArrayFromShellItem(IntPtr item, ref Guid riid, out IntPtr array);
-
-    public static uint Activate(string appUserModelId, string path)
-    {
-        Guid shellItem = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe");
-        Guid shellItemArray = new Guid("b63ea76d-1f85-456f-a19c-48159efa858b");
-        IntPtr item;
-        IntPtr array;
-        SHCreateItemFromParsingName(path, IntPtr.Zero, ref shellItem, out item);
-        try
+        const uint ClassName = 0x1, NoUi = 0x400;
+        var info = new ShellExecuteInfo
         {
-            SHCreateShellItemArrayFromShellItem(item, ref shellItemArray, out array);
-        }
-        finally
+            Size = Marshal.SizeOf(typeof(ShellExecuteInfo)),
+            Mask = ClassName | NoUi,
+            Verb = "open",
+            File = path,
+            Class = progId,
+            Show = 1,
+        };
+        if (!ShellExecuteExW(ref info))
         {
-            Marshal.Release(item);
-        }
-
-        try
-        {
-            var manager = (IApplicationActivationManager)new ApplicationActivationManager();
-            uint processId;
-            int result = manager.ActivateForFile(appUserModelId, array, "open", out processId);
-            if (result < 0)
-            {
-                Marshal.ThrowExceptionForHR(result);
-            }
-
-            return processId;
-        }
-        finally
-        {
-            Marshal.Release(array);
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         }
     }
 }
 '@
 
 try {
-    $processId = [FileActivation]::Activate($AppUserModelId, $File)
-    Start-Sleep -Seconds 5
-    $process = Get-CimInstance Win32_Process -Filter "ProcessId = $processId"
-    $leaf = Split-Path $File -Leaf
-    if ($process -and $process.CommandLine -like "*$leaf*") {
-        "::notice title=Opened through the PDF handler::$($process.Name) started with $leaf as its argument."
-    }
-    else {
-        "::warning title=Opened through the PDF handler::Process $processId started, but its command line does not name the file: $($process.CommandLine)"
+    # The package's class for this file type: listed for the type, and naming this app.
+    $progIds = (Get-Item "Registry::HKEY_CURRENT_USER\Software\Classes\$Extension\OpenWithProgids" -ErrorAction SilentlyContinue).Property
+    $progId = $progIds | Where-Object {
+        (Get-ItemProperty "Registry::HKEY_CURRENT_USER\Software\Classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $AppUserModelId
+    } | Select-Object -First 1
+    if (-not $progId) {
+        "::warning title=Opened through the PDF handler::No class for $Extension names $AppUserModelId under OpenWithProgids ($($progIds -join ', '))."
+        exit 0
     }
 
-    Stop-Process -Id $processId -ErrorAction SilentlyContinue
+    $before = @(Get-Process PdfSuite.App -ErrorAction SilentlyContinue | ForEach-Object Id)
+    [ShellOpen]::OpenWithClass((Resolve-Path $File).Path, $progId)
+    Start-Sleep -Seconds 8
+    $leaf = Split-Path $File -Leaf
+    $started = @(Get-CimInstance Win32_Process -Filter "Name = 'PdfSuite.App.exe'" | Where-Object { $before -notcontains $_.ProcessId })
+    $match = $started | Where-Object { $_.CommandLine -like "*$leaf*" } | Select-Object -First 1
+    if ($match) {
+        "::notice title=Opened through the PDF handler::Through $progId, the app started with $leaf as its argument."
+    }
+    elseif ($started) {
+        "::warning title=Opened through the PDF handler::The app started, but its command line does not name the file: $($started[0].CommandLine)"
+    }
+    else {
+        "::warning title=Opened through the PDF handler::No new app process after opening $leaf through $progId."
+    }
+
+    $started | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
 }
 catch {
-    "::warning title=Opened through the PDF handler::Activation failed: $($_.Exception.Message)"
+    "::warning title=Opened through the PDF handler::Opening failed: $($_.Exception.Message)"
 }
