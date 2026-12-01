@@ -50,7 +50,9 @@ internal sealed partial class MainWindow
             Item("_Copy", CopyAsync, Shortcuts.Gesture(Key.C), Open),
             Item("Select _All", () => _view.SelectAllOnPageAsync(), Shortcuts.Gesture(Key.A), Open),
             new Separator(),
-            Item("_Find…", Run(OpenSearch), Shortcuts.Gesture(Key.F), Open));
+            Item("_Find…", Run(OpenSearch), Shortcuts.Gesture(Key.F), Open),
+            new Separator(),
+            Item("Pre_ferences…", ShowPreferencesAsync));
 
         MenuItem view = Top("_View",
             Item("Zoom _In", Run(() => _view.SetZoom(_view.Zoom * 1.25)), Shortcuts.Gesture(Key.OemPlus), Open),
@@ -174,6 +176,30 @@ internal sealed partial class MainWindow
     }
 
     private Task ShowAboutAsync() => new AboutDialog(_view.Session).ShowDialog(this);
+
+    /// <summary>Edit, Preferences (Q31). Turning off the recent list clears it.</summary>
+    private async Task ShowPreferencesAsync()
+    {
+        void ClearRecent()
+        {
+            _recent.Clear();
+            FillRecentMenu();
+        }
+
+        if (!await new PreferencesDialog(_preferences, ClearRecent).ShowDialog<bool>(this))
+        {
+            return;
+        }
+
+        if (!_preferences.RememberRecent)
+        {
+            ClearRecent();
+        }
+
+        ShowBriefly(_preferences.Save()
+            ? "Preferences saved."
+            : "We couldn't save your preferences. They apply until you close the app.");
+    }
 
     /// <summary>Opens a web page in the reader's browser. The app itself makes no network request.</summary>
     private async Task OpenLinkAsync(Uri link)

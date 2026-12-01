@@ -70,15 +70,22 @@ public abstract record AnnotationEdit(int PageIndex);
 
 /// <summary>
 /// Adds a highlight, underline, squiggly underline or strikethrough over text: one rectangle per line,
-/// on the page as shown. <paramref name="Comment"/> is the reader's comment on it, if any.
+/// on the page as shown. <paramref name="Comment"/> is the reader's comment on it, if any;
+/// <paramref name="Author"/> the name they chose in Preferences, or empty for none.
 /// </summary>
-public sealed record AddTextMarkup(int PageIndex, AnnotationKind Kind, IReadOnlyList<PageRect> Lines, AnnotationColor Color, string Comment = "")
+public sealed record AddTextMarkup(int PageIndex, AnnotationKind Kind, IReadOnlyList<PageRect> Lines, AnnotationColor Color, string Comment = "", string Author = "")
     : AnnotationEdit(PageIndex);
 
-/// <summary>Adds a note (a sticky note) with its top-left corner at a point on the page as shown.</summary>
-public sealed record AddNote(int PageIndex, double X, double Y, AnnotationColor Color, string Comment)
+/// <summary>
+/// Adds a note (a sticky note) with its top-left corner at a point on the page as shown.
+/// <paramref name="Author"/> is the name the reader chose in Preferences, or empty for none.
+/// </summary>
+public sealed record AddNote(int PageIndex, double X, double Y, AnnotationColor Color, string Comment, string Author = "")
     : AnnotationEdit(PageIndex)
 {
+    /// <summary>The longest author name written, in characters.</summary>
+    public const int MaxAuthorLength = 200;
+
     /// <summary>The size of a note's icon on the page, in points.</summary>
     public const double IconSize = 20;
 }

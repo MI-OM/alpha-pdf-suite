@@ -163,7 +163,7 @@ internal sealed partial class MainWindow
         };
         string where = targets.Count == 1 ? $"page {targets[0].Page + 1}" : $"{targets.Count} pages";
         await ApplyAnnotationsAsync(
-            [.. targets.Select(t => (AnnotationEdit)new AddTextMarkup(t.Page, kind, t.Lines, color))],
+            [.. targets.Select(t => (AnnotationEdit)new AddTextMarkup(t.Page, kind, t.Lines, color, Author: _preferences.AuthorName))],
             $"{done} text on {where}. {Shortcuts.Label("Z")} undoes it.");
     }
 
@@ -185,7 +185,7 @@ internal sealed partial class MainWindow
             return;
         }
 
-        await ApplyAnnotationsAsync([new AddNote(page, x, y, _commentColour.For(AnnotationKind.Note), text.Trim())],
+        await ApplyAnnotationsAsync([new AddNote(page, x, y, _commentColour.For(AnnotationKind.Note), text.Trim(), _preferences.AuthorName)],
             $"Added a note on page {page + 1}. {Shortcuts.Label("Z")} undoes it.");
     }
 

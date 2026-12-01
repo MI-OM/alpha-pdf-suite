@@ -53,7 +53,7 @@ The alpha's own list is met in prototype. Of the remaining v1 work, these matter
 2. **Tabs** for several documents (Milestone 2). **Built 2026-12-01** (Q30).
 3. **Split PDF** (built 2026-12-01, Q28) and **export pages as images** (built 2026-12-01, Q29) (Milestone 3).
 4. **Drawing, shapes, text boxes and stamps** (Milestone 2).
-5. **Settings**, including the author name for comments, which is left out until a reader chooses one (Q16).
+5. **Settings**, including the author name for comments, which is left out until a reader chooses one (Q16). **Built 2026-12-01** as Preferences (Q31).
 
 Forms, OCR, redaction in the app, signatures and the command line stay in their milestones (4 and 5), as the roadmap orders them.
 

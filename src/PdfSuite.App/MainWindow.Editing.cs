@@ -574,7 +574,7 @@ internal sealed partial class MainWindow
             return null;
         }
 
-        if (path is not null)
+        if (path is not null && _preferences.RememberRecent)
         {
             _recent.Add(path);
             FillRecentMenu();

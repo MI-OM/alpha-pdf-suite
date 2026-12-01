@@ -11,13 +11,14 @@
 
 ## What the app stores
 
-- **A list of recently opened documents:** their names and locations, at most 10, kept so Open Recent can show them. It is stored in your user profile's application data folder, and nowhere else. Clear recent history, in the Open Recent menu, removes it. [`RecentFiles`; on Windows `%APPDATA%\PDF Suite (spike)\recent-files.json`, or the package's own copy of that folder when installed from the MSIX.]
+- **A list of recently opened documents,** unless you turn it off in Preferences: their names and locations, at most 10, kept so Open Recent can show them. It is stored in your user profile's application data folder, and nowhere else. Clear recent history, in the Open Recent menu, removes it. [`RecentFiles`; on Windows `%APPDATA%\PDF Suite (spike)\recent-files.json`, or the package's own copy of that folder when installed from the MSIX.]
+- **Your preferences:** your name for comments if you enter one, whether to remember recent documents, and the zoom documents open at, in the same folder. [`Preferences`; `preferences.json`.]
 - **Nothing else.** No usage statistics, no crash reports, no identifiers, no account.
 
 ## What goes into documents you save
 
 Some changes you make are saved inside the document, where anyone you share it with can read them:
-- **Comments:** their text, the date and time they were made, in UTC, and their colour. The app does not add your name to comments. [Q16.]
+- **Comments:** their text, the date and time they were made, in UTC, and their colour. Your name is added only if you enter one in Preferences. [Q16, Q31.]
 - **Document details**, if you edit them: title, author, subject and keywords, and the date of the change, in UTC. [Q19.]
 
 The app tells you this where you make these changes.

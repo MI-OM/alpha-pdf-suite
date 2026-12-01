@@ -216,7 +216,7 @@ public sealed class AnnotationTests
         using (DocumentSession session = await DocumentSession.OpenAsync(start, encrypted, "user-pass", Ct))
         {
             annotated = await session.EditAnnotationsAsync(
-                [new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow), new AddNote(1, 30, 40, AnnotationColor.Blue, "On page 2")], Ct);
+                [new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow, Author: "Marker"), new AddNote(1, 30, 40, AnnotationColor.Blue, "On page 2", "Reviewer")], Ct);
         }
 
         Assert.True(QpdfStructure.IsEncrypted(annotated));
@@ -233,7 +233,8 @@ public sealed class AnnotationTests
             Assert.NotNull(highlight.Modified);
 
             PageAnnotation note = listed[1];
-            Assert.Equal((1, AnnotationKind.Note, "Text", "On page 2"), (note.PageIndex, note.Kind, note.Subtype, note.Contents));
+            Assert.Equal((1, AnnotationKind.Note, "Text", "On page 2", "Reviewer"), (note.PageIndex, note.Kind, note.Subtype, note.Contents, note.Author));
+            Assert.Equal("Marker", highlight.Author);
             Assert.Equal(new PageRect(30, 40, 50, 60), Round(note.Bounds));
 
             byte[] removed = await session.EditAnnotationsAsync([new RemoveAnnotation(note.PageIndex, note.Index)], Ct);
@@ -322,6 +323,24 @@ public sealed class AnnotationTests
 
         Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 1, AnnotationColor.Red)));
         Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 2, AnnotationColor.Red)));
+    }
+
+    [Fact]
+    public void AnAuthor_IsWritten_OnlyWhenTheReaderChoseOne()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+        byte[] result = Apply(source,
+            new AddNote(0, 10, 10, AnnotationColor.Yellow, "Signed", "  Ada Reviewer  "),
+            new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow),
+            new AddNote(0, 40, 10, AnnotationColor.Yellow, "Long", new string('n', 500)));
+
+        IReadOnlyList<QpdfAnnotation> listed = QpdfAnnotations.List(result);
+        Assert.Equal("Ada Reviewer", listed[0].Author);
+        Assert.Equal(string.Empty, listed[1].Author);
+        Assert.Equal(AddNote.MaxAuthorLength, listed[2].Author.Length);
+        using QpdfEdit edit = QpdfEdit.Open(result);
+        Assert.False(edit.Has(edit.Items(edit.Get(edit.Page(0), "/Annots"))[1], "/T"));
     }
 
     [Fact]

@@ -50,6 +50,22 @@ internal sealed partial class MainWindow
         _tabs.Add(tab);
         _activeTab = null;
         ShowTab(tab);
+
+        // A new document opens at the zoom chosen in Preferences, at the top of its first page.
+        switch (_preferences.DefaultZoom)
+        {
+            case DefaultZoom.FitWidth:
+                _view.FitWidth();
+                break;
+            case DefaultZoom.FitPage:
+                _view.FitPage();
+                break;
+            default:
+                _view.SetZoom(1);
+                break;
+        }
+
+        _view.ScrollToPage(0);
     }
 
     /// <summary>Shows a tab: its document, place, zoom, history and panels.</summary>

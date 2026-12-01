@@ -22,8 +22,8 @@ public sealed record QpdfAnnotation(
 /// - Every annotation written has an appearance stream, so every viewer draws it the same way
 ///   (ISO 32000-2 §12.5.5 requires one), and nothing depends on a viewer generating it.
 /// - Highlights multiply with the page, so the text under them stays readable.
-/// - No author (/T) is written: the app does not know the reader's name and does not guess it from
-///   the operating system (decisions for review, Q16). Dates are written in UTC (Q16).
+/// - No author (/T) is written unless the reader chose a name in Preferences: the app does not guess
+///   it from the operating system (decisions for review, Q16 and Q31). Dates are written in UTC (Q16).
 /// - The output is a complete new file that keeps the document's encryption, as page operations are.
 /// </summary>
 public static class QpdfAnnotations
@@ -191,7 +191,7 @@ public static class QpdfAnnotations
 
         AnnotationColor c = markup.Color;
         var bounds = Bounds(quads.SelectMany(q => new[] { q.UpperLeft, q.UpperRight, q.LowerLeft, q.LowerRight }));
-        QpdfObject annotation = Annotation(edit, page, subtype, bounds, c, markup.Comment, date);
+        QpdfObject annotation = Annotation(edit, page, subtype, bounds, c, markup.Comment, markup.Author, date);
         QpdfObject quadPoints = edit.NewArray();
         foreach (Quad q in quads)
         {
@@ -328,7 +328,7 @@ public static class QpdfAnnotations
         var (left, bottom, right, top) = geometry.ToPage(new PageRect(x, y, x + NoteSize, y + NoteSize));
         var bounds = (left, bottom, right, top);
 
-        QpdfObject annotation = Annotation(edit, page, "/Text", bounds, note.Color, note.Comment, date);
+        QpdfObject annotation = Annotation(edit, page, "/Text", bounds, note.Color, note.Comment, note.Author, date);
         edit.Set(annotation, "/Name", edit.NewName("/Note"));
         edit.Set(annotation, "/Open", edit.NewBoolean(false));
         SetNoteAppearance(edit, annotation, geometry, note.Color);
@@ -358,7 +358,7 @@ public static class QpdfAnnotations
     }
 
     // The entries every annotation written here has.
-    private static QpdfObject Annotation(QpdfEdit edit, QpdfObject page, string subtype, (double Left, double Bottom, double Right, double Top) rect, AnnotationColor color, string comment, string date)
+    private static QpdfObject Annotation(QpdfEdit edit, QpdfObject page, string subtype, (double Left, double Bottom, double Right, double Top) rect, AnnotationColor color, string comment, string author, string date)
     {
         QpdfObject annotation = edit.NewDictionary();
         edit.Set(annotation, "/Type", edit.NewName("/Annot"));
@@ -375,6 +375,13 @@ public static class QpdfAnnotations
         if (comment.Length > 0)
         {
             edit.Set(annotation, "/Contents", edit.NewText(Limit(comment)));
+        }
+
+        // Only a name the reader chose in Preferences; none is guessed (Q16).
+        string name = author.Trim();
+        if (name.Length > 0)
+        {
+            edit.Set(annotation, "/T", edit.NewText(name.Length <= AddNote.MaxAuthorLength ? name : name[..AddNote.MaxAuthorLength]));
         }
 
         return edit.MakeIndirect(annotation);

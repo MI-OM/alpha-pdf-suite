@@ -29,6 +29,7 @@ internal sealed partial class MainWindow : Window
     private readonly DocumentTabsBar _tabsBar;
     private readonly TabControl _sidebar;
     private readonly RecentFiles _recent = new(RecentFiles.DefaultDirectory());
+    private readonly Preferences _preferences = Preferences.Load(RecentFiles.DefaultDirectory());
     private string _documentName = string.Empty;
     private long _documentSize;
     private string? _message;
@@ -197,8 +198,8 @@ internal sealed partial class MainWindow : Window
 
         bool opened = await OpenAsync(data, Path.GetFileName(path), path);
 
-        // Smoke tests and benchmarks leave the list alone.
-        if (opened && !_options.SmokeTest && !_options.Benchmark)
+        // Smoke tests and benchmarks leave the list alone, as does a reader who turned it off.
+        if (opened && !_options.SmokeTest && !_options.Benchmark && _preferences.RememberRecent)
         {
             _recent.Add(path);
             FillRecentMenu();
@@ -257,7 +258,7 @@ internal sealed partial class MainWindow : Window
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
             string? local = files[0].TryGetLocalPath();
-            if (await OpenAsync(buffer.ToArray(), files[0].Name, local) && local is not null)
+            if (await OpenAsync(buffer.ToArray(), files[0].Name, local) && local is not null && _preferences.RememberRecent)
             {
                 _recent.Add(local);
                 FillRecentMenu();

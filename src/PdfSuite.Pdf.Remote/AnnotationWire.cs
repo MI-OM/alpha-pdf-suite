@@ -14,8 +14,8 @@ public static class AnnotationWire
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
     {
-        AddTextMarkup m => 4 + 24 + PayloadWriter.SizeOf(m.Comment) + 4 + (32 * m.Lines.Count),
-        AddNote n => 16 + 24 + PayloadWriter.SizeOf(n.Comment),
+        AddTextMarkup m => 4 + 24 + PayloadWriter.SizeOf(m.Comment) + PayloadWriter.SizeOf(m.Author) + 4 + (32 * m.Lines.Count),
+        AddNote n => 16 + 24 + PayloadWriter.SizeOf(n.Comment) + PayloadWriter.SizeOf(n.Author),
         SetAnnotationComment c => 4 + PayloadWriter.SizeOf(c.Comment),
         RemoveAnnotation => 4,
         SetAnnotationColor => 4 + 24,
@@ -36,6 +36,7 @@ public static class AnnotationWire
                     writer.WriteInt32((int)m.Kind);
                     WriteColor(ref writer, m.Color);
                     writer.WriteString(m.Comment);
+                    writer.WriteString(m.Author);
                     writer.WriteInt32(m.Lines.Count);
                     foreach (PageRect r in m.Lines)
                     {
@@ -50,6 +51,7 @@ public static class AnnotationWire
                     writer.WriteDouble(n.Y);
                     WriteColor(ref writer, n.Color);
                     writer.WriteString(n.Comment);
+                    writer.WriteString(n.Author);
                     break;
                 case SetAnnotationComment c:
                     writer.WriteInt32(SetCommentTag);
@@ -90,6 +92,7 @@ public static class AnnotationWire
                     var kind = (AnnotationKind)reader.ReadInt32();
                     AnnotationColor color = ReadColor(ref reader);
                     string comment = reader.ReadString() ?? string.Empty;
+                    string author = reader.ReadString() ?? string.Empty;
                     int lines = reader.ReadInt32();
                     if (lines is < 0 or > MaxLines)
                     {
@@ -102,11 +105,13 @@ public static class AnnotationWire
                         rects[l] = ReadRect(ref reader);
                     }
 
-                    edits.Add(new AddTextMarkup(page, kind, rects, color, comment));
+                    edits.Add(new AddTextMarkup(page, kind, rects, color, comment, author));
                     break;
                 case AddNoteTag:
                     double x = reader.ReadDouble(), y = reader.ReadDouble();
-                    edits.Add(new AddNote(page, x, y, ReadColor(ref reader), reader.ReadString() ?? string.Empty));
+                    AnnotationColor noteColor = ReadColor(ref reader);
+                    string noteComment = reader.ReadString() ?? string.Empty;
+                    edits.Add(new AddNote(page, x, y, noteColor, noteComment, reader.ReadString() ?? string.Empty));
                     break;
                 case SetCommentTag:
                     int index = reader.ReadInt32();

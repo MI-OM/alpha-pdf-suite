@@ -1020,6 +1020,17 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
   - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
+### Preferences (2026-12-01)
+- **Edit, Preferences…** (copy rules §14; decisions for review, Q31) holds only what is built:
+  - the reader's name on new comments, empty by default, so no name is written unless the reader enters one (Q16);
+  - whether Open Recent remembers documents: on by default; turning it off clears the list, and no open or save adds to it after;
+  - the zoom new documents open at: actual size by default, as before, or fit width, or fit page.
+- **The author name** reaches the document as each new comment's /T, trimmed, without control characters, at most 200 characters; through the worker, the edits now carry it.
+- **Storage:** `preferences.json` beside the recent list, in the same folder; a file that cannot be read gives the defaults, which change nothing.
+- **Evidence (Windows):**
+  - **1 new test and 1 extended:** an author written only when given, trimmed and cut to 200 characters, and none on a comment without one; and authors carried through the worker for a highlight and a note.
+  - **Through UI Automation:** in Preferences, "Test Reviewer" as the name, Fit width, and the recent list off, then Save: "Preferences saved.", `preferences.json` holding all three, and the recent list's file gone. A new highlight was listed as "Highlight on page 1: “Simple text page 1”. By Test Reviewer". Started again on outline.pdf, the app opened it at 120% (fit width) and did not add it to the recent list.
+
 ### Document tabs (Milestone 2, 2026-12-01)
 - **Documents open in tabs** (decisions for review, Q30). Opening adds a tab; opening a document already open shows its tab. Each tab keeps its own worker, its versions and undo history, and its zoom and place, which come back when it is shown again. The window holds the shown tab's state; switching stores it in the tab and loads the other.
 - **Unsaved changes:** a tab with them is marked "•", named "…, edited, not saved" for screen readers. Closing it asks "Save your changes?"; quitting asks for each such document in turn, the shown one first.
@@ -1032,6 +1043,7 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - The edited tab's × asked "Save your changes?"; Cancel kept it; Discard Changes closed it and showed outline.pdf.
   - A screenshot showed the strip: "simple-text.pdf •" with its ×, and "outline.pdf".
 - **CI at `f23cb97`** (export; CI run 46733564132, Package run 46733564133): both runs passed, the certification kit's job included.
+- **CI at `c09172b`** (tabs; CI run 46735321844, Package run 46735322233): both runs passed.
 
 ### Export pages as images (2026-12-01)
 - **File, Export Pages as Images…** (decisions for review, Q29) saves PNG images of all pages, the selected pages or the page in view, at 72, 150 or 300 dpi, into a folder the reader chooses. A preview gives the number and size of the images; no file is replaced; a partial failure says what was saved.

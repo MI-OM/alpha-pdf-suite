@@ -52,7 +52,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Print preview | v1 | Not started | The Windows 11 dialog says "This app doesn't support print preview" (spike finding 22) |
 | Printing | v1 | Prototyped (Windows) | Text prints as outlines, at about 1 s per page (finding 21) |
 | Tabs for several documents | v1 | Prototyped | Opening a document adds a tab; one already open is shown instead. Each tab keeps its own worker, versions, undo, zoom and place; unsaved tabs are marked and asked about on closing or quitting. Ctrl+Tab and Ctrl+Shift+Tab switch, Ctrl+W or Ctrl+F4 closes. Screen readers hear the strip as a list (Avalonia's tab strip) |
-| Recently opened files | v1 | Prototyped | Open Recent lists the last 10 documents, newest first; Clear recent history forgets them. Only paths are kept, in a local file (decisions for review, D8). A document that has gone gets the usual message and leaves the list. No setting to turn it off yet |
+| Recently opened files | v1 | Prototyped | Open Recent lists the last 10 documents, newest first; Clear recent history forgets them. Only paths are kept, in a local file (decisions for review, D8). A document that has gone gets the usual message and leaves the list. Preferences can turn it off, which clears it |
 | Password-protected documents | v1 | Prototyped | A password prompt (copy rules §6) that stays open after a wrong password and says so. The password is kept in memory only while the document is open, so a restarted worker can reopen it; it is never logged or saved (decisions for review, D2) |
 | Clear error messages | v1 | Prototyped | Messages for unreadable files and worker restarts, from the UI copy rules |
 
