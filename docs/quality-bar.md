@@ -40,6 +40,8 @@ A feature meets it only when all of these hold. They come from the project's own
 
 ## Order of work
 
+**Since 2026-12-01, Windows first** (decision Q25): `docs/windows-release-plan.md` sets the order. Windows release blockers come first, then the menu bar, tabs, split and export, and drawing tools. macOS and Linux printing, notarisation and the Linux LGPL work follow a Windows release. The list below is the order before that decision; its first five steps are done.
+
 Following the roadmap's priorities, P0 then P1 (roadmap, "Prioritization framework"):
 1. **Governance decisions** that only need judgement (Q2–Q6), so the Milestone 0 gate can close once the maintainer confirms.
 2. **Reproducible builds:** locked publish restores (ADR-0005 decision 5). This is supply-chain integrity, P0.

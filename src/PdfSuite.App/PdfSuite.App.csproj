@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- Windows shows this as the file description, for example in Task Manager. -->
+    <AssemblyTitle>Alpha PDF Suite (working name)</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--
@@ -11,6 +13,17 @@
     -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Beside the app in every build and package, and opened from About (copy rules §15). -->
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\NOTICE" Link="NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The commit a CI build came from, for About; a local build says so instead. -->
+  <ItemGroup Condition="'$(GITHUB_SHA)' != ''">
+    <AssemblyMetadata Include="BuildCommit" Value="$(GITHUB_SHA)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />

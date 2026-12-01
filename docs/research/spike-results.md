@@ -994,6 +994,23 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **Packages: every job passed.** Each package was built, and installed and launched on its OS: the MSIX, the DMG, the AppImage, and the .deb on Ubuntu 22.04, 24.04 and 26.04 and Debian 12 and 13. So the thumbnails and comments code starts and works in the shipped form on all three, though its tests did not run on macOS.
   - **Timings (NativeAOT, warm):** the window in 92–98 ms on Windows and Linux and 222–244 ms on macOS; the first page sharp in 178–639 ms; searching 2,000 pages in 2.4–3.8 s, then the match shown and the page's text selected. The glibc floor stayed at 2.34.
 
+### Windows first: the menu bar, About, and the Windows package (2026-12-01)
+- **The maintainer's decision (Q25):** Windows first. Every push now tests on Windows and Ubuntu and builds, installs and launches the Windows package. The macOS tests and the macOS and Linux packages run weekly and on request. `docs/windows-release-plan.md` lists what a Windows alpha needs, and who does each part.
+- **CI at `4a4d154`** (CI run 46701490676, Package run 46701491007), before that change:
+  - **Tests:** passed on Windows and Ubuntu; macOS got no runner again.
+  - **The independent viewer:** on Ubuntu, 178 tests passed and 4 were skipped (the 3 explicit probes and the Windows-only print test). So both Poppler tests ran, with `pdftoppm` 26.01.0, and passed. Poppler drew the saved highlight, strikethrough and note in their colours, and read the edited details from the information and the XMP. That meets the roadmap's independent-viewer criteria for comments (Milestone 2) and metadata (Milestone 3).
+  - **Packages:** the Windows and Linux packages built, and every Linux package installed and launched, the three Ubuntu releases included, now that apt retries. The macOS package got no runner.
+- **The menu bar:** File, Edit, View, Document, Annotate and Help, with access keys. Each item runs its toolbar button's code. Items that need a document are unavailable without one, worked out as each menu opens. Shortcuts are shown beside items, and Ctrl+O now opens a PDF.
+- **About** (Help, About): the version and build, the licence, the engines' versions (qpdf's comes from the worker), and buttons for the licence files, which now ship beside the app, and for the project's pages.
+- **Found and fixed:** in the Open Recent menu, a file name was a string header, in which an underscore marks an access key, so "my_file.pdf" showed as "myfile.pdf". Names are now plain text.
+- **The Windows package** (release plan items 6 to 8):
+  - It registers as a PDF handler, so "Open with" lists the app.
+  - The executables carry a name, version and copyright.
+  - A portable ZIP is built, and launched from on a fresh runner.
+  - CI also opens a PDF through the registration, as "Open with" does, using `tools/package/activate-for-file.ps1`; that is reported, not yet required. Locally, the script compiled, and the activation manager refused a made-up app, as it should.
+- **Evidence (Windows), through UI Automation:** the menu bar listed File, Edit, View, Document, Annotate and Help, each with its items; Undo and Redo were unavailable until Document, Rotate Right turned page 1, after which Undo was available. Help, About showed "Version 0.1.0, local build", "PDFium (chromium/8111) · qpdf 12.4.2 · .NET 10.0.14 · Avalonia 12.1.4" and its six buttons. The local build's executables showed their file details. All 182 tests passed or were skipped as expected.
+- **Not yet checked:** the PDF handler and the portable ZIP, until CI runs with the next push; access keys with the keyboard (the script sends no keystrokes).
+
 ### CI at `518d9ce` (2026-12-01): every test on every OS; packages hit by GitHub and Ubuntu outages
 - **Tests (CI run 46664955989): all passed on Windows, macOS and Ubuntu.** macOS got a runner this time, so the thumbnails, comments, document details and merge are now tested on all three OSes.
 - **Packages (run 46664955975):** all three built. The MSIX, the AppImage and the .deb on Debian 12 and 13 installed and launched.

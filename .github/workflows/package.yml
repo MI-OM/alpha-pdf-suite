@@ -33,8 +33,11 @@ jobs:
       os: windows-latest
       rid: win-x64
 
+  # Windows first (decisions for review, Q25): the macOS and Linux packages are built, installed and
+  # launched weekly and on request, not on every push.
   package-macos:
     name: Package (osx-arm64)
+    if: github.event_name != 'push'
     uses: ./.github/workflows/package-build.yml
     with:
       os: macos-latest
@@ -42,6 +45,7 @@ jobs:
 
   package-linux:
     name: Package (linux-x64)
+    if: github.event_name != 'push'
     uses: ./.github/workflows/package-build.yml
     with:
       os: ubuntu-latest
@@ -76,6 +80,26 @@ jobs:
       - name: Launch the installed app
         shell: pwsh
         run: ./tools/package/smoke-test.ps1 -Label 'MSIX installed' -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture packages/large-2000-pages.pdf
+
+      # Windows release plan, item 8: the portable ZIP runs from wherever it is unpacked, with nothing installed.
+      - name: Launch from the portable ZIP
+        shell: pwsh
+        run: |
+          Expand-Archive packages/pdf-suite-win-x64-portable.zip -DestinationPath "$env:RUNNER_TEMP/portable"
+          ./tools/package/smoke-test.ps1 -Label 'portable ZIP' -Command "$env:RUNNER_TEMP/portable/PdfSuite.App.exe" -Fixture packages/large-2000-pages.pdf
+
+      # Windows release plan, item 6. The registration must be there; opening a PDF through it, as
+      # "Open with" does, is tried too, and reported rather than required until it has been seen to work.
+      - name: Registered as a PDF handler
+        shell: pwsh
+        run: |
+          $package = Get-AppxPackage PdfSuite.Spike
+          $types = (Get-AppxPackageManifest $package).Package.Applications.Application.Extensions.Extension |
+            Where-Object Category -eq 'windows.fileTypeAssociation' |
+            ForEach-Object { $_.FileTypeAssociation.SupportedFileTypes.FileType.'#text' }
+          if ($types -notcontains '.pdf') { "::error title=PDF handler::The installed package does not register .pdf."; exit 1 }
+          "::notice title=PDF handler::The installed package registers: $($types -join ', ')"
+          ./tools/package/activate-for-file.ps1 -AppUserModelId "$($package.PackageFamilyName)!App" -File (Resolve-Path packages/large-2000-pages.pdf)
 
       - name: Uninstall
         shell: pwsh

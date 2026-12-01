@@ -127,6 +127,25 @@ jobs:
         shell: pwsh
         run: ./tools/package/package-windows.ps1 -Layout artifacts/package/win-x64-aot/app -Output artifacts/package/out/pdf-suite-win-x64.msix
 
+      # Windows release plan, items 7 and 8: the executables keep their file details through NativeAOT,
+      # and testers can run the app from a ZIP without installing it.
+      - name: File details and a portable ZIP (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = 'artifacts/package/win-x64-aot/app'
+          foreach ($exe in 'PdfSuite.App.exe', 'PdfSuite.Pdf.Worker.exe') {
+            $v = (Get-Item (Join-Path $app $exe)).VersionInfo
+            if (-not $v.ProductName -or -not $v.FileVersion -or -not $v.FileDescription) { "::error title=File details::$exe has no product name, description or version."; exit 1 }
+            "::notice title=File details ($exe)::$($v.FileDescription); $($v.ProductName) $($v.ProductVersion); $($v.LegalCopyright)"
+          }
+          foreach ($file in 'LICENSE.txt', 'NOTICE.txt') {
+            if (-not (Test-Path (Join-Path $app $file))) { "::error title=Licence files::$file is not in the package."; exit 1 }
+          }
+          $zip = 'artifacts/package/out/pdf-suite-win-x64-portable.zip'
+          Compress-Archive -Path "$app/*" -DestinationPath $zip
+          "::notice title=Portable ZIP::{0}: {1:N1} MB" -f (Split-Path $zip -Leaf), ((Get-Item $zip).Length / 1MB)
+
       - name: Package (DMG)
         if: runner.os == 'macOS'
         shell: pwsh

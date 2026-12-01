@@ -126,16 +126,7 @@ internal sealed partial class MainWindow : Window
             }
         };
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
-        sidebar.Click += (_, _) =>
-        {
-            _sidebar.IsVisible = !_sidebar.IsVisible;
-            if (_sidebar.IsVisible && _view.Session is not null)
-            {
-                _pages.Select([_view.CurrentPage]);
-            }
-
-            OnSidebarChanged();
-        };
+        sidebar.Click += (_, _) => ToggleSidebar();
         _view.CopyRequested += () => _ = CopyAsync();
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
         copyItem.Click += async (_, _) => await CopyAsync();
@@ -149,6 +140,9 @@ internal sealed partial class MainWindow : Window
         _searchPanel.CloseRequested += () => _ = CloseSearchAsync();
 
         var root = new DockPanel();
+        Menu menuBar = BuildMenuBar();
+        DockPanel.SetDock(menuBar, Dock.Top);
+        root.Children.Add(menuBar);
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(_navigation, Dock.Top);
         DockPanel.SetDock(editBar, Dock.Top);
@@ -350,6 +344,10 @@ internal sealed partial class MainWindow : Window
         var modifiers = e.KeyModifiers;
         switch (e.Key)
         {
+            case Avalonia.Input.Key.O when modifiers == Shortcuts.Command:
+                e.Handled = true;
+                _ = PickAndOpenAsync();
+                break;
             case Avalonia.Input.Key.P when modifiers == Shortcuts.Command:
                 e.Handled = true;
                 _ = PrintAsync();
@@ -399,10 +397,25 @@ internal sealed partial class MainWindow : Window
     // fails with the usual message, and leaves the list.
     private void FillRecentMenu()
     {
+        // A new flyout each time: one that has been shown keeps its first items when they are replaced.
+        _openRecent.Flyout = new MenuFlyout { ItemsSource = RecentItems() };
+        if (_recentMenu is not null)
+        {
+            _recentMenu.ItemsSource = RecentItems();
+        }
+    }
+
+    // New items for each menu: a control can be in only one.
+    private List<Control> RecentItems()
+    {
         var items = new List<Control>();
         foreach (string path in _recent.Paths)
         {
-            var item = new MenuItem { Header = Path.GetFileName(path) };
+            // A text block, not a string: in a string header an underscore marks an access key, so
+            // "my_file.pdf" showed as "myfile.pdf".
+            string name = Path.GetFileName(path);
+            var item = new MenuItem { Header = new TextBlock { Text = name } };
+            AutomationProperties.SetName(item, name);
             ToolTip.SetTip(item, path);
             AutomationProperties.SetHelpText(item, path);
             item.Click += async (_, _) =>
@@ -432,8 +445,7 @@ internal sealed partial class MainWindow : Window
             items.Add(clear);
         }
 
-        // A new flyout each time: one that has been shown keeps its first items when they are replaced.
-        _openRecent.Flyout = new MenuFlyout { ItemsSource = items };
+        return items;
     }
 
     /// <summary>Loads a document's outline into the sidebar. A document whose outline cannot be read shows as having none.</summary>

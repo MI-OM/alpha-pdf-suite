@@ -17,5 +17,16 @@
     <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' != ''">$(MSBuildProjectDirectory)/obj/packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
+
+    <!--
+      What Windows shows in an executable's Properties, Details (windows release plan, item 7). The
+      product name is the working name until the maintainer chooses one; the version matches the MSIX.
+    -->
+    <Product>Alpha PDF Suite (working name)</Product>
+    <Company>The Alpha PDF Suite authors</Company>
+    <Copyright>Copyright 2026 The Alpha PDF Suite authors. Apache License 2.0.</Copyright>
+    <Version>0.1.0</Version>
+    <!-- Not the commit hash: the version string must stay the same however the source was checked out. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

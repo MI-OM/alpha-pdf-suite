@@ -1,0 +1,179 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using PdfSuite.Pdf.Abstractions;
+using PdfSuite.Pdf.Remote;
+
+namespace PdfSuite.App;
+
+/// <summary>
+/// The menu bar (docs/04-UI-COPY-AND-PRODUCT-RULES.md §3; Windows release plan, features item 1):
+/// File, Edit, View, Document, Annotate and Help, with access keys (Alt+F and so on) and each
+/// command's shortcut shown beside it. Every item runs the same code as its toolbar button, and only
+/// commands that exist are listed. Items that need a document are unavailable without one.
+/// </summary>
+internal sealed partial class MainWindow
+{
+    private readonly List<(MenuItem Item, Func<bool> Enabled)> _menuStates = [];
+    private MenuItem? _recentMenu;
+
+    private Menu BuildMenuBar()
+    {
+        bool Open() => _view.Session is not null;
+        KeyModifiers shift = Shortcuts.Command | KeyModifiers.Shift;
+
+        _recentMenu = new MenuItem { Header = "Open _Recent" };
+        MenuItem file = Top("_File",
+            Item("_Open PDF…", PickAndOpenAsync, Shortcuts.Gesture(Key.O)),
+            _recentMenu,
+            new Separator(),
+            Item("_Save a Copy…", async () => await SaveCopyAsync(), new KeyGesture(Key.S, shift), Open),
+            Item("_Merge PDFs…", MergeFilesAsync),
+            new Separator(),
+            Item("_Print…", PrintAsync, Shortcuts.Gesture(Key.P), Open),
+            Item("Document Propert_ies", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open),
+            new Separator(),
+            Item("_Close Document", CloseDocumentAsync, Shortcuts.Gesture(Key.W), Open),
+
+            // Each platform's own word for leaving the app.
+            Item(OperatingSystem.IsMacOS() ? "_Quit" : "E_xit", () =>
+            {
+                Close();
+                return Task.CompletedTask;
+            }));
+        file.SubmenuOpened += (_, _) => FillRecentMenu();
+
+        MenuItem edit = Top("_Edit",
+            Item("_Undo", UndoAsync, Shortcuts.Gesture(Key.Z), () => Open() && _undo.Count > 0),
+            Item("_Redo", RedoAsync, Shortcuts.Gesture(Key.Y), () => Open() && _redo.Count > 0),
+            new Separator(),
+            Item("_Copy", CopyAsync, Shortcuts.Gesture(Key.C), Open),
+            Item("Select _All", () => _view.SelectAllOnPageAsync(), Shortcuts.Gesture(Key.A), Open),
+            new Separator(),
+            Item("_Find…", Run(OpenSearch), Shortcuts.Gesture(Key.F), Open));
+
+        MenuItem view = Top("_View",
+            Item("Zoom _In", Run(() => _view.SetZoom(_view.Zoom * 1.25)), Shortcuts.Gesture(Key.OemPlus), Open),
+            Item("Zoom _Out", Run(() => _view.SetZoom(_view.Zoom * 0.8)), Shortcuts.Gesture(Key.OemMinus), Open),
+            Item("_Actual Size", Run(() => _view.SetZoom(1)), Shortcuts.Gesture(Key.D1), Open),
+            Item("Fit _Width", Run(_view.FitWidth), Shortcuts.Gesture(Key.D2), Open),
+            Item("Fit _Page", Run(_view.FitPage), Shortcuts.Gesture(Key.D0), Open),
+            new Separator(),
+            Item("_Go to Page…", Run(_navigation.FocusPageNumber), Shortcuts.Gesture(Key.G), Open),
+            Item("_Sidebar", Run(ToggleSidebar)));
+
+        MenuItem document = Top("_Document",
+            Item("Rotate _Left", () => RotateAsync(-1), null, Open),
+            Item("Rotate _Right", () => RotateAsync(1), null, Open),
+            Item("_Delete Page", DeletePagesAsync, null, Open),
+            Item("D_uplicate Pages", DuplicatePagesAsync, null, Open),
+            Item("Insert _Blank Page", InsertBlankPageAsync, null, Open),
+            Item("_Insert Pages…", InsertPagesAsync, null, Open),
+            Item("_Extract Pages…", ExtractPagesAsync, null, Open),
+            new Separator(),
+            Item("_Merge PDFs…", MergeFilesAsync),
+            Item("Edit _Details…", EditDetailsFromMenuAsync, null, Open),
+            Item("Document _Properties", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open));
+
+        MenuItem annotate = Top("_Annotate",
+            Item("_Highlight", () => MarkUpAsync(AnnotationKind.Highlight), null, Open),
+            Item("_Underline", () => MarkUpAsync(AnnotationKind.Underline), null, Open),
+            Item("_Strikethrough", () => MarkUpAsync(AnnotationKind.StrikeOut), null, Open),
+            Item("Add _Note…", AddNoteAsync, null, Open),
+            new Separator(),
+            Item("Show _Comments", Run(ShowCommentsTab), null, Open));
+
+        MenuItem help = Top("_Help",
+            Item("Report a _Bug", () => OpenLinkAsync(ProjectLinks.Issues)),
+            Item("Report a Security _Vulnerability", () => OpenLinkAsync(ProjectLinks.SecurityPolicy)),
+            new Separator(),
+            Item("_About", ShowAboutAsync));
+
+        return new Menu { ItemsSource = new[] { file, edit, view, document, annotate, help } };
+    }
+
+    private MenuItem Top(string header, params Control[] items)
+    {
+        var top = new MenuItem { Header = header, ItemsSource = items };
+
+        // Availability is worked out as the menu opens, so it is never stale.
+        top.SubmenuOpened += (_, _) =>
+        {
+            foreach (var (item, enabled) in _menuStates)
+            {
+                item.IsEnabled = enabled();
+            }
+        };
+        return top;
+    }
+
+    private MenuItem Item(string header, Func<Task> action, KeyGesture? gesture = null, Func<bool>? enabled = null)
+    {
+        var item = new MenuItem { Header = header, InputGesture = gesture };
+        item.Click += async (_, _) => await action();
+        if (enabled is not null)
+        {
+            _menuStates.Add((item, enabled));
+        }
+
+        return item;
+    }
+
+    private static Func<Task> Run(Action action) => () =>
+    {
+        action();
+        return Task.CompletedTask;
+    };
+
+    private void ToggleSidebar()
+    {
+        _sidebar.IsVisible = !_sidebar.IsVisible;
+        if (_sidebar.IsVisible && _view.Session is not null)
+        {
+            _pages.Select([_view.CurrentPage]);
+        }
+
+        OnSidebarChanged();
+    }
+
+    private void ShowCommentsTab()
+    {
+        _sidebar.IsVisible = true;
+        _sidebar.SelectedIndex = CommentsTab;
+        OnSidebarChanged();
+    }
+
+    private async Task EditDetailsFromMenuAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        try
+        {
+            DocumentInfo info = await session.GetDocumentInfoAsync();
+            if (!info.Permissions.Modify)
+            {
+                ShowBriefly("This document's permissions do not allow changing its details.");
+                return;
+            }
+
+            await EditDetailsAsync(info);
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException)
+        {
+            ShowMessage("We couldn't read this document's properties.");
+        }
+    }
+
+    private Task ShowAboutAsync() => new AboutDialog(_view.Session).ShowDialog(this);
+
+    /// <summary>Opens a web page in the reader's browser. The app itself makes no network request.</summary>
+    private async Task OpenLinkAsync(Uri link)
+    {
+        if (!await Launcher.LaunchUriAsync(link))
+        {
+            ShowBriefly($"We couldn't open your web browser. The address is {link}");
+        }
+    }
+}

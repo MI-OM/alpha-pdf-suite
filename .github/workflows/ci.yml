@@ -25,7 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # Windows first (decisions for review, Q25): pushes and pull requests test on Windows, and on
+        # Ubuntu, which is quick and runs the Poppler checks. macOS joins on the weekly and manual runs,
+        # so the code stays portable without its runner shortages holding up each change.
+        os: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && fromJSON('["windows-latest", "ubuntu-latest"]') || fromJSON('["windows-latest", "macos-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       # Actions are pinned to commit SHAs, with the release in a comment. To update one, resolve the
@@ -104,6 +107,8 @@ jobs:
         run: |
           status=0
           for os in Windows macOS; do
+            # macOS runs weekly and on request only (Q25).
+            [ -f "hashes/fixture-hashes-$os/fixture-hashes.txt" ] || continue
             while read -r file; do
               echo "::warning title=Fixture differs (Linux vs $os)::$file"
               status=1

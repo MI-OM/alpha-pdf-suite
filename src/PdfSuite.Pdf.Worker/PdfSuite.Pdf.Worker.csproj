@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- Windows shows this as the file description, for example in Task Manager. -->
+    <AssemblyTitle>Alpha PDF Suite document engine</AssemblyTitle>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

@@ -1,0 +1,63 @@
+# Windows first: the plan to a Windows release
+
+**Written:** 2026-12-01.
+**Decision Q25 (the maintainer's):** "prioritise Windows distribution first, and later Mac and Linux if development will be faster". The agent reads it as follows:
+- Windows is the first release target.
+- macOS and Linux keep compiling, and their tests keep running, so the code stays portable.
+- Their packaging, printing and platform work waits until Windows has shipped.
+
+## What changes now
+
+- **CI** (decisions for review, Q25):
+  - **On every push:** tests run on Windows and Ubuntu, and the Windows package is built, installed and launched. Ubuntu is quick, and it runs the Poppler independent-viewer checks.
+  - **Weekly and on request:** the macOS tests, and the macOS and Linux packages and their install checks.
+  - **Why:** macOS runner shortages and Ubuntu archive outages held up four of the last five pushes, and the Linux packages took up to 11 minutes a push.
+- **Order of work:** Windows release blockers come first, then the v1 features a Windows alpha needs. macOS and Linux printing, the DMG's notarisation and the Linux packages' LGPL work move after a Windows release.
+- **Licensing gets simpler for Windows.** qpdf's Windows build links OpenSSL 3 statically, under Apache-2.0, and bundles no LGPL code. So the LGPL source-offer work, which the Linux packages need, is not a Windows blocker (dependency inventory §1).
+
+## The target: a Windows alpha
+
+PRD §13 defines the alpha as a "stable reader, search, annotations, page operations, printing, automated tests". On Windows each of these now exists, as a prototype:
+- printing through the Windows dialog;
+- search;
+- comments;
+- every page operation;
+- 182 automated tests.
+
+What stands between that and a release is mostly not code.
+
+## What a Windows alpha needs
+
+| # | Item | Why | Who | State |
+|---|---|---|---|---|
+| 1 | **Product name** | "Alpha PDF Suite" is a working name, and "AlphaPDF" is taken (copy rules §1). The name goes into the MSIX identity, the Store listing and the About screen | Maintainer: trademark searches (USPTO, EUIPO, WIPO), domain | Open |
+| 2 | **Microsoft Partner Center account** | Needed to reserve the name and publish in the Microsoft Store, which signs Store packages itself (Q5) | Maintainer, under their own identity | Open |
+| 3 | **Signing for direct downloads** | Unsigned or test-signed packages are blocked or warned about by Windows SmartScreen | Maintainer: apply to SignPath Foundation (free for open source), or choose another certificate (Q5) | Open |
+| 4 | **Third-party notices in the package** | Licence compliance: PDFium and its bundled libraries, qpdf and OpenSSL, Avalonia, SkiaSharp and HarfBuzz, the .NET runtime, the MSVC runtime | Agent. PDFium's notices must come from Chromium's `chromium/8111` source, which needs a download the maintainer approves | Open |
+| 5 | **About screen** (copy rules §15) | Version, build, licence, and the way to the notices | Agent | **Built 2026-12-01:** Help, About shows the version and build, the licence, the engines' versions, and buttons for the licence, the notices, the source, the security policy and bug reports. LICENSE and NOTICE ship beside the app. The full notices wait on item 4 |
+| 6 | **The package registers as a PDF handler** | So "Open with" lists the app, and the reader can choose it as their default. Windows does not let an app make itself the default | Agent | **Built 2026-12-01.** CI checks the installed package registers .pdf, and tries opening a PDF through the registration as "Open with" does. First result with the next push |
+| 7 | **Windows file details** | Name, version and copyright in the executables' properties | Agent | **Built 2026-12-01.** Checked on the local build; CI checks them on the NativeAOT executables |
+| 8 | **A portable ZIP for testers** | Runs without installing, until signing exists. SmartScreen will warn, as it does for any unsigned download | Agent | **Built 2026-12-01.** CI builds it, and launches the app from it on a fresh runner |
+| 9 | **A network check on Windows, on every push** | The PRD's "no network use while reading" was checked only on Linux, now weekly | Agent | Open |
+| 10 | **A privacy statement** | The Store asks for one. The app collects nothing, and the statement should say so plainly | Agent drafts; maintainer publishes it at a URL they control | Open |
+| 11 | **Icons** | The package has placeholder icons drawn by the build script | Needs the product name first; then the agent can draw an original mark, or the maintainer commissions one | Open |
+| 12 | **Windows App Certification Kit** | The Store runs it; failures are cheaper to find first | Agent, with the Windows SDK | Open |
+| 13 | **Narrator and NVDA check** | ADR-0001's condition, and the Milestone 2 gate | Maintainer, or a tester who uses a screen reader | Open |
+| 14 | **A real printer** | Printing is verified with Microsoft Print to PDF only (S3) | Maintainer | Open |
+| 15 | **Human review** of the agent's changes | PRD §12 | Maintainer, or another reviewer | Open |
+
+## Features before a Windows alpha
+
+The alpha's own list is met in prototype. Of the remaining v1 work, these matter most to a first Windows release, in this order:
+1. **A menu bar** (File, Edit, View, Document, Annotate, Help; copy rules §3). Windows users expect Alt-key menus, and the toolbar has grown to three rows. **Built 2026-12-01;** the toolbar can now be slimmed to the most-used commands.
+2. **Tabs** for several documents (Milestone 2).
+3. **Split PDF** and **export pages as images** (Milestone 3).
+4. **Drawing, shapes, text boxes and stamps** (Milestone 2).
+5. **Settings**, including the author name for comments, which is left out until a reader chooses one (Q16).
+
+Forms, OCR, redaction in the app, signatures and the command line stay in their milestones (4 and 5), as the roadmap orders them.
+
+## After a Windows release
+
+- **macOS:** printing through CUPS; Developer ID signing and notarisation (the Apple Developer Program, Q5); the DMG back on every push.
+- **Linux:** printing through the desktop's print portal; the LGPL source offer for GnuTLS and its stack, or qpdf built with its native crypto only; Flathub.

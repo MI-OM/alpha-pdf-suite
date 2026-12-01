@@ -69,6 +69,16 @@ $manifest = @"
       <uap:VisualElements DisplayName="$($PackageInfo.DisplayName)" Description="$($PackageInfo.Description)"
                           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
+        <!-- Listed under "Open with" for PDFs, and can be chosen as the default (Windows release plan, item 6).
+             A desktop app is given the file's path as its argument, which it opens as from a terminal. -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="pdf">
+            <uap:DisplayName>PDF document</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType ContentType="application/pdf">.pdf</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
         <uap3:Extension Category="windows.appExecutionAlias" Executable="PdfSuite.App.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="$($PackageInfo.Command).exe" />

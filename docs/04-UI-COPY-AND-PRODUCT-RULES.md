@@ -59,6 +59,8 @@ Suggested menu structure:
 - Close Document
 - Quit
 
+**As built (2026-12-01, for review):** File, Edit, View, Document, Annotate and Help menus with access keys, listing only commands that exist; items that need a document are unavailable without one. Platform words: "Exit" on Windows, "Quit" on macOS. Document has Rotate Left, Rotate Right, Delete Page, Duplicate Pages, Insert Blank Page, Insert Pages…, Extract Pages…, Merge PDFs…, Edit Details… and Document Properties. Annotate adds Show Comments. Help has Report a Bug, Report a Security Vulnerability and About; the first two open the project's pages in the browser.
+
 Only display Save when the current document or supported changes can be saved. Use context-aware labels when annotation state and document state differ.
 
 ### Edit
@@ -583,6 +585,8 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 - Acknowledgements
 
 Display application version, build identifier, and relevant dependency information.
+
+**As built (2026-12-01, for review):** the working name; "Version 0.1.0, build abc1234" ("local build" when not built by CI); "A free, open-source application for working with PDF documents. It does not use the network or collect any data."; the licence sentence; the versions of PDFium, qpdf, .NET and Avalonia; buttons Licence, Third-Party Licences, Source Code, Security Policy, Report a Bug, and Close. The licence files open from the app's folder; the web pages open in the browser only when chosen.
 
 ## 16. Copy and localization rules
 
