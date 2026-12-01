@@ -15,6 +15,7 @@ internal enum DrawTool
     Ellipse,
     Freehand,
     TextBox,
+    Stamp,
 }
 
 /// <summary>
@@ -31,6 +32,7 @@ internal sealed record Drawing(int Page, AnnotationKind Kind, PageRect Bounds, I
 ///   after each shape. Escape ends it without drawing.
 /// - Text Box: placed like a rectangle (a click gives one <see cref="AddTextBox.DefaultWidth"/> points
 ///   wide); the window then asks for its text.
+/// - Stamp: a click or Enter places it, its top-left corner there; the engine sizes it.
 /// - Freehand: strokes on one page make one drawing. It is added when the reader presses Enter or
 ///   Escape, chooses the tool again or another command, or starts drawing on another page.
 /// - What is drawn stays on screen until the new version of the page, which has it, is shown: the
@@ -346,7 +348,11 @@ internal sealed partial class DocumentView
         bool textBox = _tool == DrawTool.TextBox;
         double minimum = textBox ? TextBoxMinimum : _toolWidth + 4;
         PageRect bounds;
-        if (Math.Abs(end.X - start.X) < ClickSlop && Math.Abs(end.Y - start.Y) < ClickSlop)
+        if (_tool == DrawTool.Stamp)
+        {
+            bounds = new PageRect(start.X, start.Y, start.X, start.Y);
+        }
+        else if (Math.Abs(end.X - start.X) < ClickSlop && Math.Abs(end.Y - start.Y) < ClickSlop)
         {
             double width = Math.Min(textBox ? AddTextBox.DefaultWidth : DefaultShapeWidth, size.Width);
             double height = Math.Min(textBox ? TextBoxMinimum : DefaultShapeHeight, size.Height);
@@ -368,6 +374,7 @@ internal sealed partial class DocumentView
         {
             DrawTool.Ellipse => AnnotationKind.Ellipse,
             DrawTool.TextBox => AnnotationKind.TextBox,
+            DrawTool.Stamp => AnnotationKind.Stamp,
             _ => AnnotationKind.Rectangle,
         };
         var drawing = new Drawing(page, kind, bounds, [], _toolColor, textBox ? 1 : _toolWidth);
@@ -438,7 +445,7 @@ internal sealed partial class DocumentView
             Draw(AnnotationKind.Drawing, default, strokes, _toolColor, _toolWidth);
         }
 
-        if (_shapeStart is Point a && _shapeEnd is Point b)
+        if (_shapeStart is Point a && _shapeEnd is Point b && _tool != DrawTool.Stamp)
         {
             Draw(_tool == DrawTool.Ellipse ? AnnotationKind.Ellipse : AnnotationKind.Rectangle,
                 new PageRect(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)), [], _toolColor, _tool == DrawTool.TextBox ? 1 : _toolWidth);
@@ -473,6 +480,12 @@ internal sealed partial class DocumentView
                     context.DrawGeometry(null, pen, geometry);
                 }
 
+                return;
+            }
+
+            // A stamp's size is the engine's to work out, so nothing is drawn for it here.
+            if (kind == AnnotationKind.Stamp)
+            {
                 return;
             }
 

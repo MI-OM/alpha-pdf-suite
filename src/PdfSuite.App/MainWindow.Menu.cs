@@ -91,6 +91,7 @@ internal sealed partial class MainWindow
             Item("Draw _Ellipse", () => ChooseToolAsync(DrawTool.Ellipse), null, Open),
             Item("Draw _Freehand", () => ChooseToolAsync(DrawTool.Freehand), null, Open),
             Item("Add Text _Box…", () => ChooseToolAsync(DrawTool.TextBox), null, Open),
+            StampMenu("Add S_tamp", Open),
             Item("F_inish Drawing", FinishDrawingAsync, null, () => _view.Tool != DrawTool.None),
             new Separator(),
             Item("Show _Comments", Run(ShowCommentsTab), null, Open));
@@ -104,6 +105,14 @@ internal sealed partial class MainWindow
             Item("_About", ShowAboutAsync));
 
         return new Menu { ItemsSource = new[] { file, edit, view, document, annotate, help } };
+    }
+
+    // A submenu of the stamps, available when its condition holds.
+    private MenuItem StampMenu(string header, Func<bool> enabled)
+    {
+        var menu = new MenuItem { Header = header, ItemsSource = StampItems() };
+        _menuStates.Add((menu, enabled));
+        return menu;
     }
 
     private MenuItem Top(string header, params Control[] items)

@@ -23,6 +23,9 @@ internal sealed partial class MainWindow
     private readonly SemaphoreSlim _versionGate = new(1, 1);
     private ToggleButton? _drawButton;
 
+    // The stamp the Stamp tool places, chosen with it.
+    private StampKind _stampKind;
+
     /// <summary>
     /// The edit bar's Draw button: a menu of the tools, pressed while one is chosen. One button rather
     /// than three keeps the edit bar on one line at the window's first size.
@@ -38,9 +41,10 @@ internal sealed partial class MainWindow
 
         MenuItem rectangle = Tool("Rectangle", DrawTool.Rectangle), ellipse = Tool("Ellipse", DrawTool.Ellipse), freehand = Tool("Freehand", DrawTool.Freehand);
         MenuItem textBox = Tool("Text Box…", DrawTool.TextBox);
+        var stamp = new MenuItem { Header = "Stamp", ItemsSource = StampItems() };
         var finish = new MenuItem { Header = "Finish Drawing" };
         finish.Click += async (_, _) => await FinishDrawingAsync();
-        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, textBox, new Separator(), finish } };
+        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, textBox, stamp, new Separator(), finish } };
         menu.Opening += (_, _) =>
         {
             rectangle.IsChecked = _view.Tool == DrawTool.Rectangle;
@@ -51,7 +55,7 @@ internal sealed partial class MainWindow
         };
 
         _drawButton = new ToggleButton { Content = "Draw", Flyout = menu };
-        ToolTip.SetTip(_drawButton, "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; draw freehand; or add a text box");
+        ToolTip.SetTip(_drawButton, "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; draw freehand; or add a text box or a stamp");
 
         // Pressed only while a tool is chosen, whatever a click on it did.
         _drawButton.Click += (_, _) => ShowTool();
@@ -59,6 +63,26 @@ internal sealed partial class MainWindow
         _view.ToolChanged += ShowTool;
         _view.Drawn += drawing => _ = AddDrawingAsync(drawing);
         return _drawButton;
+    }
+
+    /// <summary>A menu item for each stamp; choosing one waits for its place on the page.</summary>
+    private List<MenuItem> StampItems() => [.. Stamps.All.Select(kind =>
+    {
+        var item = new MenuItem { Header = Stamps.Title(kind) };
+        item.Click += async (_, _) => await ChooseStampAsync(kind);
+        return item;
+    })];
+
+    private async Task ChooseStampAsync(StampKind kind)
+    {
+        // Another stamp chosen while one waits replaces it, rather than ending the tool.
+        if (_view.Tool == DrawTool.Stamp)
+        {
+            await FinishDrawingAsync();
+        }
+
+        _stampKind = kind;
+        await ChooseToolAsync(DrawTool.Stamp);
     }
 
     private void ShowTool()
@@ -96,15 +120,17 @@ internal sealed partial class MainWindow
             DrawTool.Rectangle => AnnotationKind.Rectangle,
             DrawTool.Ellipse => AnnotationKind.Ellipse,
             DrawTool.TextBox => AnnotationKind.TextBox,
+            DrawTool.Stamp => AnnotationKind.Stamp,
             _ => AnnotationKind.Drawing,
         };
-        _view.StartTool(tool, _commentColour.For(drawn), DrawingLineWidth);
+        _view.StartTool(tool, tool == DrawTool.Stamp ? Stamps.Color(_stampKind) : _commentColour.For(drawn), DrawingLineWidth);
         ShowTool();
         ShowBriefly(tool switch
         {
             DrawTool.Rectangle => "Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.Ellipse => "Drag on the page to draw an ellipse, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.TextBox => "Click where the text box goes, or drag to set its width. Enter places it at the top left of the page in view. Escape cancels.",
+            DrawTool.Stamp => $"Click where the {Stamps.Title(_stampKind)} stamp goes. Enter places it at the top left of the page in view. Escape cancels.",
             _ => "Draw on the page. Press Enter, or choose Freehand again, to add the drawing.",
         });
 
@@ -141,6 +167,13 @@ internal sealed partial class MainWindow
                 }
 
                 edit = new AddTextBox(drawing.Page, drawing.Bounds, text, drawing.Color, Author: _preferences.AuthorName);
+            }
+            else if (drawing.Kind == AnnotationKind.Stamp)
+            {
+                StampKind kind = _stampKind;
+                await ApplyAnnotationsAsync([new AddStamp(drawing.Page, kind, drawing.Bounds.Left, drawing.Bounds.Top, _preferences.AuthorName)],
+                    $"Added the {Stamps.Title(kind)} stamp on page {drawing.Page + 1}. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
+                return;
             }
             else
             {

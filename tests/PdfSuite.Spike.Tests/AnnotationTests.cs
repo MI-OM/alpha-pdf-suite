@@ -519,6 +519,7 @@ public sealed class AnnotationTests
             new AddInk(0, [stroke], AnnotationColor.Red, 3, "Comment", "Author"),
             new AddShape(1, AnnotationKind.Ellipse, new PageRect(1, 2, 30, 40), AnnotationColor.Blue, 5),
             new AddTextBox(2, new PageRect(5, 6, 70, 80), "Text\nbox", AnnotationColor.Green, 9, "Writer"),
+            new AddStamp(3, StampKind.ForComment, 11, 12, "Stamper"),
         ];
         buffer = new byte[AnnotationWire.SizeOf(fine)];
         writer = new PayloadWriter(buffer);
@@ -529,13 +530,18 @@ public sealed class AnnotationTests
         Assert.Equal((3d, "Comment", "Author", 6_000), (ink.Width, ink.Comment, ink.Author, ink.Strokes[0].Count));
         Assert.Equal(fine[1], back[1]);
         Assert.Equal(fine[2], back[2]);
+        Assert.Equal(fine[3], back[3]);
     }
 
     [Fact]
     public void TheTextBoxFont_HasHelveticasWidths_WrapsAtWords_AndKnowsWhatItCannotDraw()
     {
         TextBoxFont font = Helvetica.Value;
-        Assert.Equal(new[] { 222d, 944d, 278d, 556d, 667d }, new[] { "i", "W", " ", "€", "A" }.Select(c => font.Measure(c, 1000)));
+        Assert.Equal(new[] { 222d, 944d, 278d, 556d, 667d }, new[] { "i", "W", " ", "a", "A" }.Select(c => font.Measure(c, 1000)));
+
+        // PDFium gives € 556 on Windows and 667 on Linux (finding 58); either is written into the
+        // font's /Widths, so every viewer spaces the text as it was laid out.
+        Assert.InRange(font.Measure("€", 1000), 500, 700);
         Assert.Equal(new byte[] { 0x80, 0x93, 0x94, 0xE9 }, TextBoxFont.Encode("€“”é"));
         Assert.Contains(0x20AC, TextBoxFont.Characters);
         Assert.DoesNotContain(0x81, TextBoxFont.Characters);
@@ -694,6 +700,88 @@ public sealed class AnnotationTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AStamp_IsDrawnUpright_InItsColour_WithItsStandardName(int quarterTurns)
+    {
+        byte[] result = Apply(BlankPage(quarterTurns), new AddStamp(0, StampKind.Approved, 100, 200, "Stamper"));
+
+        QpdfAnnotation stamp = Assert.Single(QpdfAnnotations.List(result));
+        Assert.Equal((AnnotationKind.Stamp, "Approved", "Stamper"), (QpdfAnnotations.KindOf(stamp.Subtype), stamp.Contents, stamp.Author));
+        PageSize size = Stamps.SizeFor(Fonts.Value.Bold.Measure("APPROVED", Stamps.FontSize));
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        PageRect shown = Round(document.GetPageGeometry(0).ToDisplay(stamp.Rect.Left, stamp.Rect.Bottom, stamp.Rect.Right, stamp.Rect.Top));
+        Assert.Equal(new PageRect(100, 200, Math.Round(100 + size.Width, 1), Math.Round(200 + size.Height, 1)), shown);
+
+        // Green, its border round the edge and its label running across inside it.
+        byte[] pixels = Render(document, shown, out int width, out int height);
+        bool Green(int x, int y)
+        {
+            int i = ((y * width) + x) * 4;
+            return pixels[i + 1] > pixels[i + 2] + 40 && pixels[i + 1] > pixels[i] + 40;
+        }
+
+        Assert.True(Green(width / 2, 1) && Green(width / 2, height - 2) && Green(1, height / 2) && Green(width - 2, height / 2), "The border should be green on every side.");
+        int[] columns = [.. Enumerable.Range(8, width - 16).Where(x => Enumerable.Range(8, height - 16).Any(y => Green(x, y)))];
+        int[] rows = [.. Enumerable.Range(8, height - 16).Where(y => Enumerable.Range(8, width - 16).Any(x => Green(x, y)))];
+        Assert.True(columns.Max() - columns.Min() > 4 * (rows.Max() - rows.Min()), "The label should run across the stamp.");
+
+        using QpdfEdit edit = QpdfEdit.Open(result);
+        QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+        Assert.True(edit.IsName(edit.Get(annotation, "/Name"), "/Approved"));
+        QpdfObject appearance = edit.StreamDictionary(edit.Get(edit.Get(annotation, "/AP"), "/N"));
+        Assert.True(edit.IsName(edit.Get(edit.Get(edit.Get(edit.Get(appearance, "/Resources"), "/Font"), "/HelvB"), "/BaseFont"), "/Helvetica-Bold"));
+    }
+
+    [Fact]
+    public void EveryStamp_HasAStandardName_ALabel_AndAColourReadableOnWhite_AndStaysOnThePage()
+    {
+        // ISO 32000-2 §12.5.6.12: the names a rubber stamp annotation's /Name may have.
+        string[] standard = ["Approved", "Experimental", "NotApproved", "AsIs", "Expired", "NotForPublicRelease", "Confidential", "Final", "Sold", "Departmental", "ForComment", "TopSecret", "Draft", "ForPublicRelease"];
+        foreach (StampKind kind in Stamps.All)
+        {
+            Assert.Contains(Stamps.Name(kind), standard);
+            Assert.Equal(Stamps.Title(kind).ToUpperInvariant(), Stamps.Label(kind));
+            Assert.True(ContrastWithWhite(Stamps.Color(kind)) >= 4.5, $"{kind}'s colour should have 4.5:1 contrast with white.");
+        }
+
+        byte[] all = Apply(BlankPage(0), [.. Stamps.All.Select((k, i) => (AnnotationEdit)new AddStamp(0, k, 50, 50 + (i * 40)))]);
+        using (QpdfEdit edit = QpdfEdit.Open(all))
+        {
+            Assert.Equal(Stamps.All.Select(k => "/" + Stamps.Name(k)), edit.Items(edit.Get(edit.Page(0), "/Annots")).Select(a => edit.NameValue(edit.Get(a, "/Name"))));
+        }
+
+        Assert.Equal(Stamps.All.Select(Stamps.Title), QpdfAnnotations.List(all).Select(a => a.Contents));
+
+        // Put past the page's corner, it is kept on the page.
+        var rect = Assert.Single(QpdfAnnotations.List(Apply(BlankPage(0), new AddStamp(0, StampKind.Draft, 900, 900)))).Rect;
+        Assert.Equal((612d, 0d), (Math.Round(rect.Right, 3), Math.Round(rect.Bottom, 3)));
+
+        byte[] source = BlankPage(0);
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddStamp(0, (StampKind)99, 10, 10)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddStamp(0, StampKind.Final, double.NaN, 10)));
+        Assert.Throws<ArgumentException>(() => QpdfAnnotations.Apply(new PageSource(source), [new AddStamp(0, StampKind.Final, 10, 10)], Upright(source, null), When));
+    }
+
+    [Fact]
+    public async Task ThroughTheWorker_AStampIsAdded_AndListed()
+    {
+        Func<WorkerClient> start = () => WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        byte[] stamped;
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, Fixtures.SimpleText(), null, Ct))
+        {
+            stamped = await session.EditAnnotationsAsync([new AddStamp(2, StampKind.Confidential, 400, 30, "Reviewer")], Ct);
+        }
+
+        using DocumentSession reopened = await DocumentSession.OpenAsync(start, stamped, null, Ct);
+        PageAnnotation stamp = Assert.Single(await reopened.GetAnnotationsAsync(Ct));
+        Assert.Equal((2, AnnotationKind.Stamp, "Confidential", "Reviewer"), (stamp.PageIndex, stamp.Kind, stamp.Contents, stamp.Author));
+        Assert.Equal((400d, 30d), (Math.Round(stamp.Bounds.Left, 1), Math.Round(stamp.Bounds.Top, 1)));
+    }
+
     [Fact]
     public void AnAuthor_IsWritten_OnlyWhenTheReaderChoseOne()
     {
@@ -727,7 +815,7 @@ public sealed class AnnotationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private byte[] Apply(byte[] source, params AnnotationEdit[] edits) =>
-        QpdfAnnotations.Apply(new PageSource(source), edits, Upright(source, null), When, Helvetica.Value);
+        QpdfAnnotations.Apply(new PageSource(source), edits, Upright(source, null), When, Fonts.Value);
 
     // An empty Letter page, turned a number of quarter turns.
     private static byte[] BlankPage(int quarterTurns)
@@ -736,9 +824,17 @@ public sealed class AnnotationTests
         return QpdfPages.Rebuild([new(blank)], [new(0, 0, quarterTurns)]);
     }
 
-    // Helvetica's widths as the worker reads them from PDFium.
-    internal static readonly Lazy<TextBoxFont> Helvetica = new(() =>
-        new TextBoxFont(PdfiumEngine.StandardFontWidths(TextBoxFont.BaseFont, TextBoxFont.Characters)));
+    // Helvetica's and Helvetica-Bold's widths as the worker reads them from PDFium.
+    internal static readonly Lazy<AnnotationFonts> Fonts = new(() => AnnotationFonts.From(PdfiumEngine.StandardFontWidths));
+    internal static readonly Lazy<TextBoxFont> Helvetica = new(() => Fonts.Value.Regular);
+
+    // WCAG 2.2's contrast ratio of a colour against white.
+    private static double ContrastWithWhite(AnnotationColor c)
+    {
+        static double Linear(double v) => v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        double luminance = (0.2126 * Linear(c.R)) + (0.7152 * Linear(c.G)) + (0.0722 * Linear(c.B));
+        return 1.05 / (luminance + 0.05);
+    }
 
     // The box around a rendered area's dark pixels, in pixels; null if there are none.
     private static (int Left, int Top, int Right, int Bottom)? DarkBox(byte[] bgra, int width, int height, int inset)

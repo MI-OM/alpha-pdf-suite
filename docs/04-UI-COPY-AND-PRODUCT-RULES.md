@@ -317,7 +317,7 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 **No confirmation before deleting a comment:** as for pages (§5e), it can be undone and nothing is written until the reader saves.
 
 **Drawing (as built 2026-12-01, for review; decisions for review, Q32):**
-- **Edit bar:** a Draw button, pressed while a tool is chosen, with a menu: Rectangle, Ellipse, Freehand, Text Box…, Finish Drawing. Tooltip: "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; draw freehand; or add a text box". The Annotate menu has Draw Rectangle, Draw Ellipse, Draw Freehand and Finish Drawing.
+- **Edit bar:** a Draw button, pressed while a tool is chosen, with a menu: Rectangle, Ellipse, Freehand, Text Box…, Stamp, Finish Drawing. Tooltip: "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; draw freehand; or add a text box or a stamp". The Annotate menu has Draw Rectangle, Draw Ellipse, Draw Freehand and Finish Drawing.
 - **Colour:** the Comment colour list applies, in its dark shade; Standard draws in red. Its tooltip becomes "The colour of new highlights, underlines, strikethroughs, notes and drawings". Change Colour works on rectangles, ellipses and drawings too, with the tooltip "Give the selected comment or drawing another colour".
 - **Messages:**
   - Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels. ("an ellipse")
@@ -333,6 +333,12 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - **Text it cannot show:** "A text box can show the letters of Western European languages only, for now. Remove: 中 文. A note (Add Note…) can hold any text." The button waits until they are gone.
 - **Messages:** "Added a text box on page 3. Ctrl+Z undoes it." / "Updated the text box."
 - In the Comments tab, Edit Comment… on a text box opens Edit Text Box; Change Colour is not offered for it yet.
+
+**Stamps (as built 2026-12-01, for review; decisions for review, Q34):**
+- **Where:** Draw, Stamp, and Annotate, Add Stamp, each a menu of Approved, Not Approved, Draft, Final, Confidential, For Comment.
+- **Message while placing:** "Click where the Approved stamp goes. Enter places it at the top left of the page in view. Escape cancels."
+- **Message:** "Added the Approved stamp on page 3. Ctrl+Z undoes it."
+- **On the page:** the title in capitals ("NOT APPROVED"). **In the Comments tab:** "Stamp on page 3. Comment: Not Approved"; Change Colour is not offered for stamps.
 
 ## 5h. Editing document details (proposed 2026-12-01, for review)
 

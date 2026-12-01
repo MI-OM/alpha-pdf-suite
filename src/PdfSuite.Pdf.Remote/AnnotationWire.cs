@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -22,6 +22,7 @@ public static class AnnotationWire
         AddShape s => 4 + 32 + 24 + 8 + PayloadWriter.SizeOf(s.Comment) + PayloadWriter.SizeOf(s.Author),
         AddInk k => 24 + 8 + PayloadWriter.SizeOf(k.Comment) + PayloadWriter.SizeOf(k.Author) + 4 + k.Strokes.Sum(s => 4 + (16 * s.Count)),
         AddTextBox t => 32 + PayloadWriter.SizeOf(t.Text) + 24 + 8 + PayloadWriter.SizeOf(t.Author),
+        AddStamp s => 4 + 16 + PayloadWriter.SizeOf(s.Author),
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -104,6 +105,14 @@ public static class AnnotationWire
                     WriteColor(ref writer, t.Color);
                     writer.WriteDouble(t.FontSize);
                     writer.WriteString(t.Author);
+                    break;
+                case AddStamp s:
+                    writer.WriteInt32(AddStampTag);
+                    writer.WriteInt32(s.PageIndex);
+                    writer.WriteInt32((int)s.Kind);
+                    writer.WriteDouble(s.X);
+                    writer.WriteDouble(s.Y);
+                    writer.WriteString(s.Author);
                     break;
                 case SetAnnotationColor c:
                     writer.WriteInt32(SetColorTag);
@@ -208,6 +217,11 @@ public static class AnnotationWire
                     AnnotationColor boxColor = ReadColor(ref reader);
                     double fontSize = reader.ReadDouble();
                     edits.Add(new AddTextBox(page, box, text, boxColor, fontSize, reader.ReadString() ?? string.Empty));
+                    break;
+                case AddStampTag:
+                    var stampKind = (StampKind)reader.ReadInt32();
+                    double stampX = reader.ReadDouble(), stampY = reader.ReadDouble();
+                    edits.Add(new AddStamp(page, stampKind, stampX, stampY, reader.ReadString() ?? string.Empty));
                     break;
                 case SetColorTag:
                     int colored = reader.ReadInt32();

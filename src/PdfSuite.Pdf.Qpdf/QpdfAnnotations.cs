@@ -113,8 +113,8 @@ public static class QpdfAnnotations
     /// <exception cref="AnnotationsNotAllowedException">The document's permissions forbid changing annotations.</exception>
     /// <exception cref="ArgumentException">An edit names a page or annotation that is not there, or has no lines.</exception>
     /// <exception cref="QpdfException">qpdf could not read the document or write the result.</exception>
-    /// <param name="font">Helvetica's widths, to lay out text boxes; needed only for edits that draw one.</param>
-    public static byte[] Apply(PageSource source, IReadOnlyList<AnnotationEdit> edits, Func<int, PageGeometry> geometry, DateTimeOffset now, TextBoxFont? font = null)
+    /// <param name="fonts">The standard fonts' widths, to lay out text boxes and stamps; needed only for edits that draw text.</param>
+    public static byte[] Apply(PageSource source, IReadOnlyList<AnnotationEdit> edits, Func<int, PageGeometry> geometry, DateTimeOffset now, AnnotationFonts? fonts = null)
     {
         using QpdfEdit edit = QpdfEdit.Open(source.Pdf, source.Password);
 
@@ -148,7 +148,10 @@ public static class QpdfAnnotations
                     Add(edit, page, Ink(edit, page, geometry(change.PageIndex), ink, date));
                     break;
                 case AddTextBox box:
-                    Add(edit, page, TextBox(edit, page, geometry(change.PageIndex), box, FontFor(font), date));
+                    Add(edit, page, TextBox(edit, page, geometry(change.PageIndex), box, FontsFor(fonts).Regular, date));
+                    break;
+                case AddStamp stamp:
+                    Add(edit, page, Stamp(edit, page, geometry(change.PageIndex), stamp, FontsFor(fonts).Bold, date));
                     break;
                 case SetAnnotationComment comment:
                     QpdfObject target = Markup(edit, page, comment.PageIndex, comment.Index);
@@ -156,7 +159,7 @@ public static class QpdfAnnotations
                     // A text box shows its text, so it is drawn again with the new one.
                     if (edit.NameValue(edit.Get(target, "/Subtype")) == "/FreeText")
                     {
-                        RedrawTextBox(edit, target, geometry(comment.PageIndex), comment, FontFor(font));
+                        RedrawTextBox(edit, target, geometry(comment.PageIndex), comment, FontsFor(fonts).Regular);
                     }
 
                     if (comment.Comment.Length == 0)
@@ -648,8 +651,50 @@ public static class QpdfAnnotations
         return [.. strokes];
     }
 
-    private static TextBoxFont FontFor(TextBoxFont? font) =>
-        font ?? throw new ArgumentException("Text boxes need the font's widths to be laid out.", nameof(font));
+    private static AnnotationFonts FontsFor(AnnotationFonts? fonts) =>
+        fonts ?? throw new ArgumentException("Text boxes and stamps need the fonts' widths to be laid out.", nameof(fonts));
+
+    private static QpdfObject Stamp(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddStamp stamp, TextBoxFont bold, string date)
+    {
+        if (!Enum.IsDefined(stamp.Kind) || !double.IsFinite(stamp.X) || !double.IsFinite(stamp.Y))
+        {
+            throw new ArgumentException("A stamp needs one of the stamps offered, and a place on the page.", nameof(stamp));
+        }
+
+        string label = Stamps.Label(stamp.Kind);
+        PageSize size = Stamps.SizeFor(bold.Measure(label, Stamps.FontSize));
+        PageSize shown = geometry.DisplaySize;
+        if (size.Width > shown.Width || size.Height > shown.Height)
+        {
+            throw new ArgumentException("The page is too small for a stamp.", nameof(stamp));
+        }
+
+        double x = Math.Clamp(stamp.X, 0, shown.Width - size.Width), y = Math.Clamp(stamp.Y, 0, shown.Height - size.Height);
+        var bounds = geometry.ToPage(new PageRect(x, y, x + size.Width, y + size.Height));
+        AnnotationColor color = Stamps.Color(stamp.Kind);
+
+        // Its title is its text for assistive technology and the Comments list (PDF/UA-1 §7.18.1).
+        QpdfObject annotation = Annotation(edit, page, "/Stamp", bounds, color, Stamps.Title(stamp.Kind), stamp.Author, date);
+        edit.Set(annotation, "/Name", edit.NewName("/" + Stamps.Name(stamp.Kind)));
+
+        // A rounded border inside the edge, and the label in capitals on the padding's baseline.
+        double w = size.Width, h = size.Height, inset = Stamps.BorderWidth / 2, r = Stamps.CornerRadius, k = r * 0.5522847498;
+        double x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
+        var content = new StringBuilder();
+        content.Append(Rgb(color)).Append(" RG ").Append(Rgb(color)).Append(" rg ").Append(Number(Stamps.BorderWidth)).Append(" w\n");
+        content.Append($"{Xy((x0 + r, y0))} m {Xy((x1 - r, y0))} l {Xy((x1 - r + k, y0))} {Xy((x1, y0 + r - k))} {Xy((x1, y0 + r))} c\n");
+        content.Append($"{Xy((x1, y1 - r))} l {Xy((x1, y1 - r + k))} {Xy((x1 - r + k, y1))} {Xy((x1 - r, y1))} c\n");
+        content.Append($"{Xy((x0 + r, y1))} l {Xy((x0 + r - k, y1))} {Xy((x0, y1 - r + k))} {Xy((x0, y1 - r))} c\n");
+        content.Append($"{Xy((x0, y0 + r))} l {Xy((x0, y0 + r - k))} {Xy((x0 + r - k, y0))} {Xy((x0 + r, y0))} c h S\n");
+        content.Append($"BT /HelvB {Number(Stamps.FontSize)} Tf {Number(Stamps.PaddingX)} {Number(Stamps.PaddingY)} Td {PdfString(TextBoxFont.Encode(label))} Tj ET\n");
+
+        QpdfObject fonts = edit.NewDictionary();
+        edit.Set(fonts, "/HelvB", StandardFont(edit, bold));
+        QpdfObject resources = edit.NewDictionary();
+        edit.Set(resources, "/Font", fonts);
+        SetAppearance(edit, annotation, (0, 0, w, h), content.ToString(), resources, RotationMatrix(geometry));
+        return annotation;
+    }
 
     private static QpdfObject TextBox(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddTextBox box, TextBoxFont font, string date)
     {
@@ -779,20 +824,20 @@ public static class QpdfAnnotations
         content.Append("ET\n");
 
         QpdfObject fonts = edit.NewDictionary();
-        edit.Set(fonts, "/Helv", Helvetica(edit, font));
+        edit.Set(fonts, "/Helv", StandardFont(edit, font));
         QpdfObject resources = edit.NewDictionary();
         edit.Set(resources, "/Font", fonts);
         SetAppearance(edit, annotation, (0, 0, width, height), content.ToString(), resources, RotationMatrix(geometry));
     }
 
-    // Helvetica, not embedded, with WinAnsiEncoding and its widths written out, so every viewer
-    // spaces the text as it was laid out.
-    private static QpdfObject Helvetica(QpdfEdit edit, TextBoxFont font)
+    // Helvetica or Helvetica-Bold, not embedded, with WinAnsiEncoding and its widths written out, so
+    // every viewer spaces the text as it was laid out.
+    private static QpdfObject StandardFont(QpdfEdit edit, TextBoxFont font)
     {
         QpdfObject helvetica = edit.NewDictionary();
         edit.Set(helvetica, "/Type", edit.NewName("/Font"));
         edit.Set(helvetica, "/Subtype", edit.NewName("/Type1"));
-        edit.Set(helvetica, "/BaseFont", edit.NewName("/" + TextBoxFont.BaseFont));
+        edit.Set(helvetica, "/BaseFont", edit.NewName("/" + font.Name));
         edit.Set(helvetica, "/Encoding", edit.NewName("/WinAnsiEncoding"));
         edit.Set(helvetica, "/FirstChar", edit.NewInteger(TextBoxFont.FirstCode));
         edit.Set(helvetica, "/LastChar", edit.NewInteger(TextBoxFont.LastCode));

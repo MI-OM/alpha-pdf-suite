@@ -49,7 +49,8 @@ public sealed class IndependentViewerTests
             new AddShape(0, AnnotationKind.Ellipse, new PageRect(250, 500, 350, 560), AnnotationColor.Blue, 4),
             new AddInk(0, [[new PagePoint(400, 530), new PagePoint(500, 530)]], AnnotationColor.Red, 6),
             new AddTextBox(0, new PageRect(440, 600, 600, 600), "WWWW", AnnotationColor.Blue),
-        ], geometry, When, AnnotationTests.Helvetica.Value);
+            new AddStamp(0, StampKind.Draft, 440, 650),
+        ], geometry, When, AnnotationTests.Fonts.Value);
 
         Image before = Render(pdftoppm, source), after = Render(pdftoppm, annotated);
 
@@ -86,6 +87,11 @@ public sealed class IndependentViewerTests
         Assert.NotEmpty(darkX);
         Assert.InRange(darkX.Min(), 443, 446);
         Assert.InRange(darkX.Max() - darkX.Min(), 43, 47);
+
+        // The stamp, below it in the margin: blue, its border and its label.
+        var stamp = new PageRect(440, 650, 515, 676);
+        Assert.DoesNotContain(before.Pixels(stamp), IsBlue);
+        Assert.True(after.Pixels(stamp).Count(IsBlue) > 300, "The stamp should be drawn in blue.");
     }
 
     [Fact]

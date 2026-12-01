@@ -13,6 +13,7 @@ namespace PdfSuite.Pdf.Abstractions;
 public sealed class TextBoxFont
 {
     public const string BaseFont = "Helvetica";
+    public const string BoldFont = "Helvetica-Bold";
     public const int FirstCode = 32;
     public const int LastCode = 255;
 
@@ -30,8 +31,10 @@ public sealed class TextBoxFont
     private readonly double[] _widths = new double[LastCode - FirstCode + 1];
 
     /// <param name="widths">Each of <see cref="Characters"/>' widths, in thousandths of an em, in the same order.</param>
-    public TextBoxFont(IReadOnlyList<double> widths)
+    /// <param name="name">The standard font's name: <see cref="BaseFont"/> or <see cref="BoldFont"/>.</param>
+    public TextBoxFont(IReadOnlyList<double> widths, string name = BaseFont)
     {
+        Name = name is BaseFont or BoldFont ? name : throw new ArgumentException($"{name} is not a font text is drawn in here.", nameof(name));
         if (widths.Count != Characters.Count || widths.Any(w => !double.IsFinite(w) || w < 0 || w > 2000))
         {
             throw new ArgumentException($"A width is needed for each of the font's {Characters.Count} characters.", nameof(widths));
@@ -42,6 +45,9 @@ public sealed class TextBoxFont
             _widths[Codes[(char)Characters[i]] - FirstCode] = widths[i];
         }
     }
+
+    /// <summary>The standard font's name, as its /BaseFont.</summary>
+    public string Name { get; }
 
     /// <summary>The Unicode code points the font draws, in the order of their codes.</summary>
     public static IReadOnlyList<int> Characters { get; } = [.. ByCode.Where(c => c is not null).Select(c => (int)c!.Value)];
