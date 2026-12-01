@@ -28,6 +28,7 @@ internal sealed partial class MainWindow
             new Separator(),
             Item("_Save a Copy…", async () => await SaveCopyAsync(), new KeyGesture(Key.S, shift), Open),
             Item("_Merge PDFs…", MergeFilesAsync),
+            Item("_Export Pages as Images…", ExportImagesAsync, null, Open),
             new Separator(),
             Item("_Print…", PrintAsync, Shortcuts.Gesture(Key.P), Open),
             Item("Document Propert_ies", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open),

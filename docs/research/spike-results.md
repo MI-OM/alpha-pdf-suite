@@ -1020,6 +1020,18 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
   - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
+### Export pages as images (2026-12-01)
+- **File, Export Pages as Images…** (decisions for review, Q29) saves PNG images of all pages, the selected pages or the page in view, at 72, 150 or 300 dpi, into a folder the reader chooses. A preview gives the number and size of the images; no file is replaced; a partial failure says what was saved.
+- **Rendering:** the worker renders each page as one tile up to 4,096 pixels each way, the most it allows, which covers Letter and A4 at 300 dpi. Larger pages are rendered in tiles, written straight into the image's own buffer, and joined. Images over 100 million pixels (400 MB while made) are refused, with a suggestion to lower the resolution.
+- **Found while testing:**
+  - **Joined tiles differ from one render** in a few anti-aliased pixels: 0.07% of bytes for the simple-text page in 500-pixel tiles, not only at the seams. The worker's own whole-page render matched the in-process one exactly, so the difference is tiling itself. The view, which renders in tiles, shows the same; for exports, ordinary pages are now one render.
+  - **A pixel too many:** 792 points at 150 dpi came out 1,651 pixels tall, as 792 × 150/72 is 1650.0000000000002 in floating point and sizes round up. `PageSize.ToPixels`, shared by the renderer, the view's tile grid and the export, now rounds to a millionth first. Every test still passed after the change.
+- **Evidence (Windows):**
+  - **3 new tests:** image sizes at each resolution and the size limit; tiles covering an image exactly once; and the page rendered through the worker as one tile identical to a whole render, and in 500-pixel tiles within 0.1% of it.
+  - **Through UI Automation:** File, Export Pages as Images… previewed "This makes 3 PNG images, 1,275 × 1,650 pixels each.", with "The selected pages" unavailable until pages are selected.
+  - **Not driven:** saving. Windows 11's folder picker does not expose its folder box to UI Automation (tried here), so neither this export's nor Split PDF's saving could be scripted. The rendering, joining and naming are what the tests cover; the PNG encoding is Avalonia's.
+- **CI at `d46fdcd`** (Split PDF; CI run 46732042656, Package run 46732043292): both runs passed. **The certification kit's first run:** overall PASS, 23 tests passed, 1 failed: "Blocked executables", which a desktop app may fail. It names `CreateProcessW` (the app starting its document engine, which the security design requires), `ShellExecuteExW` (opening a link or file the reader chooses), and strings in PDFium's and ANGLE's libraries.
+
 ### Split PDF, and the certification kit in CI (2026-12-01)
 - **Split PDF…** (Document menu; copy rules §8; decisions for review, Q28) divides the document as shown, every N pages or at each top-level bookmark, into a folder the reader chooses.
   - A preview says how many files and which pages each holds.

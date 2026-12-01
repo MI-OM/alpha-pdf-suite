@@ -67,8 +67,11 @@ public readonly record struct PageSize(double Width, double Height)
     /// The page's size in whole pixels at a scale. Renderers and viewers both use this, so
     /// a tile grid always matches what the engine draws.
     /// </summary>
-    public (int Width, int Height) ToPixels(double pixelsPerPoint) =>
-        ((int)Math.Ceiling(Width * pixelsPerPoint), (int)Math.Ceiling(Height * pixelsPerPoint));
+    public (int Width, int Height) ToPixels(double pixelsPerPoint) => (Pixels(Width, pixelsPerPoint), Pixels(Height, pixelsPerPoint));
+
+    // Rounded to a millionth before rounding up, so floating-point noise does not add a pixel:
+    // 792 points at 150/72 is 1650.0000000000002, which is 1,650 pixels, not 1,651.
+    private static int Pixels(double points, double pixelsPerPoint) => (int)Math.Ceiling(Math.Round(points * pixelsPerPoint, 6));
 }
 
 /// <summary>A rectangle in pixels of a scaled page, origin at its top-left corner.</summary>

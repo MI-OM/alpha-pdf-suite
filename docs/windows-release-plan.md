@@ -41,7 +41,7 @@ What stands between that and a release is mostly not code.
 | 9 | **A network check on Windows, on every push** | The PRD's "no network use while reading" was checked only on Linux, now weekly | Agent | **Built and passing since 2026-12-01** (`tools/package/network-check.ps1`): on the CI runner after installing the MSIX, Windows Filtering Platform auditing records every connection while the installed app reads 2,000 pages; the app and its worker must have none, and a control connection must be recorded. At `e598319`: none, with the control recorded |
 | 10 | **A privacy statement** | The Store asks for one. The app collects nothing, and the statement should say so plainly | Agent drafts; maintainer publishes it at a URL they control | **Drafted 2026-12-01** (`docs/PRIVACY.md`), each claim tied to the code or check that supports it. Needs review, a contact, and a web address |
 | 11 | **Icons** | The package has placeholder icons drawn by the build script | Needs the product name first; then the agent can draw an original mark, or the maintainer commissions one | Open |
-| 12 | **Windows App Certification Kit** | The Store runs it; failures are cheaper to find first | Agent, with the Windows SDK | Open |
+| 12 | **Windows App Certification Kit** | The Store runs it; failures are cheaper to find first | Agent, with the Windows SDK | **Running in CI since 2026-12-01.** At `d46fdcd`: overall PASS, 23 tests passed and 1 failed, "Blocked executables", which desktop apps may fail. It names the app's use of CreateProcess (starting its own document engine, which the security design requires) and ShellExecuteEx (opening a link or file the reader chooses), and text in PDFium's and ANGLE's libraries. To be explained in the Store submission's notes if asked |
 | 13 | **Narrator and NVDA check** | ADR-0001's condition, and the Milestone 2 gate | Maintainer, or a tester who uses a screen reader | Open |
 | 14 | **A real printer** | Printing is verified with Microsoft Print to PDF only (S3) | Maintainer | Open |
 | 15 | **Human review** of the agent's changes | PRD §12 | Maintainer, or another reviewer | Open |
@@ -51,7 +51,7 @@ What stands between that and a release is mostly not code.
 The alpha's own list is met in prototype. Of the remaining v1 work, these matter most to a first Windows release, in this order:
 1. **A menu bar** (File, Edit, View, Document, Annotate, Help; copy rules §3). Windows users expect Alt-key menus, and the toolbar has grown to three rows. **Built 2026-12-01,** with the toolbar slimmed to two rows, a start screen with the recent documents, and Help, Keyboard Shortcuts (Q26).
 2. **Tabs** for several documents (Milestone 2).
-3. **Split PDF** (built 2026-12-01, Q28) and **export pages as images** (Milestone 3).
+3. **Split PDF** (built 2026-12-01, Q28) and **export pages as images** (built 2026-12-01, Q29) (Milestone 3).
 4. **Drawing, shapes, text boxes and stamps** (Milestone 2).
 5. **Settings**, including the author name for comments, which is left out until a reader chooses one (Q16).
 

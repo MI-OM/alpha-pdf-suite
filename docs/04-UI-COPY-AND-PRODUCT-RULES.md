@@ -401,6 +401,20 @@ The application must not discard changes before the user chooses Discard Changes
   - The merged file was not saved.
 - **Suggested file name:** "<first file's name> (merged).pdf"
 
+### Export pages as images (as built 2026-12-01, for review)
+
+**Menu:** File, Export Pages as Images…
+
+**Heading:** Export pages as images. **Body:** Save pages as PNG images in a folder. The document is not changed.
+
+**Options:** All pages (N); The N selected pages ("select them in the Pages tab" when none are); The page in view (page N). **Resolution:** 72 dpi, for screens; 150 dpi; 300 dpi, for printing.
+
+**Preview:** "This makes 3 PNG images, 1,275 × 1,650 pixels each." or "Page 3 is too large to export at 300 dpi. Choose a lower resolution."
+
+**Buttons:** Export… (asks for a folder), Cancel. **Messages:** "Saving image 2 of 3…"; "Saved 3 pages as images in <folder>."; "Saved 1 of 3 images in <folder>. Image 2 could not be saved. Check the folder and available storage. The images already saved are kept."; "Exporting was cancelled."
+
+**File names:** "<name> page 3.png", with " (2)" added rather than replace a file.
+
 ### Split PDF
 
 **Heading:** Split document

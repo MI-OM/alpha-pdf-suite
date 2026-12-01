@@ -110,12 +110,12 @@ public static class SplitPlan
     /// "name.pdf" in the folder, or if that exists "name (2).pdf", "name (3).pdf" and so on: a split
     /// never replaces a file that is already there.
     /// </summary>
-    public static string FreePath(string folder, string name, Func<string, bool> exists)
+    public static string FreePath(string folder, string name, Func<string, bool> exists, string extension = ".pdf")
     {
-        string path = Path.Combine(folder, name + ".pdf");
+        string path = Path.Combine(folder, name + extension);
         for (int n = 2; exists(path); n++)
         {
-            path = Path.Combine(folder, $"{name} ({n}).pdf");
+            path = Path.Combine(folder, $"{name} ({n}){extension}");
         }
 
         return path;

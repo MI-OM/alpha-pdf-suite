@@ -30,6 +30,23 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>Export Pages as Images… (Q29): the selected pages in the Pages tab, if any, are offered.</summary>
+    private async Task ExportImagesAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        string stem = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
+        IReadOnlyList<int> selected = _sidebar.IsVisible && _sidebar.SelectedIndex == 0 ? _pages.SelectedPages : [];
+        var dialog = new ExportImagesDialog(session, stem, selected, _view.CurrentPage);
+        if (await dialog.ShowDialog<string?>(this) is string done)
+        {
+            ShowBriefly(done);
+        }
+    }
+
     /// <summary>Split PDF… (copy rules §8): the document as shown, divided into new files (Q28).</summary>
     private async Task SplitDocumentAsync()
     {
