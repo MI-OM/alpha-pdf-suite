@@ -51,7 +51,7 @@ What stands between that and a release is mostly not code.
 The alpha's own list is met in prototype. Of the remaining v1 work, these matter most to a first Windows release, in this order:
 1. **A menu bar** (File, Edit, View, Document, Annotate, Help; copy rules §3). Windows users expect Alt-key menus, and the toolbar has grown to three rows. **Built 2026-12-01,** with the toolbar slimmed to two rows, a start screen with the recent documents, and Help, Keyboard Shortcuts (Q26).
 2. **Tabs** for several documents (Milestone 2).
-3. **Split PDF** and **export pages as images** (Milestone 3).
+3. **Split PDF** (built 2026-12-01, Q28) and **export pages as images** (Milestone 3).
 4. **Drawing, shapes, text boxes and stamps** (Milestone 2).
 5. **Settings**, including the author name for comments, which is left out until a reader chooses one (Q16).
 

@@ -1020,6 +1020,18 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
   - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
+### Split PDF, and the certification kit in CI (2026-12-01)
+- **Split PDF…** (Document menu; copy rules §8; decisions for review, Q28) divides the document as shown, every N pages or at each top-level bookmark, into a folder the reader chooses.
+  - A preview says how many files and which pages each holds.
+  - Names come from the pages or the bookmark, are made safe on every OS (separators, wildcards, control characters, trailing dots, reserved Windows names), and never replace a file: " (2)" is added.
+  - Each part is a page rebuild in the worker, so it keeps the document's protection, and is written through `SafeFile`.
+  - Cancel stops a split in progress. If a part fails, the parts already saved stay, and the dialog says how many.
+- **The Windows App Certification Kit** (release plan item 12) runs on the MSIX in a CI job of its own. Failed tests become error annotations and warnings warning annotations, but the job does not fail the run, while the package still has a test identity and placeholder icons.
+- **Evidence (Windows):**
+  - **4 new tests:** parts every N pages; parts at top-level bookmarks (unordered, repeated, pointless and out-of-range bookmarks, and the pages before the first); safe names and never-replacing paths; and parts built through the worker, each with its pages.
+  - **Through UI Automation,** on the 60-page outline fixture: Document, Split PDF… previewed "This makes 6 files: pages 1-10, pages 11-20, pages 21-30, pages 31-40, and 2 more."; at 1 page, 60 files; by bookmarks, "pages 1-10, pages 11-40 (Part A), pages 41-60 (Part B)". Cancel closed it and left the document as it was.
+  - **Not driven:** choosing a folder and saving: Windows 11's folder dialog cannot be operated by the script. The parts and the writing are what the tests cover.
+
 ### Third-party notices for the Windows package (2026-12-01)
 - **With the maintainer's approval,** 22 licence files were downloaded (about 415 KB): PDFium's and its libraries' from PDFium at `chromium/8111` and the revisions its DEPS pins, FreeType's README for its version, and qpdf's and OpenSSL's licences from their repositories. Each file's address and SHA-256 are in `docs/licensing/notices/SOURCES.md`.
 - **What the build contains** was taken from bblanchon/pdfium-binaries' own `08-licenses.sh` at `chromium/8111`. It lists the licences of the libraries a build links. Every one a Windows build without V8 can link is included (Q27).
@@ -1031,6 +1043,7 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 - **Found and fixed:** Windows PowerShell 5.1 read the script as ANSI and turned "©" into "Â©", while PowerShell 7 in CI would not have, so the check would have failed. The script is now ASCII, with the sign written by its code.
 - **Not covered:** the macOS and Linux packages, whose native libraries differ (GnuTLS on Linux); their lists wait until after the Windows release (Q25).
 - **CI at `229bced`** (the start screen and toolbar; CI run 46720304049, Package run 46720304480): both runs passed, with the "Open with" check now required, and the network check passing again.
+- **CI at `4de653e`** (the notices; CI run 46729883391, Package run 46729883523): both runs passed. On Windows, PowerShell 7 rebuilt `THIRD-PARTY-NOTICES.txt` identical to the committed copy, and the Windows package contained it.
 
 ### CI at `e598319` (2026-12-01): no network use on Windows; "Open with" works
 - **Both runs passed** (CI run 46718783380, Package run 46718782643).

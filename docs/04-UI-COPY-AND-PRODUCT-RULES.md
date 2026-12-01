@@ -407,6 +407,14 @@ The application must not discard changes before the user chooses Discard Changes
 
 **Body:** Choose how to divide this document. The application will create new files and keep the original unchanged.
 
+**As built (2026-12-01, for review):** Document, Split PDF…
+- **Options:** "Every [N] page(s)", or "At each top-level bookmark" ("(this document has none)" and unavailable when there are none).
+- **Preview:** "This makes 6 files: pages 1-10, pages 11-20, …, and 2 more." With bookmarks, each part's title follows its pages. "That keeps the whole document in one file. Choose fewer pages for each file." when there is nothing to split.
+- **Password-protected documents:** "Each new file will need this document's password to open."
+- **Buttons:** Split and Save… (asks for a folder), Cancel (stops a split in progress).
+- **File names:** "<name> (pages 1-10).pdf", "<name> (page 3).pdf", or "<name> - <bookmark title>.pdf"; " (2)" is added rather than replace a file.
+- **Messages:** "Saving file 3 of 6…"; "Split into 6 files in <folder>. The original document is unchanged."; "Saved 3 of 6 files in <folder>. File 4 could not be saved. Check the folder and available storage. The files already saved are kept."; "Splitting was cancelled."; "This document does not allow its pages to be copied into new files."
+
 ### Delete page
 
 **Heading:** Delete selected page?

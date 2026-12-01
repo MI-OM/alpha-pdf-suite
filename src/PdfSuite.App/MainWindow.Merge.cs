@@ -30,6 +30,33 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>Split PDF… (copy rules §8): the document as shown, divided into new files (Q28).</summary>
+    private async Task SplitDocumentAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        IReadOnlyList<OutlineItem> outline;
+        try
+        {
+            outline = await session.GetOutlineAsync();
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException)
+        {
+            outline = [];
+        }
+
+        string stem = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
+        var dialog = new SplitDialog(session.PageSizes.Count, outline, stem, session.Password is not null,
+            (part, token) => session.RebuildPagesAsync([.. Enumerable.Range(part.First, part.PageCount).Select(p => new PageSpec(0, p))], cancellationToken: token));
+        if (await dialog.ShowDialog<string?>(this) is string done)
+        {
+            ShowBriefly(done);
+        }
+    }
+
     private async Task<(MergeDialog.Entry? Found, string? Problem)> ProbeEntryAsync(byte[] data, string name, Window owner)
     {
         var (found, problem) = await ProbeAsync(data, name, owner);

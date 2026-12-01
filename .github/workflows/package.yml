@@ -114,6 +114,35 @@ jobs:
           if (Get-AppxPackage PdfSuite.Spike) { throw 'The package is still installed.' }
           if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe") { throw 'The execution alias is still there.' }
 
+  # Windows release plan, item 12: the Store runs the Windows App Certification Kit on every
+  # submission. Its findings are reported here, not yet required, while the package still has a test
+  # identity and placeholder icons. A job of its own, as the kit takes a while.
+  certify-msix:
+    name: Certification kit (MSIX, informational)
+    needs: package-windows
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-win-x64
+          path: packages
+
+      # A throwaway runner. Trusting a test certificate on a real machine is its owner's decision.
+      - name: Trust the test certificate
+        shell: pwsh
+        run: |
+          certutil -addstore TrustedPeople packages/pdf-suite-win-x64.cer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run the Windows App Certification Kit
+        shell: pwsh
+        run: ./tools/package/certification-kit.ps1 -Package packages/pdf-suite-win-x64.msix
+
   install-dmg:
     name: Install and launch (DMG, macOS)
     needs: package-macos

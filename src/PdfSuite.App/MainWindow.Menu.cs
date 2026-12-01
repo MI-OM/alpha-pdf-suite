@@ -69,6 +69,7 @@ internal sealed partial class MainWindow
             Item("Insert _Blank Page", InsertBlankPageAsync, null, Open),
             Item("_Insert Pages…", InsertPagesAsync, null, Open),
             Item("_Extract Pages…", ExtractPagesAsync, null, Open),
+            Item("_Split PDF…", SplitDocumentAsync, null, Open),
             new Separator(),
             Item("_Merge PDFs…", MergeFilesAsync),
             Item("Edit _Details…", EditDetailsFromMenuAsync, null, Open),
