@@ -73,6 +73,9 @@ The maintainer asked the agent to "take decisions and document it clear". These 
 | Q13 | **One sidebar with Pages and Outline tabs,** behind a toolbar button named Sidebar. | The copy rules' toolbar has one sidebar toggle (§4) | — |
 | Q14 | **Page operations act on the pages selected in the Pages tab, or else on the page in view.** Move Up and Move Down reorder; drag and drop is not built yet. | One rule for every operation. Buttons work with the keyboard and screen readers, which drag and drop alone would not | WCAG 2.2 SC 2.5.7 (dragging movements need a single-pointer alternative) and SC 2.1.1 (keyboard) |
 | Q15 | **Insert… asks for the inserted file's password if it has one, and honours its permissions.** Extract… saves a new file and leaves the document as it was. | The same protections as for the document itself (D1, Q10) | As Q10 |
+| Q16 | **Comments are written by qpdf with an appearance stream of their own,** and drawn by PDFium from it. No author name (/T) is written, and dates are in UTC. Each comment gets a random identifier (/NM) and the Print flag. | An appearance stream makes every viewer draw the comment the same way, and ISO 32000-2 requires one; PDFium's own generator adds a private key to the file. The app does not know the reader's name, and taking it from the operating system would put personal data in a shared file without asking. UTC leaves the reader's time zone out | ISO 32000-2 §12.5.5 (appearance streams); GDPR Art. 5(1)(c) and 25 (data minimisation, privacy by default) for the author name; a setting to add one, with consent, can come later |
+| Q17 | **Highlight, Underline and Strikethrough mark the selected text, or with nothing selected the line being read with the keyboard.** A note goes beside the selected text, or near the top-left of the page in view. Comments are listed, edited and deleted in a Comments tab. Deleting asks nothing (Undo). | Keyboard and screen-reader users can mark and find comments without a mouse; the list is their way to every comment | WCAG 2.2 SC 2.1.1 (keyboard), 1.3.1 (info and relationships), 4.1.2 (name, role, value) |
+| Q18 | **Comments honour the document's permission to comment** (ISO 32000-1 Table 22, bit 6) and keep its encryption, as page operations do (Q10). Only markup annotations are listed or changed: links, form fields and pop-ups are left alone, and deleting a comment deletes its pop-up. | The same protections as elsewhere; changing a link or field from a comments list would break the document | As Q10; ISO 32000-1 Table 170 (markup annotations) |
 
 ## Still open (needs the maintainer)
 
@@ -84,6 +87,13 @@ The maintainer asked the agent to "take decisions and document it clear". These 
 | ADR-0001 | Waits on the NVDA and Narrator check (S2) | Run the S2 checklist in the spike results |
 | AI-USAGE wording | It speaks for the maintainer | — |
 | Human review of agent-written changes | PRD §12 needs a reviewer other than the implementing agent before anything is "done" | Review the commits since 2026-11-07, starting with this log |
+
+## Compliance notes for comments (2026-12-01)
+
+- **No new dependencies.**
+- **Privacy:** comments carry no author name and no time zone (Q16). The note dialog says that comments are saved with the document and can be read by anyone it is shared with.
+- **Accessibility:** every comment is reachable from the Comments list, whose entries are named for screen readers with their kind, page, marked text and comment. Colour is never the only cue: each entry names its kind, and the swatch is extra. Keyboard focus returns to the selected entry after an edit. Real screen-reader checks are still open (ADR-0001).
+- **Untrusted text:** comment text, author and dates come from the document; they are shown as text, cut to 10,000 characters, and at most 10,000 comments are listed, so a hostile file cannot exhaust memory.
 
 ## Compliance notes for features built on 2026-11-07
 

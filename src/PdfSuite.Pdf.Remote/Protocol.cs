@@ -27,6 +27,8 @@ public enum MessageKind : byte
     GetCharacters = 13,
     GetOutline = 14,
     RebuildPages = 15,
+    EditAnnotations = 16,
+    GetAnnotations = 17,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -44,6 +46,7 @@ public enum MessageKind : byte
     DocumentInfo = 112,
     Characters = 113,
     Outline = 114,
+    Annotations = 117,
     Error = 199,
 }
 
@@ -63,6 +66,9 @@ public enum WorkerErrorCode
 
     /// <summary>A source document's permissions forbid the operation. The detail is the source's index.</summary>
     NotAllowed = 9,
+
+    /// <summary>The document's permissions forbid adding or changing comments.</summary>
+    AnnotationsNotAllowed = 10,
 }
 
 /// <summary>The whole-file operations a <see cref="MessageKind.Transform"/> request performs with qpdf.</summary>

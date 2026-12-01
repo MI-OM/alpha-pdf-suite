@@ -1,0 +1,328 @@
+using PdfSuite.FixtureGenerator;
+using PdfSuite.Pdf.Abstractions;
+using PdfSuite.Pdf.Pdfium;
+using PdfSuite.Pdf.Qpdf;
+using PdfSuite.Pdf.Remote;
+
+namespace PdfSuite.Spike.Tests;
+
+/// <summary>
+/// Comments: highlight, underline, strikethrough and notes (roadmap Milestone 2: "annotations survive
+/// save/reopen cycles", and "regression tests cover rendering and text extraction after annotation
+/// changes"). qpdf writes them; every result is checked by reading it back with PDFium, which draws
+/// them from the appearance streams written, as any other viewer would.
+/// </summary>
+public sealed class AnnotationTests
+{
+    private const string Heading = "Simple text page 1";
+    private static readonly DateTimeOffset When = new(2026, 12, 1, 12, 30, 0, TimeSpan.FromHours(-5));
+
+    private readonly PdfiumEngine _pdfium = new();
+
+    [Fact]
+    public void AHighlight_IsDrawnUnderTheText_AndLeavesTheTextAsItWas()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, string before) = HeadingLines(source);
+
+        byte[] result = Apply(source, new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow));
+
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        Assert.Equal(1, document.CountAnnotations(0));
+        Assert.Equal(before, document.GetPageText(0));
+
+        // Yellow where the highlight is, and the text still dark on top of it: the appearance multiplies.
+        byte[] pixels = Render(document, Union(lines));
+        Assert.Contains(Pixels(pixels), p => p.R > 200 && p.G > 170 && p.B < 90);
+        Assert.Contains(Pixels(pixels), p => p.R < 90 && p.G < 90 && p.B < 90);
+
+        using QpdfEdit edit = QpdfEdit.Open(result);
+        QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+        QpdfObject appearance = edit.StreamDictionary(edit.Get(edit.Get(annotation, "/AP"), "/N"));
+        QpdfObject state = edit.Get(edit.Get(edit.Get(appearance, "/Resources"), "/ExtGState"), "/GS0");
+        Assert.True(edit.IsName(edit.Get(state, "/BM"), "/Multiply"));
+        Assert.Equal(8 * lines.Length, edit.Items(edit.Get(annotation, "/QuadPoints")).Count);
+        Assert.False(edit.Has(annotation, "/T"));
+        Assert.Equal("D:20261201173000Z", edit.Text(edit.Get(annotation, "/M")));
+    }
+
+    [Theory]
+    [InlineData(AnnotationKind.Underline)]
+    [InlineData(AnnotationKind.StrikeOut)]
+    [InlineData(AnnotationKind.Squiggly)]
+    public void UnderlinesAndStrikethroughs_AreDrawnInTheirColour(AnnotationKind kind)
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+
+        byte[] result = Apply(source, new AddTextMarkup(0, kind, lines, AnnotationColor.Red));
+
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        Assert.Contains(Pixels(Render(document, Union(lines))), p => p.R > 150 && p.G < 90 && p.B < 90);
+        QpdfAnnotation listed = Assert.Single(QpdfAnnotations.List(result));
+        Assert.Equal(kind, QpdfAnnotations.KindOf(listed.Subtype));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ANote_IsWhereTheReaderPutIt_AndUpright_OnAPageTurnedAnyWay(int quarterTurns)
+    {
+        byte[] source = QpdfPages.Rebuild([new(Fixtures.SimpleText())], [new(0, 0, quarterTurns)]);
+        byte[] result = Apply(source, new AddNote(0, 100, 150, AnnotationColor.Yellow, "Check this figure."));
+
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        PageGeometry geometry = document.GetPageGeometry(0);
+        QpdfAnnotation note = Assert.Single(QpdfAnnotations.List(result));
+        Assert.Equal("/Text", note.Subtype);
+        Assert.Equal("Check this figure.", note.Contents);
+
+        PageRect shown = geometry.ToDisplay(note.Rect.Left, note.Rect.Bottom, note.Rect.Right, note.Rect.Top);
+        Assert.Equal(new PageRect(100, 150, 120, 170), Round(shown));
+
+        // Drawn there: its colour inside the box, and the icon's lines run across the page as shown,
+        // so a row through the top line is dark across most of the icon's width.
+        byte[] pixels = Render(document, shown, out int width, out int height);
+        Assert.Contains(Pixels(pixels), p => p.R > 200 && p.G > 170 && p.B < 90);
+        int darkRows = Enumerable.Range(0, height).Count(y => Enumerable.Range(0, width).Count(x => pixels[(((y * width) + x) * 4) + 2] < 100) > width / 2);
+        int darkColumns = Enumerable.Range(0, width).Count(x => Enumerable.Range(0, height).Count(y => pixels[(((y * width) + x) * 4) + 2] < 100) > height / 2);
+        Assert.True(darkRows > darkColumns, $"The icon's lines should run across ({darkRows} dark rows, {darkColumns} dark columns).");
+    }
+
+    [Fact]
+    public void Comments_SurviveSaveAndReopenCycles()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, string text) = HeadingLines(source);
+
+        // Cycle 1: a highlight and a note.
+        byte[] first = Apply(source,
+            new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow, "Title"),
+            new AddNote(1, 50, 50, AnnotationColor.Yellow, "First note"));
+
+        // Cycle 2: a strikethrough on page 3, and the note's comment changed.
+        QpdfAnnotation firstNote = QpdfAnnotations.List(first).Single(a => a.Subtype == "/Text");
+        byte[] second = Apply(first,
+            new AddTextMarkup(2, AnnotationKind.StrikeOut, [new PageRect(72, 72, 300, 90)], AnnotationColor.Red),
+            new SetAnnotationComment(1, firstNote.Index, "Changed note"));
+
+        // Cycle 3: the highlight removed.
+        QpdfAnnotation highlight = QpdfAnnotations.List(second).Single(a => a.Subtype == "/Highlight");
+        byte[] third = Apply(second, new RemoveAnnotation(0, highlight.Index));
+
+        IReadOnlyList<QpdfAnnotation> listed = QpdfAnnotations.List(third);
+        Assert.Equal(new[] { "/Text", "/StrikeOut" }, listed.Select(a => a.Subtype));
+        Assert.Equal("Changed note", listed[0].Contents);
+
+        // Saving again without changes keeps everything; the text is untouched throughout.
+        byte[] fourth = Apply(third);
+        Assert.Equal(listed.Select(a => (a.PageIndex, a.Subtype, a.Contents)), QpdfAnnotations.List(fourth).Select(a => (a.PageIndex, a.Subtype, a.Contents)));
+        using IPdfDocument document = _pdfium.Open(fourth);
+        Assert.Equal(text, document.GetPageText(0));
+        Assert.Equal(3, document.PageCount);
+    }
+
+    [Fact]
+    public void Removing_ACommentRemovesItsPopUp_AndLinksCannotBeRemoved()
+    {
+        byte[] withNote = Apply(Fixtures.SimpleText(), new AddNote(0, 50, 50, AnnotationColor.Yellow, "Note"));
+
+        // Give the note a pop-up, and the page a link, as other applications write them.
+        byte[] prepared;
+        using (QpdfEdit edit = QpdfEdit.Open(withNote))
+        {
+            QpdfObject page = edit.Page(0);
+            QpdfObject note = edit.Items(edit.Get(page, "/Annots"))[0];
+            QpdfObject popup = edit.NewDictionary();
+            edit.Set(popup, "/Type", edit.NewName("/Annot"));
+            edit.Set(popup, "/Subtype", edit.NewName("/Popup"));
+            edit.Set(popup, "/Rect", Numbers(edit, 100, 100, 200, 160));
+            edit.Set(popup, "/Parent", note);
+            popup = edit.MakeIndirect(popup);
+            edit.Set(note, "/Popup", popup);
+
+            QpdfObject link = edit.NewDictionary();
+            edit.Set(link, "/Type", edit.NewName("/Annot"));
+            edit.Set(link, "/Subtype", edit.NewName("/Link"));
+            edit.Set(link, "/Rect", Numbers(edit, 10, 10, 40, 40));
+            link = edit.MakeIndirect(link);
+
+            QpdfObject annots = edit.NewArray();
+            edit.Append(annots, link);
+            edit.Append(annots, note);
+            edit.Append(annots, popup);
+            edit.Set(page, "/Annots", annots);
+            prepared = edit.Save();
+        }
+
+        // Only the note is listed: the link and the pop-up are not comments.
+        QpdfAnnotation listed = Assert.Single(QpdfAnnotations.List(prepared));
+        Assert.Equal(1, listed.Index);
+        Assert.Throws<ArgumentException>(() => Apply(prepared, new RemoveAnnotation(0, 0)));
+        Assert.Throws<ArgumentException>(() => Apply(prepared, new RemoveAnnotation(0, 2)));
+        Assert.Throws<ArgumentException>(() => Apply(prepared, new RemoveAnnotation(0, 3)));
+
+        byte[] removed = Apply(prepared, new RemoveAnnotation(0, 1));
+        using (QpdfEdit edit = QpdfEdit.Open(removed))
+        {
+            QpdfObject remaining = Assert.Single(edit.Items(edit.Get(edit.Page(0), "/Annots")));
+            Assert.True(edit.IsName(edit.Get(remaining, "/Subtype"), "/Link"));
+        }
+    }
+
+    [Fact]
+    public void AnEncryptedDocument_StaysEncrypted_AndOneThatForbidsComments_IsRefused()
+    {
+        byte[] encrypted = QpdfStructure.Encrypt(Fixtures.SimpleText(), "user-pass", "owner-pass", new PdfPermissions());
+        byte[] result = QpdfAnnotations.Apply(new PageSource(encrypted, "user-pass"), [new AddNote(0, 10, 10, AnnotationColor.Yellow, "Kept")], Upright(encrypted, "user-pass"), When);
+        Assert.True(QpdfStructure.IsEncrypted(result));
+        Assert.Equal("Kept", Assert.Single(QpdfAnnotations.List(result, "user-pass")).Contents);
+
+        byte[] restricted = QpdfStructure.Encrypt(Fixtures.SimpleText(), string.Empty, "owner-pass", new PdfPermissions(AnnotateAndFillForms: false));
+        AnnotationEdit[] note = [new AddNote(0, 10, 10, AnnotationColor.Yellow, "No")];
+        Assert.Throws<AnnotationsNotAllowedException>(() => QpdfAnnotations.Apply(new PageSource(restricted), note, Upright(restricted, null), When));
+        byte[] allowed = QpdfAnnotations.Apply(new PageSource(restricted, "owner-pass", OwnerAccess: true), note, Upright(restricted, "owner-pass"), When);
+        Assert.Single(QpdfAnnotations.List(allowed, "owner-pass"));
+    }
+
+    [Fact]
+    public void ImpossibleChanges_AreRejected()
+    {
+        byte[] source = Fixtures.SimpleText();
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddNote(3, 10, 10, AnnotationColor.Yellow, "x")));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextMarkup(0, AnnotationKind.Highlight, [], AnnotationColor.Yellow)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextMarkup(0, AnnotationKind.Note, [new PageRect(1, 1, 5, 5)], AnnotationColor.Yellow)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextMarkup(0, AnnotationKind.Highlight, [new PageRect(double.NaN, 1, 5, 5)], AnnotationColor.Yellow)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new SetAnnotationComment(0, 0, "x")));
+        Assert.Throws<ArgumentException>(() => Apply(source, new RemoveAnnotation(0, -1)));
+    }
+
+    [Fact]
+    public async Task ThroughTheWorker_CommentsAreAdded_Listed_WithTheirMarkedText_AndRemoved()
+    {
+        byte[] encrypted = QpdfStructure.Encrypt(Fixtures.SimpleText(), "user-pass", "owner-pass", new PdfPermissions());
+        PageRect[] lines;
+        using (IPdfDocument document = _pdfium.Open(encrypted, "user-pass"))
+        {
+            PageCharacters characters = document.GetCharacters(0);
+            int at = characters.Text.IndexOf(Heading, StringComparison.Ordinal);
+            lines = [.. TextSelection.Highlight(characters, at, at + Heading.Length)];
+        }
+
+        Func<WorkerClient> start = () => WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        byte[] annotated;
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, encrypted, "user-pass", Ct))
+        {
+            annotated = await session.EditAnnotationsAsync(
+                [new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow), new AddNote(1, 30, 40, AnnotationColor.Blue, "On page 2")], Ct);
+        }
+
+        Assert.True(QpdfStructure.IsEncrypted(annotated));
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, annotated, "user-pass", Ct))
+        {
+            IReadOnlyList<PageAnnotation> listed = await session.GetAnnotationsAsync(Ct);
+            Assert.Equal(2, listed.Count);
+
+            PageAnnotation highlight = listed[0];
+            Assert.Equal(AnnotationKind.Highlight, highlight.Kind);
+            Assert.Equal(Heading, highlight.MarkedText);
+            Assert.Equal(AnnotationColor.Yellow.R, highlight.Color!.Value.R, 3);
+            Assert.InRange(highlight.Bounds.Left, lines[0].Left - 0.01, lines[0].Left + 0.01);
+            Assert.NotNull(highlight.Modified);
+
+            PageAnnotation note = listed[1];
+            Assert.Equal((1, AnnotationKind.Note, "Text", "On page 2"), (note.PageIndex, note.Kind, note.Subtype, note.Contents));
+            Assert.Equal(new PageRect(30, 40, 50, 60), Round(note.Bounds));
+
+            byte[] removed = await session.EditAnnotationsAsync([new RemoveAnnotation(note.PageIndex, note.Index)], Ct);
+            Assert.Single(QpdfAnnotations.List(removed, "user-pass"));
+        }
+
+        byte[] restricted = QpdfStructure.Encrypt(Fixtures.SimpleText(), string.Empty, "owner-pass", new PdfPermissions(AnnotateAndFillForms: false));
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, restricted, null, Ct))
+        {
+            await Assert.ThrowsAsync<AnnotationsNotAllowedException>(() => session.EditAnnotationsAsync([new AddNote(0, 1, 1, AnnotationColor.Yellow, "x")], Ct));
+        }
+
+        // With the owner password the worker allows it, as it does for page changes.
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, restricted, "owner-pass", Ct))
+        {
+            byte[] owner = await session.EditAnnotationsAsync([new AddNote(0, 1, 1, AnnotationColor.Yellow, "x")], Ct);
+            Assert.Single(QpdfAnnotations.List(owner, "owner-pass"));
+        }
+    }
+
+    [Fact]
+    public void TextIn_GivesTheCoveredText_WithSingleSpaces()
+    {
+        var characters = new PageCharacters("ab cd\nef", [
+            new(0, 0, 10, 10), new(10, 0, 20, 10), new(20, 0, 25, 10), new(25, 0, 35, 10), new(35, 0, 45, 10), default,
+            new(0, 20, 10, 30), new(10, 20, 20, 30),
+        ]);
+        Assert.Equal("ab cd ef", TextSelection.TextIn(characters, [new PageRect(0, 0, 45, 10), new PageRect(0, 20, 20, 30)]));
+        Assert.Equal("cd", TextSelection.TextIn(characters, [new PageRect(24, 0, 45, 10)]));
+        Assert.Equal(string.Empty, TextSelection.TextIn(characters, [new PageRect(100, 100, 120, 120)]));
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private byte[] Apply(byte[] source, params AnnotationEdit[] edits) =>
+        QpdfAnnotations.Apply(new PageSource(source), edits, Upright(source, null), When);
+
+    // Each page's geometry, as the worker gets it from PDFium.
+    private Func<int, PageGeometry> Upright(byte[] pdf, string? password)
+    {
+        using IPdfDocument document = _pdfium.Open(pdf, password);
+        PageGeometry[] pages = [.. Enumerable.Range(0, document.PageCount).Select(document.GetPageGeometry)];
+        return page => pages[page];
+    }
+
+    private (PageRect[] Lines, string PageText) HeadingLines(byte[] pdf)
+    {
+        using IPdfDocument document = _pdfium.Open(pdf);
+        PageCharacters characters = document.GetCharacters(0);
+        int start = characters.Text.IndexOf(Heading, StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        return ([.. TextSelection.Highlight(characters, start, start + Heading.Length)], document.GetPageText(0));
+    }
+
+    private static byte[] Render(IPdfDocument document, PageRect area) => Render(document, area, out _, out _);
+
+    // The area's pixels at 2 pixels per point, as BGRA.
+    private static byte[] Render(IPdfDocument document, PageRect area, out int width, out int height)
+    {
+        const double Scale = 2;
+        int left = (int)Math.Floor(area.Left * Scale), top = (int)Math.Floor(area.Top * Scale);
+        width = Math.Max(1, (int)Math.Ceiling(area.Right * Scale) - left);
+        height = Math.Max(1, (int)Math.Ceiling(area.Bottom * Scale) - top);
+        byte[] pixels = new byte[width * height * 4];
+        document.RenderRegion(0, Scale, new PixelRegion(left, top, width, height), pixels);
+        return pixels;
+    }
+
+    private static IEnumerable<(byte R, byte G, byte B)> Pixels(byte[] bgra)
+    {
+        for (int i = 0; i + 3 < bgra.Length; i += 4)
+        {
+            yield return (bgra[i + 2], bgra[i + 1], bgra[i]);
+        }
+    }
+
+    private static PageRect Union(IReadOnlyList<PageRect> rects) => new(
+        rects.Min(r => r.Left), rects.Min(r => r.Top), rects.Max(r => r.Right), rects.Max(r => r.Bottom));
+
+    private static PageRect Round(PageRect r) => new(Math.Round(r.Left, 1), Math.Round(r.Top, 1), Math.Round(r.Right, 1), Math.Round(r.Bottom, 1));
+
+    private static QpdfObject Numbers(QpdfEdit edit, params int[] values)
+    {
+        QpdfObject array = edit.NewArray();
+        foreach (int value in values)
+        {
+            edit.Append(array, edit.NewInteger(value));
+        }
+
+        return array;
+    }
+}

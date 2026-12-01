@@ -57,6 +57,28 @@ public sealed unsafe class QpdfEdit : IDisposable
 
     public int IntValue(QpdfObject value) => Checked(QpdfNative.qpdf_oh_get_int_value_as_int(Handle, value.Handle));
 
+    public bool IsNumber(QpdfObject value) => QpdfNative.qpdf_oh_is_number(Handle, value.Handle) != 0;
+
+    public double NumberValue(QpdfObject value)
+    {
+        double result = QpdfNative.qpdf_oh_get_numeric_value(Handle, value.Handle);
+        _file.ThrowIfError();
+        return result;
+    }
+
+    /// <summary>A name's text with its slash ("/Highlight"), or null if the value is not a name.</summary>
+    public string? NameValue(QpdfObject value)
+    {
+        if (QpdfNative.qpdf_oh_is_name(Handle, value.Handle) == 0)
+        {
+            return null;
+        }
+
+        nint name = QpdfNative.qpdf_oh_get_name(Handle, value.Handle);
+        _file.ThrowIfError();
+        return Marshal.PtrToStringUTF8(name);
+    }
+
     public bool IsDictionary(QpdfObject value) => QpdfNative.qpdf_oh_is_dictionary(Handle, value.Handle) != 0;
 
     public bool IsArray(QpdfObject value) => QpdfNative.qpdf_oh_is_array(Handle, value.Handle) != 0;
@@ -191,6 +213,9 @@ public sealed unsafe class QpdfEdit : IDisposable
 
     public QpdfObject NewInteger(long value) => Checked(QpdfNative.qpdf_oh_new_integer(Handle, value));
 
+    /// <summary>A real number written with at most <paramref name="decimals"/> decimal places.</summary>
+    public QpdfObject NewReal(double value, int decimals = 3) => Checked(QpdfNative.qpdf_oh_new_real_from_double(Handle, value, decimals));
+
     public QpdfObject NewBoolean(bool value) => Checked(QpdfNative.qpdf_oh_new_bool(Handle, value ? 1 : 0));
 
     /// <summary>A new indirect stream holding <paramref name="data"/> unfiltered; set its dictionary entries with <see cref="StreamDictionary"/>.</summary>
@@ -207,6 +232,9 @@ public sealed unsafe class QpdfEdit : IDisposable
 
     /// <summary>Whether the document's permissions allow assembling it: inserting, rotating and deleting pages.</summary>
     public bool AllowsPageAssembly => Checked(QpdfNative.qpdf_allow_modify_assembly(Handle)) != 0;
+
+    /// <summary>Whether the document's permissions allow adding and changing annotations.</summary>
+    public bool AllowsAnnotationChanges => Checked(QpdfNative.qpdf_allow_modify_annotation(Handle)) != 0;
 
     /// <summary>Copies attributes pages inherit from the page tree (/Rotate, /MediaBox, /Resources) onto each page, so pages can be moved.</summary>
     public void PushInheritedPageAttributes() => Checked(QpdfNative.qpdf_push_inherited_attributes_to_page(Handle));

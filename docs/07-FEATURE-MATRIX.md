@@ -59,14 +59,14 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 
 | Capability | Release | Status | Notes |
 |---|---|---|---|
-| Highlight, underline, strikethrough | v1 | Not started | — |
-| Sticky notes and text comments | v1 | Not started | — |
+| Highlight, underline, strikethrough | v1 | Prototyped | Highlight, Underline and Strikethrough mark the selected text, or the line being read with the keyboard. Written by qpdf with their own appearance streams, so every viewer draws them alike; highlights multiply with the page, so the text stays readable. Rendering and text extraction are checked after each change. Squiggly underlines are written and listed, with no button yet. Colours are fixed for now |
+| Sticky notes and text comments | v1 | Prototyped | Add Note… places a note beside the selected text or near the top-left of the page in view, upright on a rotated page. Any comment's text can be added, changed or removed from the Comments tab |
 | Freehand drawing; rectangles and ellipses | v1 | Not started | — |
 | Text boxes; stamps | v1 | Not started | — |
 | Colour, opacity and thickness | v1 | Not started | — |
-| Select, move, edit and delete annotations | v1 | Not started | — |
+| Select, move, edit and delete annotations | v1 | Partly prototyped | The Comments tab lists every comment (kind, page, marked text, comment, author, date), goes to and outlines the one chosen, edits its text and deletes it (Delete key too), with Undo. Links, form fields and pop-ups are not touched. Comments cannot be selected or moved on the page yet |
 | Annotation visibility | v1 | Not started | — |
-| Save and reopen without loss; flatten on request | v1 | Not started | — |
+| Save and reopen without loss; flatten on request | v1 | Partly prototyped | Comments survive save and reopen cycles, with the document's encryption and its permission to comment honoured; tested through qpdf and PDFium. Not yet checked in an independent viewer (roadmap gate). Flattening is not started |
 | Lines, arrows, polygons, polylines; callouts | v2 | Not started | PDFium cannot create these; they need the in-house writer |
 | Import and export (FDF, XFDF) | v2 | Not started | PDFium does not support these formats |
 

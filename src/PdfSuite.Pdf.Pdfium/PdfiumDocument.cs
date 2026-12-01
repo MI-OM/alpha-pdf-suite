@@ -46,6 +46,16 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
     /// </summary>
     public HiddenLayerFinder? FindHiddenLayers { get; set; }
 
+    /// <summary>The document's bytes as opened, for the structural engine. Valid until the document is disposed.</summary>
+    public ReadOnlySpan<byte> Data
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return new ReadOnlySpan<byte>(_buffer, _length);
+        }
+    }
+
     public int PageCount
     {
         get
@@ -71,6 +81,26 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
 
             return new PageSize(size.Width, size.Height);
         }
+    }
+
+    public PageGeometry GetPageGeometry(int pageIndex)
+    {
+        lock (PdfiumLibrary.Sync)
+        {
+            return Geometry(GetLoadedPage(pageIndex));
+        }
+    }
+
+    // PDFium reports text, and takes annotation positions, in PDF space; everything above it uses the page as shown.
+    private static PageGeometry Geometry(nint page)
+    {
+        FS_RECTF box;
+        if (PdfiumNative.FPDF_GetPageBoundingBox(page, &box) == 0)
+        {
+            throw new InvalidOperationException("PDFium could not read the page's box.");
+        }
+
+        return new PageGeometry(box.Left, box.Bottom, box.Right, box.Top, PdfiumNative.FPDFPage_GetRotation(page));
     }
 
     public string GetPageText(int pageIndex)
@@ -111,7 +141,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
     {
         lock (PdfiumLibrary.Sync)
         {
-            double pageHeight = GetPageSize(pageIndex).Height;
+            PageGeometry geometry = Geometry(GetLoadedPage(pageIndex));
             nint textPage = PdfiumNative.FPDFText_LoadPage(GetLoadedPage(pageIndex));
             if (textPage == 0)
             {
@@ -146,7 +176,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
                         continue;
                     }
 
-                    if (i > start && VisibleLine(textPage, text, start, i, hidden, pageHeight) is { } line)
+                    if (i > start && VisibleLine(textPage, text, start, i, hidden, geometry) is { } line)
                     {
                         // A line with no tagged text, such as an artifact, stays after the tagged line before it.
                         int rank = ranks is null ? -1 : LineRank(ranks, hidden, start, i);
@@ -177,7 +207,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
     {
         lock (PdfiumLibrary.Sync)
         {
-            double pageHeight = GetPageSize(pageIndex).Height;
+            PageGeometry geometry = Geometry(GetLoadedPage(pageIndex));
             nint textPage = PdfiumNative.FPDFText_LoadPage(GetLoadedPage(pageIndex));
             if (textPage == 0)
             {
@@ -199,7 +229,8 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
                         double left, right, bottom, top;
                         if (c is not ('\r' or '\n') && PdfiumNative.FPDFText_GetCharBox(textPage, i, &left, &right, &bottom, &top) != 0)
                         {
-                            inside = area.Contains((left + right) / 2, pageHeight - ((top + bottom) / 2));
+                            var (x, y) = geometry.ToDisplay((left + right) / 2, (top + bottom) / 2);
+                            inside = area.Contains(x, y);
                         }
                     }
 
@@ -233,7 +264,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         ArgumentException.ThrowIfNullOrEmpty(query);
         lock (PdfiumLibrary.Sync)
         {
-            double pageHeight = GetPageSize(pageIndex).Height;
+            PageGeometry geometry = Geometry(GetLoadedPage(pageIndex));
             nint textPage = PdfiumNative.FPDFText_LoadPage(GetLoadedPage(pageIndex));
             if (textPage == 0)
             {
@@ -275,7 +306,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
                             PdfiumNative.FPDFText_GetText(textPage, start, length, p);
                         }
 
-                        matches.Add(new TextMatch(new string(text, 0, length), Rectangles(textPage, start, length, pageHeight)));
+                        matches.Add(new TextMatch(new string(text, 0, length), Rectangles(textPage, start, length, geometry)));
                     }
                 }
                 finally
@@ -296,7 +327,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
     {
         lock (PdfiumLibrary.Sync)
         {
-            double pageHeight = GetPageSize(pageIndex).Height;
+            PageGeometry geometry = Geometry(GetLoadedPage(pageIndex));
             nint textPage = PdfiumNative.FPDFText_LoadPage(GetLoadedPage(pageIndex));
             if (textPage == 0)
             {
@@ -338,7 +369,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
                     FS_RECTF box;
                     bool found = PdfiumNative.FPDFText_GetLooseCharBox(textPage, i, &box) != 0 && box.Right > box.Left && box.Top > box.Bottom;
                     text.Append(c);
-                    boxes.Add(found ? new PageRect(box.Left, pageHeight - box.Top, box.Right, pageHeight - box.Bottom) : default);
+                    boxes.Add(found ? geometry.ToDisplay(box.Left, box.Bottom, box.Right, box.Top) : default);
                 }
 
                 return new PageCharacters(text.ToString(), boxes);
@@ -350,8 +381,8 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         }
     }
 
-    // The text rectangles of a character range, converted to top-left-origin points.
-    private static PageRect[] Rectangles(nint textPage, int start, int count, double pageHeight)
+    // The text rectangles of a character range, as they appear on the page as shown.
+    private static PageRect[] Rectangles(nint textPage, int start, int count, PageGeometry geometry)
     {
         int rects = PdfiumNative.FPDFText_CountRects(textPage, start, count);
         var result = new List<PageRect>(Math.Max(rects, 0));
@@ -360,7 +391,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
             double left, top, right, bottom;
             if (PdfiumNative.FPDFText_GetRect(textPage, r, &left, &top, &right, &bottom) != 0)
             {
-                result.Add(new PageRect(left, pageHeight - top, right, pageHeight - bottom));
+                result.Add(geometry.ToDisplay(left, bottom, right, top));
             }
         }
 
@@ -369,7 +400,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
 
     // A line made of the characters in [start, end) that are not hidden: usually all of them, as
     // one run. Hidden characters split the line into runs, whose text and bounds are joined.
-    private static TextLine? VisibleLine(nint textPage, char[] text, int start, int end, bool[]? hidden, double pageHeight)
+    private static TextLine? VisibleLine(nint textPage, char[] text, int start, int end, bool[]? hidden, PageGeometry geometry)
     {
         var visible = new System.Text.StringBuilder();
         (double Left, double Top, double Right, double Bottom)? bounds = null;
@@ -384,7 +415,7 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
             if (k > run)
             {
                 visible.Append(text, run, k - run);
-                if (TryGetBounds(textPage, run, k - run, pageHeight) is { } b)
+                if (TryGetBounds(textPage, run, k - run, geometry) is { } b)
                 {
                     bounds = bounds is { } u
                         ? (Math.Min(u.Left, b.Left), Math.Min(u.Top, b.Top), Math.Max(u.Right, b.Right), Math.Max(u.Bottom, b.Bottom))
@@ -576,8 +607,8 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         return found == 0 ? null : new string(buffer).TrimEnd('\0');
     }
 
-    /// <summary>Union of the text rectangles of a character range, converted to top-left-origin points.</summary>
-    private static (double Left, double Top, double Right, double Bottom)? TryGetBounds(nint textPage, int start, int count, double pageHeight)
+    /// <summary>Union of the text rectangles of a character range, as it appears on the page as shown.</summary>
+    private static (double Left, double Top, double Right, double Bottom)? TryGetBounds(nint textPage, int start, int count, PageGeometry geometry)
     {
         int rects = PdfiumNative.FPDFText_CountRects(textPage, start, count);
         double left = double.MaxValue, top = double.MinValue, right = double.MinValue, bottom = double.MaxValue;
@@ -595,8 +626,13 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
             bottom = Math.Min(bottom, rb);
         }
 
-        // PDF space has its origin at the bottom-left; flip so callers measure from the top.
-        return left <= right ? (left, pageHeight - top, right, pageHeight - bottom) : null;
+        if (left > right)
+        {
+            return null;
+        }
+
+        PageRect shown = geometry.ToDisplay(left, bottom, right, top);
+        return (shown.Left, shown.Top, shown.Right, shown.Bottom);
     }
 
     public void RenderRegion(int pageIndex, double pixelsPerPoint, PixelRegion region, Span<byte> bgra)

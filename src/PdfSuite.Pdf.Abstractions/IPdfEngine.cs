@@ -18,6 +18,9 @@ public interface IPdfDocument : IDisposable
 
     PageSize GetPageSize(int pageIndex);
 
+    /// <summary>Where the page's PDF coordinates appear when it is shown: its box and rotation.</summary>
+    PageGeometry GetPageGeometry(int pageIndex);
+
     /// <summary>Returns the page's text as the engine extracts it, in content order.</summary>
     string GetPageText(int pageIndex);
 

@@ -140,6 +140,46 @@ public static class TextSelection
         return rects;
     }
 
+    /// <summary>
+    /// The text whose characters have their centres inside any of <paramref name="areas"/>, in the
+    /// page's order, with runs of white space and line breaks made single spaces: what a
+    /// highlight, underline or strikethrough covers, for the Comments list.
+    /// </summary>
+    public static string TextIn(PageCharacters characters, IEnumerable<PageRect> areas)
+    {
+        PageRect[] rects = [.. areas];
+        var text = new StringBuilder();
+        bool space = false;
+        for (int i = 0; i < characters.Count && text.Length < PageAnnotation.MaxTextLength; i++)
+        {
+            PageRect box = characters.Boxes[i];
+            char c = characters.Text[i];
+            if (IsEmpty(box) || char.IsWhiteSpace(c))
+            {
+                // A space or line break between two covered characters.
+                space = text.Length > 0;
+                continue;
+            }
+
+            double x = (box.Left + box.Right) / 2, y = (box.Top + box.Bottom) / 2;
+            if (!rects.Any(r => r.Contains(x, y)))
+            {
+                space = text.Length > 0;
+                continue;
+            }
+
+            if (space)
+            {
+                text.Append(' ');
+                space = false;
+            }
+
+            text.Append(c);
+        }
+
+        return text.ToString();
+    }
+
     /// <summary>Joins the text of several pages' selections, one line break between pages.</summary>
     public static string JoinPages(IEnumerable<string> pages)
     {

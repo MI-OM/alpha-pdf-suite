@@ -1,0 +1,200 @@
+using PdfSuite.Pdf.Abstractions;
+
+namespace PdfSuite.Pdf.Remote;
+
+/// <summary>
+/// How annotation edits and lists travel between the app and the worker. Both sides use this, so
+/// the formats cannot drift apart. Everything read is checked: the worker's replies come from a
+/// process that parses untrusted documents.
+/// </summary>
+public static class AnnotationWire
+{
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4;
+    private const int MaxLines = 1_000;
+
+    public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
+    {
+        AddTextMarkup m => 4 + 24 + PayloadWriter.SizeOf(m.Comment) + 4 + (32 * m.Lines.Count),
+        AddNote n => 16 + 24 + PayloadWriter.SizeOf(n.Comment),
+        SetAnnotationComment c => 4 + PayloadWriter.SizeOf(c.Comment),
+        RemoveAnnotation => 4,
+        _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
+    });
+
+    // [int32 n] then per edit [int32 tag][int32 page] and the edit's own fields.
+    public static void Write(ref PayloadWriter writer, IReadOnlyList<AnnotationEdit> edits)
+    {
+        writer.WriteInt32(edits.Count);
+        foreach (AnnotationEdit edit in edits)
+        {
+            switch (edit)
+            {
+                case AddTextMarkup m:
+                    writer.WriteInt32(AddTextMarkupTag);
+                    writer.WriteInt32(m.PageIndex);
+                    writer.WriteInt32((int)m.Kind);
+                    WriteColor(ref writer, m.Color);
+                    writer.WriteString(m.Comment);
+                    writer.WriteInt32(m.Lines.Count);
+                    foreach (PageRect r in m.Lines)
+                    {
+                        WriteRect(ref writer, r);
+                    }
+
+                    break;
+                case AddNote n:
+                    writer.WriteInt32(AddNoteTag);
+                    writer.WriteInt32(n.PageIndex);
+                    writer.WriteDouble(n.X);
+                    writer.WriteDouble(n.Y);
+                    WriteColor(ref writer, n.Color);
+                    writer.WriteString(n.Comment);
+                    break;
+                case SetAnnotationComment c:
+                    writer.WriteInt32(SetCommentTag);
+                    writer.WriteInt32(c.PageIndex);
+                    writer.WriteInt32(c.Index);
+                    writer.WriteString(c.Comment);
+                    break;
+                case RemoveAnnotation r:
+                    writer.WriteInt32(RemoveTag);
+                    writer.WriteInt32(r.PageIndex);
+                    writer.WriteInt32(r.Index);
+                    break;
+            }
+        }
+    }
+
+    public static IReadOnlyList<AnnotationEdit> ReadEdits(ref PayloadReader reader)
+    {
+        int count = reader.ReadInt32();
+        if (count is < 0 or > MaxLines)
+        {
+            throw new InvalidDataException("Too many annotation changes in one request.");
+        }
+
+        var edits = new List<AnnotationEdit>(count);
+        for (int i = 0; i < count; i++)
+        {
+            int tag = reader.ReadInt32(), page = reader.ReadInt32();
+            switch (tag)
+            {
+                case AddTextMarkupTag:
+                    var kind = (AnnotationKind)reader.ReadInt32();
+                    AnnotationColor color = ReadColor(ref reader);
+                    string comment = reader.ReadString() ?? string.Empty;
+                    int lines = reader.ReadInt32();
+                    if (lines is < 0 or > MaxLines)
+                    {
+                        throw new InvalidDataException("Too many lines in one annotation.");
+                    }
+
+                    var rects = new PageRect[lines];
+                    for (int l = 0; l < lines; l++)
+                    {
+                        rects[l] = ReadRect(ref reader);
+                    }
+
+                    edits.Add(new AddTextMarkup(page, kind, rects, color, comment));
+                    break;
+                case AddNoteTag:
+                    double x = reader.ReadDouble(), y = reader.ReadDouble();
+                    edits.Add(new AddNote(page, x, y, ReadColor(ref reader), reader.ReadString() ?? string.Empty));
+                    break;
+                case SetCommentTag:
+                    int index = reader.ReadInt32();
+                    edits.Add(new SetAnnotationComment(page, index, reader.ReadString() ?? string.Empty));
+                    break;
+                case RemoveTag:
+                    edits.Add(new RemoveAnnotation(page, reader.ReadInt32()));
+                    break;
+                default:
+                    throw new InvalidDataException($"Unknown annotation change {tag}.");
+            }
+        }
+
+        return edits;
+    }
+
+    public static int SizeOf(IReadOnlyList<PageAnnotation> annotations) => 4 + annotations.Sum(a =>
+        12 + PayloadWriter.SizeOf(a.Subtype) + 32 + 4 + 24 + PayloadWriter.SizeOf(a.Contents) + PayloadWriter.SizeOf(a.Author)
+        + PayloadWriter.SizeOf(a.Modified?.ToString("o", System.Globalization.CultureInfo.InvariantCulture)) + PayloadWriter.SizeOf(a.MarkedText) + 4);
+
+    // [int32 n] then per annotation [page][index][kind][subtype][bounds][has colour][colour][contents][author][modified, ISO 8601 or null][marked text][hidden].
+    public static void Write(ref PayloadWriter writer, IReadOnlyList<PageAnnotation> annotations)
+    {
+        writer.WriteInt32(annotations.Count);
+        foreach (PageAnnotation a in annotations)
+        {
+            writer.WriteInt32(a.PageIndex);
+            writer.WriteInt32(a.Index);
+            writer.WriteInt32((int)a.Kind);
+            writer.WriteString(a.Subtype);
+            WriteRect(ref writer, a.Bounds);
+            writer.WriteInt32(a.Color is null ? 0 : 1);
+            WriteColor(ref writer, a.Color ?? default);
+            writer.WriteString(a.Contents);
+            writer.WriteString(a.Author);
+            writer.WriteString(a.Modified?.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+            writer.WriteString(a.MarkedText);
+            writer.WriteInt32(a.Hidden ? 1 : 0);
+        }
+    }
+
+    public static IReadOnlyList<PageAnnotation> ReadAnnotations(ref PayloadReader reader, int pageCount)
+    {
+        int count = reader.ReadInt32();
+        if (count is < 0 or > PageAnnotation.MaxListed)
+        {
+            throw new InvalidDataException("The worker sent an impossible number of annotations.");
+        }
+
+        var result = new List<PageAnnotation>(count);
+        for (int i = 0; i < count; i++)
+        {
+            int page = reader.ReadInt32(), index = reader.ReadInt32(), kind = reader.ReadInt32();
+            string subtype = reader.ReadString() ?? string.Empty;
+            PageRect bounds = ReadRect(ref reader);
+            bool hasColor = reader.ReadInt32() != 0;
+            AnnotationColor color = ReadColor(ref reader);
+            string contents = reader.ReadString() ?? string.Empty, author = reader.ReadString() ?? string.Empty;
+            string? modified = reader.ReadString();
+            string marked = reader.ReadString() ?? string.Empty;
+            bool hidden = reader.ReadInt32() != 0;
+            if (page < 0 || page >= pageCount || index < 0 || !Enum.IsDefined((AnnotationKind)kind))
+            {
+                throw new InvalidDataException("The worker sent an annotation that is not in the document.");
+            }
+
+            DateTimeOffset? when = modified is not null && DateTimeOffset.TryParse(modified, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
+                ? parsed
+                : null;
+            result.Add(new PageAnnotation(page, index, (AnnotationKind)kind, subtype, bounds, hasColor ? color : null,
+                Limit(contents), Limit(author), when, Limit(marked), hidden));
+        }
+
+        return result;
+    }
+
+    private static string Limit(string text) => text.Length <= PageAnnotation.MaxTextLength ? text : text[..PageAnnotation.MaxTextLength];
+
+    private static void WriteRect(ref PayloadWriter writer, PageRect r)
+    {
+        writer.WriteDouble(r.Left);
+        writer.WriteDouble(r.Top);
+        writer.WriteDouble(r.Right);
+        writer.WriteDouble(r.Bottom);
+    }
+
+    private static PageRect ReadRect(ref PayloadReader reader) => new(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
+
+    private static void WriteColor(ref PayloadWriter writer, AnnotationColor c)
+    {
+        writer.WriteDouble(c.R);
+        writer.WriteDouble(c.G);
+        writer.WriteDouble(c.B);
+    }
+
+    private static AnnotationColor ReadColor(ref PayloadReader reader) =>
+        new(Math.Clamp(reader.ReadDouble(), 0, 1), Math.Clamp(reader.ReadDouble(), 0, 1), Math.Clamp(reader.ReadDouble(), 0, 1));
+}

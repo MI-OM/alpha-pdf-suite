@@ -22,6 +22,7 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
     private readonly BlockingCollection<Message> _queue = new();
     private readonly ConcurrentDictionary<int, byte> _cancelled = new();
     private readonly Dictionary<int, IPdfDocument> _documents = [];
+    private readonly Dictionary<int, string?> _passwords = [];
     private readonly IPdfEngine _engine = new PdfiumEngine();
     private int _nextDocumentId = 1;
     private int _lastStartedRequestId;
@@ -117,6 +118,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.RebuildPages:
                     RebuildPages(request);
                     break;
+                case MessageKind.EditAnnotations:
+                    EditAnnotations(request);
+                    break;
+                case MessageKind.GetAnnotations:
+                    GetAnnotations(request);
+                    break;
                 case MessageKind.Print:
                     Print(request);
                     break;
@@ -148,6 +155,10 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         catch (PageAssemblyNotAllowedException ex)
         {
             SendError(request.RequestId, WorkerErrorCode.NotAllowed, ex.SourceIndex, ex.Message);
+        }
+        catch (AnnotationsNotAllowedException ex)
+        {
+            SendError(request.RequestId, WorkerErrorCode.AnnotationsNotAllowed, 0, ex.Message);
         }
         catch (PdfOpenException ex)
         {
@@ -227,6 +238,7 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
             pdfium.FindHiddenLayers = pdf => HiddenLayers(pdf, password);
         }
 
+        _passwords[_nextDocumentId] = password;
         _documents[_nextDocumentId++] = document;
         MessageIO.Write(output, MessageKind.Opened, request.RequestId, payload);
     }
@@ -346,6 +358,72 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, QpdfPages.Rebuild(sources, pages));
+    }
+
+    // Payload: [password] then the changes (AnnotationWire), then the document's bytes.
+    // Response: Transformed, with the new document. As for RebuildPages, the permissions are what
+    // PDFium says this password gives, because qpdf alone cannot tell the owner password.
+    private void EditAnnotations(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        string? password = reader.ReadString();
+        IReadOnlyList<AnnotationEdit> edits = AnnotationWire.ReadEdits(ref reader);
+        byte[] pdf = reader.Remaining.ToArray();
+        using IPdfDocument document = _engine.Open(pdf, password);
+        bool allowed = document.GetDocumentInfo().Permissions.AnnotateAndFillForms;
+        byte[] result = QpdfAnnotations.Apply(new PageSource(pdf, password, OwnerAccess: allowed), edits, document.GetPageGeometry, DateTimeOffset.UtcNow);
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [docId]. Response: Annotations (AnnotationWire): the document's markup annotations
+    // in page order, read with qpdf, then placed and given their marked text with PDFium.
+    private void GetAnnotations(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        IReadOnlyList<QpdfAnnotation> found = QpdfAnnotations.List(document.Data, _passwords[id]);
+        var result = new List<PageAnnotation>(found.Count);
+        int page = -1;
+        PageGeometry geometry = default;
+        PageCharacters? characters = null;
+        foreach (QpdfAnnotation a in found)
+        {
+            if (a.PageIndex != page)
+            {
+                page = a.PageIndex;
+                geometry = document.GetPageGeometry(page);
+                characters = null;
+            }
+
+            AnnotationKind kind = QpdfAnnotations.KindOf(a.Subtype);
+            string marked = string.Empty;
+            bool markup = kind is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly;
+            if (markup && a.Quads.Count > 0)
+            {
+                characters ??= document.GetCharacters(page);
+                PageGeometry g = geometry;
+                marked = TextSelection.TextIn(characters, a.Quads.Select(q => g.ToDisplay(q.Left, q.Bottom, q.Right, q.Top)));
+            }
+
+            // ISO 32000-1 Table 165: Hidden is bit 2, NoView bit 6.
+            result.Add(new PageAnnotation(
+                page,
+                a.Index,
+                kind,
+                a.Subtype.TrimStart('/'),
+                geometry.ToDisplay(a.Rect.Left, a.Rect.Bottom, a.Rect.Right, a.Rect.Top),
+                a.Color,
+                a.Contents,
+                a.Author,
+                PdfDate.TryParse(a.Modified, out DateTimeOffset modified) ? modified : null,
+                marked,
+                (a.Flags & (2 | 32)) != 0));
+        }
+
+        byte[] payload = new byte[AnnotationWire.SizeOf(result)];
+        var writer = new PayloadWriter(payload);
+        AnnotationWire.Write(ref writer, result);
+        MessageIO.Write(output, MessageKind.Annotations, request.RequestId, payload);
     }
 
     // Payload: [docId]. Response: [int32 n] then n entries in document order, each
@@ -622,6 +700,8 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         {
             document.Dispose();
         }
+
+        _passwords.Remove(id);
 
         MessageIO.Write(output, MessageKind.Ack, request.RequestId, []);
     }

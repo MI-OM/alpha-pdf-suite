@@ -125,6 +125,26 @@ internal static unsafe partial class QpdfNative
     [LibraryImport(Library)]
     internal static partial int qpdf_allow_modify_assembly(nint qpdf);
 
+    // Whether the document's permissions allow adding and changing annotations (comments).
+    [LibraryImport(Library)]
+    internal static partial int qpdf_allow_modify_annotation(nint qpdf);
+
+    [LibraryImport(Library)]
+    internal static partial int qpdf_oh_is_number(nint qpdf, uint handle);
+
+    [LibraryImport(Library)]
+    internal static partial double qpdf_oh_get_numeric_value(nint qpdf, uint handle);
+
+    [LibraryImport(Library)]
+    internal static partial uint qpdf_oh_new_real_from_double(nint qpdf, double value, int decimalPlaces);
+
+    [LibraryImport(Library)]
+    internal static partial int qpdf_oh_is_name(nint qpdf, uint handle);
+
+    // Returns the name with its slash, owned by qpdf and valid until the next call on this handle.
+    [LibraryImport(Library)]
+    internal static partial nint qpdf_oh_get_name(nint qpdf, uint handle);
+
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int qpdf_oh_has_key(nint qpdf, uint dictionary, string key);
 

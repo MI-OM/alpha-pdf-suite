@@ -60,7 +60,7 @@ internal sealed partial class MainWindow
         Button rotateLeft = EditButton("Rotate Left", "Turn the selected pages, or the page in view, a quarter turn to the left", () => RotateAsync(-1));
         Button rotateRight = EditButton("Rotate Right", "Turn the selected pages, or the page in view, a quarter turn to the right", () => RotateAsync(1));
         Button delete = EditButton("Delete Page", $"Delete the selected pages, or the page in view ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync);
-        _undoButton = EditButton("Undo", $"Undo the last page change ({Shortcuts.Label("Z")})", UndoAsync, needsHistory: true);
+        _undoButton = EditButton("Undo", $"Undo the last change ({Shortcuts.Label("Z")})", UndoAsync, needsHistory: true);
         _redoButton = EditButton("Redo", $"Redo the change ({Shortcuts.Label("Y")})", RedoAsync, needsHistory: true);
         Button save = EditButton("Save a Copy…", $"Save the document to a new file ({Shortcuts.Label("Shift+S")})", async () => await SaveCopyAsync());
         rotateLeft.Margin = new Thickness(0);
@@ -68,7 +68,7 @@ internal sealed partial class MainWindow
         save.Margin = new Thickness(12, 0, 0, 0);
 
         var bar = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 6) };
-        foreach (Button button in new[] { rotateLeft, rotateRight, delete, _undoButton, _redoButton, save })
+        foreach (Button button in new[] { rotateLeft, rotateRight, delete }.Concat(BuildAnnotateTools()).Concat([_undoButton, _redoButton, save]))
         {
             bar.Children.Add(button);
         }
@@ -337,7 +337,7 @@ internal sealed partial class MainWindow
     private async Task UndoAsync()
     {
         if (_undo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session
-            && await ShowVersionAsync(_undo[^1], session.Password, [_view.CurrentPage]))
+            && await ShowVersionAsync(_undo[^1], session.Password, [_view.CurrentPage], keepOffset: _view.Offset))
         {
             _undo.RemoveAt(_undo.Count - 1);
             Push(_redo, current);
@@ -348,7 +348,7 @@ internal sealed partial class MainWindow
     private async Task RedoAsync()
     {
         if (_redo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session
-            && await ShowVersionAsync(_redo[^1], session.Password, [_view.CurrentPage]))
+            && await ShowVersionAsync(_redo[^1], session.Password, [_view.CurrentPage], keepOffset: _view.Offset))
         {
             _redo.RemoveAt(_redo.Count - 1);
             Push(_undo, current);
@@ -367,9 +367,11 @@ internal sealed partial class MainWindow
 
     /// <summary>
     /// Opens a version of the document in a new worker and shows it, keeping the zoom. The first of
-    /// <paramref name="pages"/> is brought into view, and in the Pages tab they are selected.
+    /// <paramref name="pages"/> is brought into view, and in the Pages tab they are selected. With
+    /// <paramref name="keepOffset"/>, a version whose pages are all the same size as before stays
+    /// where it was instead, as after a comment is added.
     /// </summary>
-    private async Task<bool> ShowVersionAsync(byte[] data, string? password, IReadOnlyList<int> pages)
+    private async Task<bool> ShowVersionAsync(byte[] data, string? password, IReadOnlyList<int> pages, Avalonia.Vector? keepOffset = null)
     {
         DocumentSession next;
         try
@@ -385,13 +387,23 @@ internal sealed partial class MainWindow
         int count = next.PageSizes.Count;
         int[] shown = [.. pages.Where(p => p >= 0 && p < count)];
         DocumentSession? previous = _view.Session;
+        bool sameLayout = previous is not null && previous.PageSizes.SequenceEqual(next.PageSizes);
         ClearSearch();
         _searchPanel.Status = string.Empty;
         _view.SetDocument(next);
-        _view.ScrollToPage(shown.Length > 0 ? shown[0] : 0);
+        if (keepOffset is Avalonia.Vector offset && sameLayout)
+        {
+            _view.ScrollTo(offset);
+        }
+        else
+        {
+            _view.ScrollToPage(shown.Length > 0 ? shown[0] : 0);
+        }
+
         _pages.Show(next);
         _pages.Select(shown);
         _ = LoadOutlineAsync(next);
+        _ = LoadCommentsAsync(next, _comments.Selected);
         previous?.Dispose();
         _currentData = data;
         _documentSize = data.LongLength;

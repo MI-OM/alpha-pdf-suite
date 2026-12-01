@@ -130,6 +130,21 @@ public sealed class DocumentSession : IDisposable
         return await client.RebuildPagesAsync(sources, pages, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document with <paramref name="edits"/> applied, as a new file; this session's document is not changed.</summary>
+    /// <exception cref="AnnotationsNotAllowedException">The document's permissions forbid changing comments.</exception>
+    public async Task<byte[]> EditAnnotationsAsync(IReadOnlyList<AnnotationEdit> edits, CancellationToken cancellationToken = default)
+    {
+        var (client, _, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.EditAnnotationsAsync(_data, _password, edits, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The document's comments, in page order.</summary>
+    public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationsAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetAnnotationsAsync(documentId, PageSizes.Count, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The password the document was opened with, to reopen an edited copy; null if none.</summary>
     public string? Password => _password;
 

@@ -925,6 +925,44 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 - **Not driven:** Insert… and Extract…, which open the Windows 11 file dialogs this script cannot operate. Their operations are covered by the page operation tests (insertion from another document, extraction).
 - **Seen while checking, not explained:** on this machine, the app twice closed cleanly (exit code 0, no crash record) a few seconds after the sidebar opened on the 2,000-page document. It did not happen on demand afterwards: not after 10 or 20 seconds with the sidebar open, nor when the whole tree was read. The person using the machine closing the test windows would explain it; this was not confirmed. To watch.
 
+- **CI at `2b8076d`** (CI run 46651727378, Package run 46651726592): not a clean run, for reasons outside the code.
+  - **Passed:** the tests on Windows and Ubuntu; the Windows and macOS packages built; the MSIX installed and launched.
+  - **Never ran:** the macOS tests and the DMG launch. Both jobs waited 15 minutes for a macOS runner, ran no step, and were cancelled.
+  - **Failed before the code:** the Linux package job. `apt-get` failed (exit code 100) while installing the compiler into the Ubuntu 22.04 build container, so nothing of ours was built, and the AppImage and .deb jobs were skipped.
+  - So the thumbnails are untested on macOS, and their Linux packages unbuilt. The next push runs everything again.
+
+### Comments, and text where the page shows it (Milestone 2, 2026-12-01)
+- **Highlight, Underline and Strikethrough** mark the selected text. With nothing selected, they mark the line being read with the keyboard, remembered when focus moves to the button, so they work without a mouse (decisions for review, Q17).
+- **Add Note…** asks for the note's text and puts the note beside the selected text, or near the top-left of the part of the page in view.
+- **The Comments tab,** the sidebar's third, lists every comment in page order: its kind, page, the text it marks, its comment, and the author and date the document gives.
+  - Each entry is named for screen readers, for example "Highlight on page 1: “Simple text page 1”".
+  - Choosing one goes to it and outlines it on the page.
+  - **Edit Comment…** adds, changes or removes a comment's text. **Delete** (or the Delete key) deletes it, with its pop-up.
+  - Links, form fields and pop-ups are not listed, and cannot be changed from here (Q18).
+- **Every change is a new version,** as for pages: Undo and Redo, "(edited, not saved)", and Save a Copy. The view stays where it was, rather than jumping to the page's top.
+- **How they are written** (`QpdfAnnotations`, in the worker; Q16):
+  - qpdf writes each comment with an appearance stream of its own, and PDFium draws it from that, as another viewer would.
+    - Highlights multiply with the page, so the text under them stays as dark as before.
+    - Underlines and strikethroughs are lines along each line of text. Squiggly underlines are written too, with no button yet.
+    - A note is a 20-point icon, turned back against the page's rotation so it is upright as the reader sees it.
+  - /QuadPoints follow the reader's view of each line (upper left, upper right, lower left, lower right), whatever the page's rotation.
+  - No author name; dates in UTC; a random /NM; the Print flag.
+  - The document's permission to comment is honoured, as for pages: refused without it, unless opened with the owner password, which PDFium checks. Encryption is kept.
+  - The list is read with qpdf, which does not parse page content, so a long document is cheap to list. PDFium then places each comment and finds the text it marks.
+- **A bug found and fixed: text positions ignored the page's rotation and crop box** (finding 57).
+- **An Avalonia problem found and worked around: replacing a list's items kept an old entry alive** (finding 56).
+- **Evidence (Windows):**
+  - **24 new tests:**
+    - 14 for comments. Each kind is drawn in its colour; a highlight leaves the text dark and readable, and the page's text extraction unchanged. A note is where it was put and upright on pages turned 0 to 3 quarter turns. Comments survive three save-and-reopen cycles with additions, a changed comment and a deletion. Deleting removes the pop-up, and a link cannot be deleted. Encryption is kept and permissions honoured, directly and through the worker. Impossible changes are refused. The marked text comes back through the worker.
+    - 10 for text positions: the geometry's conversions in each rotation, and characters, search matches and reading lines on rotated and cropped pages.
+    - **The tests were checked by breaking the code:** with the note's counter-rotation removed, the rotated-note test failed; with the highlight's blend mode set to Normal, the highlight test failed.
+  - **Through UI Automation,** on the simple text fixture:
+    - With nothing selected and no line read, Highlight said "Select the text to highlight first, or move to a line with the arrow keys."
+    - With the heading line focused, Highlight said "Highlighted text on page 1. Ctrl+Z undoes it." The Comments tab then listed "Highlight on page 1: “Simple text page 1”".
+    - Add Note… opened its dialog; the note was listed with its comment. Edit Comment… changed it to "Figures checked.". Delete removed the highlight, and Undo brought it back.
+    - A screenshot showed the highlight under readable text and the note's icon at the top-left of the page.
+  - **Not done:** checking the saved comments in an independent viewer (the roadmap's gate), and with a screen reader. Saving goes through the Windows save dialog this script cannot operate; the tests cover the bytes saved.
+
 ### Fuzz tests, and a weekly audit
 - **`FuzzTests`, using a fixed seed** so every run tries the same cases:
   - **The content-stream lexer:** 20,000 random inputs, biased towards its special characters. It never throws, and never returns more bytes than it was given.
@@ -1125,4 +1163,16 @@ The CI workflow (run 42204462513) and the Package workflow (run 42204462613) pas
     - So assistive technology cannot expand an entry or learn whether it is expanded through the pattern. Keyboard users can still expand with the arrow keys; not checked with a screen reader.
     - **Mitigation:** the outline's top level is expanded by default, so second-level entries are reachable at once.
     - **To do:** report it upstream, and check NVDA's behaviour with the outline in the S2 screen-reader session.
+56. **Replacing an Avalonia list's items kept an old entry alive** (Avalonia 12.1.4, Windows).
+    - After the Comments list's items were replaced with the next version's, UI Automation still listed the old first entry beside its replacement, at the same place on screen and still selected. Selecting any other entry then did nothing.
+    - It happened whether the items were records, which compare by value, or plain objects; so it is not about equality.
+    - A screen-reader user would hear the comment twice, and could not choose another after an edit.
+    - **Workaround:** the Comments tab builds a new list for each version, and puts keyboard focus back on the selected entry. The probe then showed exactly the new entries, and selection worked.
+    - The Pages list replaces its items the same way, and showed no stale entry in its checks. **To do:** find the cause, report it upstream, and check the Pages list with a screen reader.
+57. **Text positions ignored the page's rotation and crop box.**
+    - The engine adapter turned PDF coordinates into the view's by flipping the page's height alone. On a page with /Rotate, or a crop box away from the origin, the selection, search matches, reading lines, and the text redaction looks under an area were in the wrong place. A page turned with Rotate Right was enough.
+    - **The fix:** `PageGeometry` converts with the page's box and rotation, read from PDFium, everywhere the adapter reports a position. Annotations use its inverse to go back to PDF space.
+    - **Tested:** on pages turned 1 to 3 quarter turns, each character is where the turned page shows it; a match and a reading line on a turned page are taller than wide; a cropped page measures from its crop box.
+    - **Still open:** an outline entry's position on such a page. Reading a page's rotation means loading the page, too slow for an outline of thousands of entries; such an entry still goes to the right page.
+    - PDFium also orders a turned page's lines differently, so reading order there can differ from the upright page's.
 

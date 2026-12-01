@@ -98,6 +98,14 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     internal static partial int FPDF_GetPageSizeByIndexF(nint document, int pageIndex, FS_SIZEF* size);
 
+    // The box the page shows (its crop box within its media box), in PDF space.
+    [LibraryImport(Library)]
+    internal static partial int FPDF_GetPageBoundingBox(nint page, FS_RECTF* rect);
+
+    // The page's /Rotate in clockwise quarter turns, 0 to 3.
+    [LibraryImport(Library)]
+    internal static partial int FPDFPage_GetRotation(nint page);
+
     [LibraryImport(Library)]
     internal static partial nint FPDF_LoadPage(nint document, int pageIndex);
 

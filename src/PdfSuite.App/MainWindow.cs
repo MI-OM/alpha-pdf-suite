@@ -23,6 +23,7 @@ internal sealed partial class MainWindow : Window
     private readonly NavigationBar _navigation;
     private readonly OutlinePanel _outline;
     private readonly PagesPanel _pages;
+    private readonly CommentsPanel _comments;
     private readonly TabControl _sidebar;
     private readonly RecentFiles _recent = new(RecentFiles.DefaultDirectory());
     private readonly Button _openRecent;
@@ -89,11 +90,30 @@ internal sealed partial class MainWindow : Window
         _outline = new OutlinePanel();
         _pages = new PagesPanel(BuildPageTools());
         _pages.PageChosen += page => _view.ScrollToPage(page);
+        _comments = new CommentsPanel(BuildCommentTools());
+        _comments.CommentChosen += comment => _view.ShowComment(comment.PageIndex, comment.Bounds);
+        _comments.SelectionChanged += UpdateCommentButtons;
+        _comments.DeleteRequested += () => _ = DeleteCommentAsync();
         _sidebar = new TabControl
         {
             Width = 300,
             IsVisible = false,
-            ItemsSource = new[] { new TabItem { Header = "Pages", Content = _pages }, new TabItem { Header = "Outline", Content = _outline } },
+            // Headers at body-text size, so the three fit on one row of the sidebar.
+            ItemsSource = new[]
+            {
+                new TabItem { Header = "Pages", Content = _pages, FontSize = 16 },
+                new TabItem { Header = "Outline", Content = _outline, FontSize = 16 },
+                new TabItem { Header = "Comments", Content = _comments, FontSize = 16 },
+            },
+        };
+
+        // SelectionChanged bubbles up from the lists inside the tabs too.
+        _sidebar.SelectionChanged += (_, e) =>
+        {
+            if (e.Source == _sidebar)
+            {
+                OnSidebarChanged();
+            }
         };
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
         sidebar.Click += (_, _) =>
@@ -103,6 +123,8 @@ internal sealed partial class MainWindow : Window
             {
                 _pages.Select([_view.CurrentPage]);
             }
+
+            OnSidebarChanged();
         };
         _view.CopyRequested += () => _ = CopyAsync();
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
@@ -272,6 +294,7 @@ internal sealed partial class MainWindow : Window
             _view.SetDocument(session);
             _ = LoadOutlineAsync(session);
             _pages.Show(session);
+            _ = LoadCommentsAsync(session);
             previous?.Dispose();
             _documentName = name;
             _documentSize = data.LongLength;
@@ -427,6 +450,7 @@ internal sealed partial class MainWindow : Window
         _view.SetDocument(null);
         _outline.Show(null);
         _pages.Show(null);
+        _ = LoadCommentsAsync(null);
         session.Dispose();
         _documentName = string.Empty;
         _documentSize = 0;

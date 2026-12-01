@@ -775,6 +775,41 @@ public sealed class WorkerClient : IDisposable
     }
 
     /// <summary>Sends a request whose payload is a header and then a document, and waits for the answer.</summary>
+    /// <summary>
+    /// Changes the document's annotations in the worker with qpdf (<c>QpdfAnnotations.Apply</c>) and
+    /// returns the new document. Its encryption is kept.
+    /// </summary>
+    /// <exception cref="AnnotationsNotAllowedException">The document's permissions forbid changing comments.</exception>
+    public async Task<byte[]> EditAnnotationsAsync(ReadOnlyMemory<byte> pdf, string? password, IReadOnlyList<AnnotationEdit> edits, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[PayloadWriter.SizeOf(password) + AnnotationWire.SizeOf(edits)];
+        var writer = new PayloadWriter(header);
+        writer.WriteString(password);
+        AnnotationWire.Write(ref writer, edits);
+
+        using Message response = await RequestAsync(MessageKind.EditAnnotations, header, pdf, StructureTimeout(pdf), cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.AnnotationsNotAllowed)
+        {
+            throw new AnnotationsNotAllowedException();
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Transformed);
+        return response.Payload.ToArray();
+    }
+
+    /// <summary>The document's comments (markup annotations), in page order; see <see cref="PageAnnotation"/>.</summary>
+    public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationsAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.GetAnnotations, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.Annotations);
+        var reader = new PayloadReader(response.Payload);
+        return AnnotationWire.ReadAnnotations(ref reader, pageCount);
+    }
+
     private async Task<Message> RequestAsync(
         MessageKind kind, byte[] header, ReadOnlyMemory<byte> body, TimeSpan timeout, CancellationToken cancellationToken)
     {
@@ -809,7 +844,10 @@ public sealed class WorkerClient : IDisposable
     }
 
     // qpdf reads and writes the whole file; allow for large ones.
-    private static TimeSpan StructureTimeout(ReadOnlyMemory<byte> pdf) => TimeSpan.FromSeconds(30 + (pdf.Length / (1024 * 1024)));
+    private static TimeSpan StructureTimeout(ReadOnlyMemory<byte> pdf) => StructureTimeout(pdf.Length);
+
+    /// <summary>How long qpdf may take over a document of this many bytes.</summary>
+    public static TimeSpan StructureTimeout(long length) => TimeSpan.FromSeconds(30 + (length / (1024 * 1024)));
 
     // A late answer to a cancelled request. An open that completed anyway would leave its document
     // open in the worker until the worker exits (spike finding 13), so it is closed here.

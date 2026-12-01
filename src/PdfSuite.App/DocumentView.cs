@@ -85,6 +85,14 @@ internal sealed class DocumentView : Control
     private (int Page, Point At)? _pendingDrag;
     private bool _dragging;
 
+    // The line last read with the keyboard. Choosing Highlight moves focus to its button, so the
+    // line is remembered for it; a click on the page forgets it.
+    private (int Page, int Line)? _lastReadLine;
+
+    // The comment chosen in the Comments list, outlined so it can be found on the page.
+    private (int Page, PageRect Bounds)? _commentFocus;
+    private static readonly IPen CommentFocusPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x2B, 0x6C, 0xD9)), 2);
+
     public DocumentView()
     {
         Focusable = true;
@@ -93,7 +101,17 @@ internal sealed class DocumentView : Control
         // Tab enters the document once and lands on the last reading position, instead of
         // stepping through every line.
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Once);
+        AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (e.Source is ReadingLine line)
+            {
+                _lastReadLine = (line.PageIndex, line.Index);
+            }
+        });
     }
+
+    /// <summary>How far the view is scrolled, in device-independent pixels.</summary>
+    public Vector Offset => _offset;
 
     /// <summary>Tile edge in device pixels.</summary>
     public int TileSize { get; init; } = 256;
@@ -151,6 +169,8 @@ internal sealed class DocumentView : Control
         _textLines.Clear();
         _unreadableText.Clear();
         _readingPage = null;
+        _lastReadLine = null;
+        _commentFocus = null;
         SetSearch(null);
         ClearSelection();
         _characters.Clear();
@@ -412,6 +432,7 @@ internal sealed class DocumentView : Control
             }
 
             DrawSelection(context, page, pageRect);
+            DrawCommentFocus(context, page, pageRect);
         }
 
         LastFrame = new FrameStats(
@@ -486,6 +507,7 @@ internal sealed class DocumentView : Control
             return;
         }
 
+        _lastReadLine = null;
         if (e.ClickCount == 2)
         {
             _ = SelectWordAsync(page, at);
@@ -575,6 +597,63 @@ internal sealed class DocumentView : Control
 
         string text = TextSelection.JoinPages(pages);
         return text.Length > 0 ? text : null;
+    }
+
+    /// <summary>
+    /// The text a highlight, underline or strikethrough would mark: the selection's lines on each page
+    /// it covers, or with nothing selected the line being read, or last read, with the keyboard.
+    /// Empty if there is neither.
+    /// </summary>
+    public async Task<IReadOnlyList<(int Page, IReadOnlyList<PageRect> Lines)>> GetMarkupTargetsAsync()
+    {
+        var targets = new List<(int, IReadOnlyList<PageRect>)>();
+        if (HasSelection)
+        {
+            var (start, end) = OrderedSelection();
+            for (int page = start.Page; page <= end.Page; page++)
+            {
+                if (await CharactersAsync(page) is not { } characters)
+                {
+                    continue;
+                }
+
+                int from = page == start.Page ? start.Caret : 0;
+                int to = page == end.Page ? end.Caret : characters.Count;
+                IReadOnlyList<PageRect> lines = TextSelection.Highlight(characters, from, to);
+                if (lines.Count > 0)
+                {
+                    targets.Add((page, lines));
+                }
+            }
+        }
+        else if ((CurrentReadingPosition() ?? _lastReadLine) is (int page, int line) && line >= 0
+            && _textLines.TryGetValue(page, out IReadOnlyList<TextLine>? lines) && line < lines.Count)
+        {
+            TextLine read = lines[line];
+            targets.Add((page, [new PageRect(read.Left, read.Top, read.Right, read.Bottom)]));
+        }
+
+        return targets;
+    }
+
+    /// <summary>
+    /// Where a new note goes when there is no text to put it beside: near the top-left corner of the
+    /// part of the page in view that is showing, in points on that page.
+    /// </summary>
+    public (int Page, double X, double Y) VisiblePageCorner()
+    {
+        int page = CurrentPage;
+        if (_session is null || page >= _pageTops.Length)
+        {
+            return (page, 18, 18);
+        }
+
+        Rect rect = PageRect(page);
+        double scale = DipsPerPoint * _zoom;
+        PageSize size = _session.PageSizes[page];
+        double x = Math.Clamp((Math.Max(0, -rect.X) / scale) + 18, 0, Math.Max(0, size.Width - 20));
+        double y = Math.Clamp((Math.Max(0, -rect.Y) / scale) + 18, 0, Math.Max(0, size.Height - 20));
+        return (page, x, y);
     }
 
     private ((int Page, int Caret) Start, (int Page, int Caret) End) OrderedSelection()
@@ -738,6 +817,26 @@ internal sealed class DocumentView : Control
         double x = Math.Clamp((point.X - pageRect.X) / scale, 0, size.Width);
         double y = Math.Clamp((point.Y - pageRect.Y) / scale, 0, size.Height);
         return (found, new Point(x, y));
+    }
+
+    /// <summary>Goes to a comment and outlines it until another is chosen or the document changes.</summary>
+    public void ShowComment(int page, PageRect bounds)
+    {
+        _commentFocus = (page, bounds);
+        ShowPagePoint(page, Math.Max(0, bounds.Top - 36));
+        InvalidateVisual();
+    }
+
+    private void DrawCommentFocus(DrawingContext context, int page, Rect pageRect)
+    {
+        if (_commentFocus is not (int focusPage, PageRect b) || focusPage != page)
+        {
+            return;
+        }
+
+        double scale = DipsPerPoint * _zoom;
+        context.DrawRectangle(null, CommentFocusPen, new Rect(
+            pageRect.X + (b.Left * scale) - 3, pageRect.Y + (b.Top * scale) - 3, ((b.Right - b.Left) * scale) + 6, ((b.Bottom - b.Top) * scale) + 6));
     }
 
     private void DrawSelection(DrawingContext context, int page, Rect pageRect)

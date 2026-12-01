@@ -245,7 +245,7 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Toolbar button:** Sidebar, with the tooltip "Show or hide the document sidebar" (§4). It replaces the Outline button.
 
-**Tabs:** Pages, Outline
+**Tabs:** Pages, Outline, Comments (§5g)
 
 **Page items:** named "Page N" for screen readers
 
@@ -258,6 +258,40 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - Saved 3 pages as <file name>.
 
 **Suggested name for extracted pages:** "<name> (pages 2-4).pdf", or "(page 2)"
+
+## 5g. Comments (proposed 2026-12-01, for review)
+
+**Edit bar buttons:** Highlight, Underline, Strikethrough, Add Note… (the Annotate menu's names, §3)
+
+**Tooltips:**
+- "Highlight the selected text, or the line being read" (likewise Underline, "Strike through")
+- "Add a note beside the selected text, or on the page in view"
+
+**Comments tab:** lists every comment in page order. Its tools are Edit Comment… and Delete; the Delete key also deletes.
+
+**Kinds, as listed:** Highlight, Underline, Strikethrough, Squiggly underline, Note, Text box, Drawing, Rectangle, Ellipse, Line, Shape, Stamp, Insertion mark, Attached file; anything else is "Comment".
+
+**Entry, as shown:** "<kind> · page 3", then the marked text in quotation marks, the comment, and the author and date when the document has them.
+
+**Entry, for screen readers:** "Highlight on page 3: “marked text”. Comment: <comment>. By <author>". A hidden comment adds "(hidden)".
+
+**Dialogs:**
+- Add Note: heading "Add Note", field "Comment", buttons Add Note and Cancel. Add Note needs some text.
+- Edit Comment: heading "Edit Comment" ("Add Comment" when there is none yet), buttons Update Comment and Cancel. Emptying the field removes the comment's text.
+- Both say: "Comments are saved with the document and can be read by anyone you share it with."
+
+**Messages:**
+- Highlighted text on page 3. Ctrl+Z undoes it. ("Underlined", "Struck through"; "on 2 pages")
+- Select the text to highlight first, or move to a line with the arrow keys. ("underline", "strike through")
+- Added a note on page 3. Ctrl+Z undoes it.
+- Updated the comment. / Removed the comment's text.
+- Deleted the highlight on page 3. Ctrl+Z undoes it.
+- No comments in this document.
+- This document does not allow adding or changing comments.
+- We couldn't change the comments in this document.
+- We couldn't read this document's comments.
+
+**No confirmation before deleting a comment:** as for pages (§5e), it can be undone and nothing is written until the reader saves.
 
 ## 6. Password-protected document
 
