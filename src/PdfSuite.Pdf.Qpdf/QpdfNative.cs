@@ -125,6 +125,10 @@ internal static unsafe partial class QpdfNative
     [LibraryImport(Library)]
     internal static partial int qpdf_allow_modify_assembly(nint qpdf);
 
+    // Whether the document's permissions allow changes other than comments, forms and assembly.
+    [LibraryImport(Library)]
+    internal static partial int qpdf_allow_modify_other(nint qpdf);
+
     // Whether the document's permissions allow adding and changing annotations (comments).
     [LibraryImport(Library)]
     internal static partial int qpdf_allow_modify_annotation(nint qpdf);

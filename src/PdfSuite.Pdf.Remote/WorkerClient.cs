@@ -798,6 +798,45 @@ public sealed class WorkerClient : IDisposable
         return response.Payload.ToArray();
     }
 
+    /// <summary>
+    /// Sets the document's title, author, subject and keywords in the worker with qpdf
+    /// (<c>QpdfMetadata.EditDetails</c>) and returns the new document. Its encryption is kept.
+    /// </summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid changing it.</exception>
+    /// <exception cref="UnreadableMetadataException">Its XMP metadata could not be read; nothing was changed.</exception>
+    public async Task<byte[]> EditDetailsAsync(ReadOnlyMemory<byte> pdf, string? password, DocumentDetails details, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[PayloadWriter.SizeOf(password) + PayloadWriter.SizeOf(details.Title) + PayloadWriter.SizeOf(details.Author)
+            + PayloadWriter.SizeOf(details.Subject) + PayloadWriter.SizeOf(details.Keywords)];
+        var writer = new PayloadWriter(header);
+        writer.WriteString(password);
+        writer.WriteString(details.Title);
+        writer.WriteString(details.Author);
+        writer.WriteString(details.Subject);
+        writer.WriteString(details.Keywords);
+
+        using Message response = await RequestAsync(MessageKind.EditDetails, header, pdf, StructureTimeout(pdf), cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error)
+        {
+            var reader = new PayloadReader(response.Payload);
+            WorkerErrorCode code = (WorkerErrorCode)reader.ReadInt32();
+            reader.ReadInt32();
+            if (code == WorkerErrorCode.ChangeNotAllowed)
+            {
+                throw new DocumentChangeNotAllowedException();
+            }
+
+            if (code == WorkerErrorCode.UnreadableMetadata)
+            {
+                throw new UnreadableMetadataException(Encoding.UTF8.GetString(reader.Remaining));
+            }
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Transformed);
+        return response.Payload.ToArray();
+    }
+
     /// <summary>The document's comments (markup annotations), in page order; see <see cref="PageAnnotation"/>.</summary>
     public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationsAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

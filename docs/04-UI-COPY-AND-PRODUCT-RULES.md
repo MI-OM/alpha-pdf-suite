@@ -192,6 +192,8 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Messages:** "Open a PDF to see its properties." and "We couldn't read this document's properties."
 
+**Buttons:** Edit Details… (§5h) and Close. When the document's permissions forbid changes, Edit Details… is unavailable and the dialog says: "This document's permissions do not allow changing its details."
+
 ## 5b. Copying text (proposed 2026-11-07, for review)
 
 **Context menu:** Copy, Select All (the Edit menu's names, §3)
@@ -292,6 +294,22 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - We couldn't read this document's comments.
 
 **No confirmation before deleting a comment:** as for pages (§5e), it can be undone and nothing is written until the reader saves.
+
+## 5h. Editing document details (proposed 2026-12-01, for review)
+
+**Heading:** Edit Document Details
+
+**Body:** These details are saved in the document. Other applications show them, and anyone you share the document with can read them.
+
+**Fields:** Title, Author, Subject, Keywords, with the hint "Separate keywords with commas."
+
+**Buttons:** Update Details, Cancel. Updating with nothing changed closes the dialog and changes nothing.
+
+**Messages:**
+- Updated the document's details. Ctrl+Z undoes it.
+- This document's permissions do not allow changing its details.
+- We couldn't change this document's details, because its metadata could not be read. Nothing was changed.
+- We couldn't change this document's details.
 
 ## 6. Password-protected document
 

@@ -963,6 +963,20 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
     - A screenshot showed the highlight under readable text and the note's icon at the top-left of the page.
   - **Not done:** checking the saved comments in an independent viewer (the roadmap's gate), and with a screen reader. Saving goes through the Windows save dialog this script cannot operate; the tests cover the bytes saved.
 
+### Editing document details (Milestone 3, 2026-12-01)
+- **Edit Details…** in Document Properties edits the title, author, subject and keywords. The change is a new version, with Undo and Save a Copy, as for pages and comments.
+  - When the document's permissions forbid changes, the button is unavailable and the dialog says why. The worker checks again.
+- **Both places a document states them are changed together** (`QpdfMetadata`, in the worker; decisions for review, Q19):
+  - the document information dictionary, which PDFium and most viewers read;
+  - the XMP metadata, if the document has some, which other viewers and PDF/A read.
+  - Properties written as XMP attributes or elements, on any description, are replaced. Everything else in the packet is kept, including its other properties and the xpacket wrapper. Keywords also go into dc:subject, one per item.
+  - The modification date is set in both, in UTC. The creation date, application and producer are left as they were.
+- **If the XMP cannot be read, nothing is changed:** too large, not well-formed, with a DTD (refused, not processed), or with no RDF. Changing the information alone would leave the two disagreeing.
+- **Evidence (Windows):**
+  - **10 new tests:** both places changed and read back by qpdf, PDFium and as XML; emptied details removed from both, surviving reopening; attribute-form properties replaced with the rest of the packet kept; a document without XMP gets none; unreadable XMP refused (broken XML, a DTD with nested entities, no RDF); encryption kept and the permission to modify honoured; long values trimmed; and the whole path through the worker, including its refusals.
+  - **Through UI Automation:** Document Properties showed Title and Author "Not set". Edit Details… opened the editor; Update Details said "Updated the document's details. Ctrl+Z undoes it.". Document Properties then showed the new title, author and keywords, and a new modified date. Undo brought back "Not set". On a document whose permissions forbid changes, Edit Details… was unavailable and the dialog said so.
+  - **Not done:** checking the edited details in an independent viewer, as the roadmap's gate asks.
+
 ### Fuzz tests, and a weekly audit
 - **`FuzzTests`, using a fixed seed** so every run tries the same cases:
   - **The content-stream lexer:** 20,000 random inputs, biased towards its special characters. It never throws, and never returns more bytes than it was given.

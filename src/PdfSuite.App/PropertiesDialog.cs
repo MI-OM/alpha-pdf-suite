@@ -10,7 +10,8 @@ namespace PdfSuite.App;
 
 /// <summary>
 /// Document Properties (File menu in docs/04-UI-COPY-AND-PRODUCT-RULES.md §3): what the document
-/// says about itself, its size, pages, version, security and permissions. Read-only.
+/// says about itself, its size, pages, version, security and permissions. Edit Details… closes it
+/// with true, for the window to open the details editor (§5h); otherwise it closes with false.
 /// </summary>
 internal sealed class PropertiesDialog : Window
 {
@@ -67,12 +68,32 @@ internal sealed class PropertiesDialog : Window
             grid.Children.Add(value);
         }
 
-        var close = new Button { Content = "Close", IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(20) };
-        close.Click += (_, _) => Close();
+        var close = new Button { Content = "Close", IsDefault = true, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+        close.Click += (_, _) => Close(false);
+
+        // Changing the details needs the document's permission to modify it, as the worker checks too.
+        var edit = new Button { Content = "Edit Details…", IsEnabled = info.Permissions.Modify };
+        ToolTip.SetTip(edit, "Change the document's title, author, subject and keywords");
+        edit.Click += (_, _) => Close(true);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(edit);
+        buttons.Children.Add(close);
+        var footer = new StackPanel { Margin = new Thickness(20) };
+        if (!info.Permissions.Modify)
+        {
+            footer.Children.Add(new TextBlock
+            {
+                Text = "This document's permissions do not allow changing its details.",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8),
+            });
+        }
+
+        footer.Children.Add(buttons);
 
         var layout = new DockPanel();
-        DockPanel.SetDock(close, Dock.Bottom);
-        layout.Children.Add(close);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        layout.Children.Add(footer);
         layout.Children.Add(new ScrollViewer { Content = grid });
         Content = layout;
         Opened += (_, _) => close.Focus();

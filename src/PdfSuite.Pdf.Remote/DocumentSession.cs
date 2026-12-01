@@ -138,6 +138,15 @@ public sealed class DocumentSession : IDisposable
         return await client.EditAnnotationsAsync(_data, _password, edits, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document with new details, as a new file; this session's document is not changed.</summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid changing it.</exception>
+    /// <exception cref="UnreadableMetadataException">Its XMP metadata could not be read; nothing was changed.</exception>
+    public async Task<byte[]> EditDetailsAsync(DocumentDetails details, CancellationToken cancellationToken = default)
+    {
+        var (client, _, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.EditDetailsAsync(_data, _password, details, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document's comments, in page order.</summary>
     public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationsAsync(CancellationToken cancellationToken = default)
     {

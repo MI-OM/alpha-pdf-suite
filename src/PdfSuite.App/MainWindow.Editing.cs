@@ -334,6 +334,63 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Makes a change that leaves the pages as they are (comments, details) in a new version of the
+    /// document, shown in place, with Undo. <paramref name="explain"/> gives the message for a refusal
+    /// it recognises; any other failure shows <paramref name="failed"/>.
+    /// </summary>
+    private async Task ApplyVersionAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain)
+    {
+        if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
+        {
+            return;
+        }
+
+        byte[] after;
+        try
+        {
+            after = await change(session);
+        }
+        catch (Exception ex) when (explain(ex) is string reason)
+        {
+            ShowBriefly(reason);
+            return;
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException)
+        {
+            ShowBriefly(failed);
+            return;
+        }
+
+        if (await ShowVersionAsync(after, session.Password, _pages.SelectedPages, keepOffset: _view.Offset))
+        {
+            Push(_undo, before);
+            _redo.Clear();
+            UpdateEditButtons();
+            ShowBriefly(done);
+        }
+    }
+
+    /// <summary>Asks for the document's new title, author, subject and keywords, and sets them (copy rules §5h).</summary>
+    private async Task EditDetailsAsync(DocumentInfo info)
+    {
+        if (await DetailsDialog.AskAsync(this, DocumentDetails.From(info)) is not DocumentDetails details)
+        {
+            return;
+        }
+
+        await ApplyVersionAsync(
+            session => session.EditDetailsAsync(details),
+            $"Updated the document's details. {Shortcuts.Label("Z")} undoes it.",
+            "We couldn't change this document's details.",
+            ex => ex switch
+            {
+                DocumentChangeNotAllowedException => "This document's permissions do not allow changing its details.",
+                UnreadableMetadataException => "We couldn't change this document's details, because its metadata could not be read. Nothing was changed.",
+                _ => null,
+            });
+    }
+
     private async Task UndoAsync()
     {
         if (_undo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session

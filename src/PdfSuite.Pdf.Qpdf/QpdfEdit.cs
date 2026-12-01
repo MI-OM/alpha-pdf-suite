@@ -233,6 +233,9 @@ public sealed unsafe class QpdfEdit : IDisposable
     /// <summary>Whether the document's permissions allow assembling it: inserting, rotating and deleting pages.</summary>
     public bool AllowsPageAssembly => Checked(QpdfNative.qpdf_allow_modify_assembly(Handle)) != 0;
 
+    /// <summary>Whether the document's permissions allow other changes, such as to its details (ISO 32000-1 Table 22, bit 4).</summary>
+    public bool AllowsOtherChanges => Checked(QpdfNative.qpdf_allow_modify_other(Handle)) != 0;
+
     /// <summary>Whether the document's permissions allow adding and changing annotations.</summary>
     public bool AllowsAnnotationChanges => Checked(QpdfNative.qpdf_allow_modify_annotation(Handle)) != 0;
 

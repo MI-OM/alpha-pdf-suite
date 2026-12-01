@@ -124,6 +124,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.GetAnnotations:
                     GetAnnotations(request);
                     break;
+                case MessageKind.EditDetails:
+                    EditDetails(request);
+                    break;
                 case MessageKind.Print:
                     Print(request);
                     break;
@@ -159,6 +162,15 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         catch (AnnotationsNotAllowedException ex)
         {
             SendError(request.RequestId, WorkerErrorCode.AnnotationsNotAllowed, 0, ex.Message);
+        }
+        catch (DocumentChangeNotAllowedException ex)
+        {
+            SendError(request.RequestId, WorkerErrorCode.ChangeNotAllowed, 0, ex.Message);
+        }
+        catch (UnreadableMetadataException ex)
+        {
+            // The message is this codebase's own; the XML parser's, which could quote the document, is not sent.
+            SendError(request.RequestId, WorkerErrorCode.UnreadableMetadata, 0, ex.Message);
         }
         catch (PdfOpenException ex)
         {
@@ -372,6 +384,24 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         using IPdfDocument document = _engine.Open(pdf, password);
         bool allowed = document.GetDocumentInfo().Permissions.AnnotateAndFillForms;
         byte[] result = QpdfAnnotations.Apply(new PageSource(pdf, password, OwnerAccess: allowed), edits, document.GetPageGeometry, DateTimeOffset.UtcNow);
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [password][title][author][subject][keywords] then the document's bytes. Response:
+    // Transformed, with the new document. Permissions as for EditAnnotations, here bit 4 (modify).
+    private void EditDetails(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        string? password = reader.ReadString();
+        var details = new DocumentDetails(reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty);
+        byte[] pdf = reader.Remaining.ToArray();
+        bool allowed;
+        using (IPdfDocument document = _engine.Open(pdf, password))
+        {
+            allowed = document.GetDocumentInfo().Permissions.Modify;
+        }
+
+        byte[] result = QpdfMetadata.EditDetails(new PageSource(pdf, password, OwnerAccess: allowed), details, DateTimeOffset.UtcNow);
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
     }
 

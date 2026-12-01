@@ -29,6 +29,7 @@ public enum MessageKind : byte
     RebuildPages = 15,
     EditAnnotations = 16,
     GetAnnotations = 17,
+    EditDetails = 18,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -69,6 +70,12 @@ public enum WorkerErrorCode
 
     /// <summary>The document's permissions forbid adding or changing comments.</summary>
     AnnotationsNotAllowed = 10,
+
+    /// <summary>The document's permissions forbid changes such as to its details.</summary>
+    ChangeNotAllowed = 11,
+
+    /// <summary>The document's XMP metadata could not be read, so its details were not changed.</summary>
+    UnreadableMetadata = 12,
 }
 
 /// <summary>The whole-file operations a <see cref="MessageKind.Transform"/> request performs with qpdf.</summary>

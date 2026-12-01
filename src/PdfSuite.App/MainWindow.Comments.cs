@@ -145,37 +145,12 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>Changes the comments in a new version of the document, shown in place, with Undo.</summary>
-    private async Task ApplyAnnotationsAsync(IReadOnlyList<AnnotationEdit> edits, string done)
-    {
-        if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
-        {
-            return;
-        }
-
-        byte[] after;
-        try
-        {
-            after = await session.EditAnnotationsAsync(edits);
-        }
-        catch (AnnotationsNotAllowedException)
-        {
-            ShowBriefly("This document does not allow adding or changing comments.");
-            return;
-        }
-        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException)
-        {
-            ShowBriefly("We couldn't change the comments in this document.");
-            return;
-        }
-
-        if (await ShowVersionAsync(after, session.Password, _pages.SelectedPages, keepOffset: _view.Offset))
-        {
-            Push(_undo, before);
-            _redo.Clear();
-            UpdateEditButtons();
-            ShowBriefly(done);
-        }
-    }
+    private Task ApplyAnnotationsAsync(IReadOnlyList<AnnotationEdit> edits, string done) =>
+        ApplyVersionAsync(
+            session => session.EditAnnotationsAsync(edits),
+            done,
+            "We couldn't change the comments in this document.",
+            ex => ex is AnnotationsNotAllowedException ? "This document does not allow adding or changing comments." : null);
 
     /// <summary>
     /// Lists a document's comments in the Comments tab, if it is showing; otherwise they are listed

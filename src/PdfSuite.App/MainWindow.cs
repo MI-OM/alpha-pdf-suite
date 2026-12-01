@@ -535,9 +535,11 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        if (session == _view.Session)
+        if (session == _view.Session
+            && await new PropertiesDialog(_documentName, _documentSize, session.PageSizes, info).ShowDialog<bool>(this)
+            && session == _view.Session)
         {
-            await new PropertiesDialog(_documentName, _documentSize, session.PageSizes, info).ShowDialog(this);
+            await EditDetailsAsync(info);
         }
     }
 
