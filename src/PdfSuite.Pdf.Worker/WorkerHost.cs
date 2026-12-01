@@ -375,6 +375,10 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
     // Payload: [password] then the changes (AnnotationWire), then the document's bytes.
     // Response: Transformed, with the new document. As for RebuildPages, the permissions are what
     // PDFium says this password gives, because qpdf alone cannot tell the owner password.
+    // Text boxes are measured with Helvetica's widths as PDFium has them, read once.
+    private static readonly Lazy<TextBoxFont> TextBoxFonts = new(() =>
+        new TextBoxFont(PdfiumEngine.StandardFontWidths(TextBoxFont.BaseFont, TextBoxFont.Characters)));
+
     private void EditAnnotations(in Message request)
     {
         var reader = new PayloadReader(request.Payload);
@@ -383,7 +387,7 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         byte[] pdf = reader.Remaining.ToArray();
         using IPdfDocument document = _engine.Open(pdf, password);
         bool allowed = document.GetDocumentInfo().Permissions.AnnotateAndFillForms;
-        byte[] result = QpdfAnnotations.Apply(new PageSource(pdf, password, OwnerAccess: allowed), edits, document.GetPageGeometry, DateTimeOffset.UtcNow);
+        byte[] result = QpdfAnnotations.Apply(new PageSource(pdf, password, OwnerAccess: allowed), edits, document.GetPageGeometry, DateTimeOffset.UtcNow, TextBoxFonts.Value);
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
     }
 

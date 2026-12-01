@@ -202,6 +202,11 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     internal static partial void FPDFFont_Close(nint font);
 
+    // The advance width of a character, given by its Unicode code point, at a font size (fpdf_edit.h).
+    [LibraryImport(Library)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFFont_GetGlyphWidth(nint font, uint glyph, float fontSize, out float width);
+
     [LibraryImport(Library)]
     internal static partial nint FPDFPageObj_CreateTextObj(nint document, nint font, float fontSize);
 

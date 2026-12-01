@@ -514,7 +514,12 @@ public sealed class AnnotationTests
             return AnnotationWire.ReadEdits(ref reader);
         });
 
-        AnnotationEdit[] fine = [new AddInk(0, [stroke], AnnotationColor.Red, 3, "Comment", "Author"), new AddShape(1, AnnotationKind.Ellipse, new PageRect(1, 2, 30, 40), AnnotationColor.Blue, 5)];
+        AnnotationEdit[] fine =
+        [
+            new AddInk(0, [stroke], AnnotationColor.Red, 3, "Comment", "Author"),
+            new AddShape(1, AnnotationKind.Ellipse, new PageRect(1, 2, 30, 40), AnnotationColor.Blue, 5),
+            new AddTextBox(2, new PageRect(5, 6, 70, 80), "Text\nbox", AnnotationColor.Green, 9, "Writer"),
+        ];
         buffer = new byte[AnnotationWire.SizeOf(fine)];
         writer = new PayloadWriter(buffer);
         AnnotationWire.Write(ref writer, fine);
@@ -523,6 +528,170 @@ public sealed class AnnotationTests
         var ink = Assert.IsType<AddInk>(back[0]);
         Assert.Equal((3d, "Comment", "Author", 6_000), (ink.Width, ink.Comment, ink.Author, ink.Strokes[0].Count));
         Assert.Equal(fine[1], back[1]);
+        Assert.Equal(fine[2], back[2]);
+    }
+
+    [Fact]
+    public void TheTextBoxFont_HasHelveticasWidths_WrapsAtWords_AndKnowsWhatItCannotDraw()
+    {
+        TextBoxFont font = Helvetica.Value;
+        Assert.Equal(new[] { 222d, 944d, 278d, 556d, 667d }, new[] { "i", "W", " ", "€", "A" }.Select(c => font.Measure(c, 1000)));
+        Assert.Equal(new byte[] { 0x80, 0x93, 0x94, 0xE9 }, TextBoxFont.Encode("€“”é"));
+        Assert.Contains(0x20AC, TextBoxFont.Characters);
+        Assert.DoesNotContain(0x81, TextBoxFont.Characters);
+        Assert.Equal(new[] { "中", "文", "😀", "\u0007" }, TextBoxFont.Unsupported("Café 中文 中 😀\r\n\t\u0007"));
+        Assert.Empty(TextBoxFont.Unsupported("Line one\r\nLine two\tand « quotes » – fine"));
+
+        // 12 points: "WWWW" is 45.3 points wide, so 50 points hold one such word a line.
+        Assert.Equal(new[] { "WWWW", "WWWW", "", "WW" }, font.Wrap("WWWW WWWW\n\nWW", 12, 50));
+        Assert.Equal(new[] { "WWWW", "WWWW", "W" }, font.Wrap("WWWWWWWWW", 12, 50));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ATextBox_ShowsItsText_Upright_WhereTheReaderPutIt_OnAPageTurnedAnyWay(int quarterTurns)
+    {
+        byte[] source = BlankPage(quarterTurns);
+        const string Text = "Check these figures against the appendix before the review.";
+        byte[] result = Apply(source, new AddTextBox(0, new PageRect(100, 300, 300, 300), Text, AnnotationColor.Red, Author: "Boxer"));
+
+        QpdfAnnotation box = Assert.Single(QpdfAnnotations.List(result));
+        Assert.Equal((AnnotationKind.TextBox, Text, "Boxer"), (QpdfAnnotations.KindOf(box.Subtype), box.Contents, box.Author));
+
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        PageRect shown = Round(document.GetPageGeometry(0).ToDisplay(box.Rect.Left, box.Rect.Bottom, box.Rect.Right, box.Rect.Top));
+        int lines = Helvetica.Value.Wrap(Text, 12, 200 - (2 * AddTextBox.Padding)).Count;
+        Assert.Equal(2, lines);
+        Assert.Equal(new PageRect(100, 300, 300, 300 + Math.Round((2 * AddTextBox.Padding) + (lines * 14.4), 1)), shown);
+
+        // A red border, and black text running across the box as shown, two lines of it.
+        byte[] pixels = Render(document, shown, out int width, out int height);
+        Assert.Contains(Pixels(pixels), p => p.R > 150 && p.G < 90 && p.B < 90);
+        var dark = DarkBox(pixels, width, height, inset: 4);
+        Assert.NotNull(dark);
+        var (left, top, right, bottom) = dark.Value;
+        Assert.True(right - left > 3 * (bottom - top), $"The text should run across the box ({right - left} by {bottom - top} pixels).");
+        Assert.InRange(bottom - top, 2 * 12 * 2 * 0.8, 2 * 12 * 2 * 1.2);
+
+        using QpdfEdit edit = QpdfEdit.Open(result);
+        QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+        Assert.Equal("/Helv 12 Tf 0 g", edit.Text(edit.Get(annotation, "/DA")));
+        QpdfObject appearance = edit.Get(edit.Get(annotation, "/AP"), "/N");
+        QpdfObject helvetica = edit.Get(edit.Get(edit.Get(edit.StreamDictionary(appearance), "/Resources"), "/Font"), "/Helv");
+        Assert.True(edit.IsName(edit.Get(helvetica, "/BaseFont"), "/Helvetica"));
+        Assert.Equal(224, edit.Items(edit.Get(helvetica, "/Widths")).Count);
+    }
+
+    [Fact]
+    public void ATextBox_GrowsToItsText_StaysOnThePage_EscapesItsCharacters_AndRefusesWhatItCannotDraw()
+    {
+        byte[] source = Fixtures.SimpleText();
+        string text = "First (one) \\ back\nSecond: café € “quoted”\n\nFourth";
+        byte[] result = Apply(source, new AddTextBox(0, new PageRect(500, 780, 700, 780), text, AnnotationColor.Blue));
+
+        // Kept on the 612 by 792 page: moved left to fit its 200-point width, and up to fit its 4 lines.
+        QpdfAnnotation box = Assert.Single(QpdfAnnotations.List(result));
+        double height = (2 * AddTextBox.Padding) + (4 * 14.4);
+        Assert.Equal((412d, 0d, 612d, Math.Round(height, 3)), (box.Rect.Left, box.Rect.Bottom, box.Rect.Right, Math.Round(box.Rect.Top, 3)));
+
+        using (QpdfEdit edit = QpdfEdit.Open(result))
+        {
+            QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            string content = System.Text.Encoding.ASCII.GetString(edit.StreamData(edit.Get(edit.Get(annotation, "/AP"), "/N")));
+            Assert.Contains(@"(First \(one\) \\ back) Tj", content, StringComparison.Ordinal);
+            Assert.Contains(@"(Second: caf\351 \200 \223quoted\224) Tj", content, StringComparison.Ordinal);
+            Assert.Contains("() Tj", content, StringComparison.Ordinal);
+        }
+
+        var place = new PageRect(10, 10, 210, 10);
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextBox(0, place, "中文", AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextBox(0, place, "  \n ", AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextBox(0, place, "Big", AnnotationColor.Red, FontSize: 100)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddTextBox(0, place, string.Join('\n', Enumerable.Repeat("line", 80)), AnnotationColor.Red, FontSize: 12)));
+        Assert.Throws<ArgumentException>(() => QpdfAnnotations.Apply(new PageSource(source), [new AddTextBox(0, place, "No font", AnnotationColor.Red)], Upright(source, null), When));
+    }
+
+    [Fact]
+    public void EditingATextBox_DrawsItsNewText_AndAnotherApplicationsLosesItsOldRichText()
+    {
+        byte[] source = BlankPage(0);
+        byte[] first = Apply(source, new AddTextBox(0, new PageRect(100, 300, 300, 300), "Short", AnnotationColor.Red));
+        QpdfAnnotation before = Assert.Single(QpdfAnnotations.List(first));
+        const string Longer = "A much longer text, which needs more lines than the first one did, so the box grows down.";
+        byte[] edited = Apply(first, new SetAnnotationComment(0, before.Index, Longer));
+
+        QpdfAnnotation after = Assert.Single(QpdfAnnotations.List(edited));
+        Assert.Equal(Longer, after.Contents);
+        Assert.Equal((before.Rect.Left, before.Rect.Right, before.Rect.Top), (after.Rect.Left, after.Rect.Right, after.Rect.Top));
+        Assert.True(after.Rect.Bottom < before.Rect.Bottom - 20, "The box should grow down to hold the longer text.");
+        using (var document = (PdfiumDocument)_pdfium.Open(edited))
+        {
+            PageRect shown = document.GetPageGeometry(0).ToDisplay(after.Rect.Left, after.Rect.Bottom, after.Rect.Right, after.Rect.Top);
+            byte[] pixels = Render(document, shown, out int width, out int height);
+            Assert.True(DarkBox(pixels, width, height, inset: 4)!.Value.Bottom > height / 2, "The new lines should be drawn.");
+        }
+
+        Assert.Throws<ArgumentException>(() => Apply(first, new SetAnnotationComment(0, before.Index, "中文")));
+
+        // A text box as another application writes one: a size in /DA, rich text, no appearance.
+        // A callout beside it cannot be redrawn.
+        byte[] foreign;
+        using (QpdfEdit edit = QpdfEdit.Open(source))
+        {
+            QpdfObject box = edit.NewDictionary();
+            edit.Set(box, "/Type", edit.NewName("/Annot"));
+            edit.Set(box, "/Subtype", edit.NewName("/FreeText"));
+            edit.Set(box, "/Rect", Numbers(edit, 100, 600, 300, 640));
+            edit.Set(box, "/DA", edit.NewText("0 0 1 rg /Helv 10 Tf"));
+            edit.Set(box, "/Contents", edit.NewText("Old"));
+            edit.Set(box, "/RC", edit.NewText("<body><p>Old</p></body>"));
+            QpdfObject callout = edit.NewDictionary();
+            edit.Set(callout, "/Type", edit.NewName("/Annot"));
+            edit.Set(callout, "/Subtype", edit.NewName("/FreeText"));
+            edit.Set(callout, "/Rect", Numbers(edit, 300, 300, 400, 400));
+            edit.Set(callout, "/CL", Numbers(edit, 250, 250, 300, 300));
+            QpdfObject annots = edit.NewArray();
+            edit.Append(annots, edit.MakeIndirect(box));
+            edit.Append(annots, edit.MakeIndirect(callout));
+            edit.Set(edit.Page(0), "/Annots", annots);
+            foreign = edit.Save();
+        }
+
+        byte[] redrawn = Apply(foreign, new SetAnnotationComment(0, 0, "New"));
+        using (QpdfEdit edit = QpdfEdit.Open(redrawn))
+        {
+            QpdfObject box = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            Assert.False(edit.Has(box, "/RC"));
+            Assert.Equal("/Helv 10 Tf 0 g", edit.Text(edit.Get(box, "/DA")));
+            Assert.True(edit.IsStream(edit.Get(edit.Get(box, "/AP"), "/N")));
+            Assert.Equal("New", edit.Text(edit.Get(box, "/Contents")));
+        }
+
+        Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationComment(0, 1, "New")));
+    }
+
+    [Fact]
+    public async Task ThroughTheWorker_ATextBoxIsAdded_ListedAndEdited()
+    {
+        Func<WorkerClient> start = () => WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        byte[] boxed;
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, Fixtures.SimpleText(), null, Ct))
+        {
+            boxed = await session.EditAnnotationsAsync([new AddTextBox(1, new PageRect(50, 60, 250, 60), "Agreed. Café €5", AnnotationColor.Green, 14, "Reviewer")], Ct);
+        }
+
+        using (DocumentSession session = await DocumentSession.OpenAsync(start, boxed, null, Ct))
+        {
+            PageAnnotation box = Assert.Single(await session.GetAnnotationsAsync(Ct));
+            Assert.Equal((1, AnnotationKind.TextBox, "Agreed. Café €5", "Reviewer"), (box.PageIndex, box.Kind, box.Contents, box.Author));
+            Assert.Equal(new PageRect(50, 60, 250, Math.Round(60 + (2 * AddTextBox.Padding) + (14 * 1.2), 1)), Round(box.Bounds));
+
+            byte[] edited = await session.EditAnnotationsAsync([new SetAnnotationComment(1, box.Index, "Agreed, with changes.")], Ct);
+            Assert.Equal("Agreed, with changes.", Assert.Single(QpdfAnnotations.List(edited)).Contents);
+        }
     }
 
     [Fact]
@@ -558,7 +727,37 @@ public sealed class AnnotationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private byte[] Apply(byte[] source, params AnnotationEdit[] edits) =>
-        QpdfAnnotations.Apply(new PageSource(source), edits, Upright(source, null), When);
+        QpdfAnnotations.Apply(new PageSource(source), edits, Upright(source, null), When, Helvetica.Value);
+
+    // An empty Letter page, turned a number of quarter turns.
+    private static byte[] BlankPage(int quarterTurns)
+    {
+        byte[] blank = QpdfPages.Rebuild([new(Fixtures.SimpleText())], [PageSpec.Blank(new PageSize(612, 792))]);
+        return QpdfPages.Rebuild([new(blank)], [new(0, 0, quarterTurns)]);
+    }
+
+    // Helvetica's widths as the worker reads them from PDFium.
+    internal static readonly Lazy<TextBoxFont> Helvetica = new(() =>
+        new TextBoxFont(PdfiumEngine.StandardFontWidths(TextBoxFont.BaseFont, TextBoxFont.Characters)));
+
+    // The box around a rendered area's dark pixels, in pixels; null if there are none.
+    private static (int Left, int Top, int Right, int Bottom)? DarkBox(byte[] bgra, int width, int height, int inset)
+    {
+        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+        for (int y = inset; y < height - inset; y++)
+        {
+            for (int x = inset; x < width - inset; x++)
+            {
+                int i = ((y * width) + x) * 4;
+                if (bgra[i] < 90 && bgra[i + 1] < 90 && bgra[i + 2] < 90)
+                {
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                }
+            }
+        }
+
+        return right < 0 ? null : (left, top, right, bottom);
+    }
 
     // Each page's geometry, as the worker gets it from PDFium.
     private Func<int, PageGeometry> Upright(byte[] pdf, string? password)

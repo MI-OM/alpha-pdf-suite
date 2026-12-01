@@ -28,4 +28,36 @@ public sealed unsafe class PdfiumEngine : IPdfEngine
             return new PdfiumDocument(document, buffer, data.Length);
         }
     }
+
+    /// <summary>
+    /// The advance widths, in thousandths of an em, of a standard font's characters, given by their
+    /// Unicode code points; NaN where PDFium has none.
+    /// </summary>
+    public static double[] StandardFontWidths(string font, IReadOnlyList<int> codePoints)
+    {
+        PdfiumLibrary.EnsureInitialized();
+        lock (PdfiumLibrary.Sync)
+        {
+            nint document = PdfiumNative.FPDF_CreateNewDocument();
+            nint handle = PdfiumNative.FPDFText_LoadStandardFont(document, font);
+            try
+            {
+                if (handle == 0)
+                {
+                    throw new ArgumentException($"PDFium has no standard font {font}.", nameof(font));
+                }
+
+                return [.. codePoints.Select(c => PdfiumNative.FPDFFont_GetGlyphWidth(handle, (uint)c, 1000, out float width) ? width : double.NaN)];
+            }
+            finally
+            {
+                if (handle != 0)
+                {
+                    PdfiumNative.FPDFFont_Close(handle);
+                }
+
+                PdfiumNative.FPDF_CloseDocument(document);
+            }
+        }
+    }
 }

@@ -37,19 +37,21 @@ internal sealed partial class MainWindow
         }
 
         MenuItem rectangle = Tool("Rectangle", DrawTool.Rectangle), ellipse = Tool("Ellipse", DrawTool.Ellipse), freehand = Tool("Freehand", DrawTool.Freehand);
+        MenuItem textBox = Tool("Text Box…", DrawTool.TextBox);
         var finish = new MenuItem { Header = "Finish Drawing" };
         finish.Click += async (_, _) => await FinishDrawingAsync();
-        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, new Separator(), finish } };
+        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, textBox, new Separator(), finish } };
         menu.Opening += (_, _) =>
         {
             rectangle.IsChecked = _view.Tool == DrawTool.Rectangle;
             ellipse.IsChecked = _view.Tool == DrawTool.Ellipse;
             freehand.IsChecked = _view.Tool == DrawTool.Freehand;
+            textBox.IsChecked = _view.Tool == DrawTool.TextBox;
             finish.IsEnabled = _view.Tool != DrawTool.None;
         };
 
         _drawButton = new ToggleButton { Content = "Draw", Flyout = menu };
-        ToolTip.SetTip(_drawButton, "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; or draw freehand");
+        ToolTip.SetTip(_drawButton, "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; draw freehand; or add a text box");
 
         // Pressed only while a tool is chosen, whatever a click on it did.
         _drawButton.Click += (_, _) => ShowTool();
@@ -93,6 +95,7 @@ internal sealed partial class MainWindow
         {
             DrawTool.Rectangle => AnnotationKind.Rectangle,
             DrawTool.Ellipse => AnnotationKind.Ellipse,
+            DrawTool.TextBox => AnnotationKind.TextBox,
             _ => AnnotationKind.Drawing,
         };
         _view.StartTool(tool, _commentColour.For(drawn), DrawingLineWidth);
@@ -101,6 +104,7 @@ internal sealed partial class MainWindow
         {
             DrawTool.Rectangle => "Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.Ellipse => "Drag on the page to draw an ellipse, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
+            DrawTool.TextBox => "Click where the text box goes, or drag to set its width. Enter places it at the top left of the page in view. Escape cancels.",
             _ => "Draw on the page. Press Enter, or choose Freehand again, to add the drawing.",
         });
 
@@ -120,27 +124,63 @@ internal sealed partial class MainWindow
         return new Drawing(page, kind, bounds, [], _commentColour.For(kind), DrawingLineWidth);
     }
 
-    /// <summary>Adds a rectangle, an ellipse or a freehand drawing to the document, as a new version with Undo.</summary>
+    /// <summary>
+    /// Adds a rectangle, an ellipse, a freehand drawing or a text box to the document, as a new version
+    /// with Undo. A text box's text is asked for first; its place stays shown meanwhile.
+    /// </summary>
     private async Task AddDrawingAsync(Drawing drawing)
     {
-        AnnotationEdit edit = drawing.Kind == AnnotationKind.Drawing
-            ? new AddInk(drawing.Page, drawing.Strokes, drawing.Color, drawing.Width, Author: _preferences.AuthorName)
-            : new AddShape(drawing.Page, drawing.Kind, drawing.Bounds, drawing.Color, drawing.Width, Author: _preferences.AuthorName);
-        string what = drawing.Kind switch
-        {
-            AnnotationKind.Rectangle => "a rectangle",
-            AnnotationKind.Ellipse => "an ellipse",
-            _ => "a drawing",
-        };
-
         try
         {
+            AnnotationEdit edit;
+            if (drawing.Kind == AnnotationKind.TextBox)
+            {
+                if (await AskTextBoxTextAsync("Add Text Box", "Add Text Box") is not string text)
+                {
+                    return;
+                }
+
+                edit = new AddTextBox(drawing.Page, drawing.Bounds, text, drawing.Color, Author: _preferences.AuthorName);
+            }
+            else
+            {
+                edit = drawing.Kind == AnnotationKind.Drawing
+                    ? new AddInk(drawing.Page, drawing.Strokes, drawing.Color, drawing.Width, Author: _preferences.AuthorName)
+                    : new AddShape(drawing.Page, drawing.Kind, drawing.Bounds, drawing.Color, drawing.Width, Author: _preferences.AuthorName);
+            }
+
+            string what = drawing.Kind switch
+            {
+                AnnotationKind.Rectangle => "a rectangle",
+                AnnotationKind.Ellipse => "an ellipse",
+                AnnotationKind.TextBox => "a text box",
+                _ => "a drawing",
+            };
             await ApplyAnnotationsAsync([edit], $"Added {what} on page {drawing.Page + 1}. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
         }
         finally
         {
             _view.ReleaseDrawing(drawing);
         }
+    }
+
+    /// <summary>Asks for a text box's text, refusing characters its font cannot draw (Q33). Null if cancelled.</summary>
+    private Task<string?> AskTextBoxTextAsync(string heading, string confirm, string initial = "") =>
+        CommentDialog.AskAsync(this, heading, confirm, initial, label: "Text",
+            hint: "Press Enter for a new line. The text box shows this text on the page, and anyone you share the document with can read it.",
+            problem: TextBoxProblem);
+
+    /// <summary>Why a text box cannot show this text, or null if it can.</summary>
+    internal static string? TextBoxProblem(string text)
+    {
+        IReadOnlyList<string> missing = TextBoxFont.Unsupported(text);
+        if (missing.Count == 0)
+        {
+            return null;
+        }
+
+        string shown = string.Join(" ", missing.Take(10).Select(c => c.Length == 1 && char.IsControl(c[0]) ? $"U+{(int)c[0]:X4}" : c));
+        return $"A text box can show the letters of Western European languages only, for now. Remove: {shown}{(missing.Count > 10 ? " …" : string.Empty)}. A note (Add Note…) can hold any text.";
     }
 
     /// <summary>Ends the drawing tool, adding a freehand drawing in progress.</summary>

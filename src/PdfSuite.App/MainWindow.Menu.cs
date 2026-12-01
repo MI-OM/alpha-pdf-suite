@@ -90,6 +90,7 @@ internal sealed partial class MainWindow
             Item("Draw _Rectangle", () => ChooseToolAsync(DrawTool.Rectangle), null, Open),
             Item("Draw _Ellipse", () => ChooseToolAsync(DrawTool.Ellipse), null, Open),
             Item("Draw _Freehand", () => ChooseToolAsync(DrawTool.Freehand), null, Open),
+            Item("Add Text _Box…", () => ChooseToolAsync(DrawTool.TextBox), null, Open),
             Item("F_inish Drawing", FinishDrawingAsync, null, () => _view.Tool != DrawTool.None),
             new Separator(),
             Item("Show _Comments", Run(ShowCommentsTab), null, Open));

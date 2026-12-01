@@ -112,7 +112,28 @@ public sealed record AddInk(int PageIndex, IReadOnlyList<IReadOnlyList<PagePoint
     public const int MaxPoints = 10_000;
 }
 
-/// <summary>Replaces an annotation's comment (its /Contents); an empty one removes it.</summary>
+/// <summary>
+/// Adds a text box: <paramref name="Text"/> in Helvetica (<see cref="TextBoxFont"/>), black, at
+/// <paramref name="FontSize"/> points, with a border in <paramref name="Color"/>. Its top-left corner and
+/// width are <paramref name="Bounds"/>' on the page as shown; it is as tall as its text needs, and at
+/// least as tall as <paramref name="Bounds"/>. It reads upright on a turned page.
+/// </summary>
+public sealed record AddTextBox(int PageIndex, PageRect Bounds, string Text, AnnotationColor Color, double FontSize = AddTextBox.DefaultFontSize, string Author = "")
+    : AnnotationEdit(PageIndex)
+{
+    public const double DefaultWidth = 200;
+    public const double DefaultFontSize = 12;
+    public const double MinFontSize = 6;
+    public const double MaxFontSize = 72;
+
+    /// <summary>The space between the border and the text, in points.</summary>
+    public const double Padding = 4;
+}
+
+/// <summary>
+/// Replaces an annotation's comment (its /Contents); an empty one removes it. A text box's appearance
+/// is drawn again with the new text.
+/// </summary>
 public sealed record SetAnnotationComment(int PageIndex, int Index, string Comment)
     : AnnotationEdit(PageIndex);
 

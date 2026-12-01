@@ -197,16 +197,20 @@ internal sealed partial class MainWindow
             return;
         }
 
-        string heading = chosen.Contents.Length > 0 ? "Edit Comment" : "Add Comment";
-        if (await CommentDialog.AskAsync(this, heading, "Update Comment", chosen.Contents, allowEmpty: true) is not string text
-            || text.Trim() == chosen.Contents.Trim())
+        // A text box shows its text, so it is asked for as such, and must hold some.
+        bool textBox = chosen.Kind == AnnotationKind.TextBox;
+        string heading = textBox ? "Edit Text Box" : chosen.Contents.Length > 0 ? "Edit Comment" : "Add Comment";
+        string? text = textBox
+            ? await AskTextBoxTextAsync(heading, "Update Text Box", chosen.Contents)
+            : await CommentDialog.AskAsync(this, heading, "Update Comment", chosen.Contents, allowEmpty: true);
+        if (text is null || text.Trim() == chosen.Contents.Trim())
         {
             return;
         }
 
         string trimmed = text.Trim();
         await ApplyAnnotationsAsync([new SetAnnotationComment(chosen.PageIndex, chosen.Index, trimmed)],
-            trimmed.Length == 0 ? "Removed the comment's text." : "Updated the comment.");
+            textBox ? "Updated the text box." : trimmed.Length == 0 ? "Removed the comment's text." : "Updated the comment.");
     }
 
     private Task DeleteCommentAsync()

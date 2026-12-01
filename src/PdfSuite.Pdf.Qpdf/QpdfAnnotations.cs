@@ -113,7 +113,8 @@ public static class QpdfAnnotations
     /// <exception cref="AnnotationsNotAllowedException">The document's permissions forbid changing annotations.</exception>
     /// <exception cref="ArgumentException">An edit names a page or annotation that is not there, or has no lines.</exception>
     /// <exception cref="QpdfException">qpdf could not read the document or write the result.</exception>
-    public static byte[] Apply(PageSource source, IReadOnlyList<AnnotationEdit> edits, Func<int, PageGeometry> geometry, DateTimeOffset now)
+    /// <param name="font">Helvetica's widths, to lay out text boxes; needed only for edits that draw one.</param>
+    public static byte[] Apply(PageSource source, IReadOnlyList<AnnotationEdit> edits, Func<int, PageGeometry> geometry, DateTimeOffset now, TextBoxFont? font = null)
     {
         using QpdfEdit edit = QpdfEdit.Open(source.Pdf, source.Password);
 
@@ -146,8 +147,18 @@ public static class QpdfAnnotations
                 case AddInk ink:
                     Add(edit, page, Ink(edit, page, geometry(change.PageIndex), ink, date));
                     break;
+                case AddTextBox box:
+                    Add(edit, page, TextBox(edit, page, geometry(change.PageIndex), box, FontFor(font), date));
+                    break;
                 case SetAnnotationComment comment:
                     QpdfObject target = Markup(edit, page, comment.PageIndex, comment.Index);
+
+                    // A text box shows its text, so it is drawn again with the new one.
+                    if (edit.NameValue(edit.Get(target, "/Subtype")) == "/FreeText")
+                    {
+                        RedrawTextBox(edit, target, geometry(comment.PageIndex), comment, FontFor(font));
+                    }
+
                     if (comment.Comment.Length == 0)
                     {
                         edit.Remove(target, "/Contents");
@@ -363,17 +374,17 @@ public static class QpdfAnnotations
             "4.5 14 m 15.5 14 l S\n" +
             "4.5 10 m 15.5 10 l S\n" +
             "4.5 6 m 12 6 l S\n";
-        int turns = ((geometry.QuarterTurns % 4) + 4) % 4;
-        double[] matrix = turns switch
-        {
-            1 => [0, 1, -1, 0, 0, 0],
-            2 => [-1, 0, 0, -1, 0, 0],
-            3 => [0, -1, 1, 0, 0, 0],
-            _ => [1, 0, 0, 1, 0, 0],
-        };
-
-        SetAppearance(edit, annotation, (0, 0, NoteSize, NoteSize), icon, resources: null, matrix);
+        SetAppearance(edit, annotation, (0, 0, NoteSize, NoteSize), icon, resources: null, RotationMatrix(geometry));
     }
+
+    // Turns a form drawn as the reader sees the page back against the page's rotation.
+    private static double[] RotationMatrix(PageGeometry geometry) => (((geometry.QuarterTurns % 4) + 4) % 4) switch
+    {
+        1 => [0, 1, -1, 0, 0, 0],
+        2 => [-1, 0, 0, -1, 0, 0],
+        3 => [0, -1, 1, 0, 0, 0],
+        _ => [1, 0, 0, 1, 0, 0],
+    };
 
     private static QpdfObject Shape(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddShape shape, string date)
     {
@@ -635,6 +646,181 @@ public static class QpdfAnnotations
         }
 
         return [.. strokes];
+    }
+
+    private static TextBoxFont FontFor(TextBoxFont? font) =>
+        font ?? throw new ArgumentException("Text boxes need the font's widths to be laid out.", nameof(font));
+
+    private static QpdfObject TextBox(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddTextBox box, TextBoxFont font, string date)
+    {
+        PageRect b = box.Bounds;
+        if (!double.IsFinite(b.Left + b.Top + b.Right + b.Bottom))
+        {
+            throw new ArgumentException("A text box needs a place on the page.", nameof(box));
+        }
+
+        double size = box.FontSize is >= AddTextBox.MinFontSize and <= AddTextBox.MaxFontSize
+            ? box.FontSize
+            : throw new ArgumentException($"A text box's font size must be from {AddTextBox.MinFontSize} to {AddTextBox.MaxFontSize} points.", nameof(box));
+        string text = TextBoxFont.Normalize(box.Text);
+        if (text.Trim().Length == 0 || text.Length > PageAnnotation.MaxTextLength || TextBoxFont.Unsupported(text).Count > 0)
+        {
+            throw new ArgumentException("A text box needs text the font can draw.", nameof(box));
+        }
+
+        // As wide as asked, within the page and wide enough for a few characters; as tall as its text.
+        PageSize shown = geometry.DisplaySize;
+        double width = Math.Clamp(Math.Abs(b.Right - b.Left), Math.Min(shown.Width, (2 * AddTextBox.Padding) + (4 * size)), shown.Width);
+        IReadOnlyList<string> lines = font.Wrap(text, size, width - (2 * AddTextBox.Padding));
+        double height = Math.Max(TextHeight(lines.Count, size), Math.Abs(b.Bottom - b.Top));
+        if (height > shown.Height)
+        {
+            throw new ArgumentException("The text is too long for a text box on this page.", nameof(box));
+        }
+
+        double left = Math.Clamp(Math.Min(b.Left, b.Right), 0, shown.Width - width);
+        double top = Math.Clamp(Math.Min(b.Top, b.Bottom), 0, shown.Height - height);
+        var bounds = geometry.ToPage(new PageRect(left, top, left + width, top + height));
+        QpdfObject annotation = Annotation(edit, page, "/FreeText", bounds, box.Color, text, box.Author, date);
+        SetTextBoxEntries(edit, annotation, size);
+        SetTextBoxAppearance(edit, annotation, geometry, lines, size, width, height, box.Color, 1, font);
+        return annotation;
+    }
+
+    // A text box's text changed: its appearance is drawn again in Helvetica, at the size its /DA
+    // gives, keeping its top-left corner and width as shown, and growing down if the text needs it.
+    private static void RedrawTextBox(QpdfEdit edit, QpdfObject target, PageGeometry geometry, SetAnnotationComment comment, TextBoxFont font)
+    {
+        if (edit.Has(target, "/CL"))
+        {
+            throw new ArgumentException($"Comment {comment.Index + 1} on page {comment.PageIndex + 1} is a callout, which cannot be redrawn here.", nameof(comment));
+        }
+
+        string text = TextBoxFont.Normalize(comment.Comment);
+        if (TextBoxFont.Unsupported(text).Count > 0)
+        {
+            throw new ArgumentException("A text box needs text the font can draw.", nameof(comment));
+        }
+
+        var rect = Rect(edit, edit.Get(target, "/Rect"))
+            ?? throw new ArgumentException($"Comment {comment.Index + 1} on page {comment.PageIndex + 1} has no usable rectangle.", nameof(comment));
+        double size = FontSizeOf(edit, target);
+        PageRect shown = geometry.ToDisplay(rect.Left, rect.Bottom, rect.Right, rect.Top);
+        double width = Math.Max(shown.Right - shown.Left, (2 * AddTextBox.Padding) + size);
+        IReadOnlyList<string> lines = font.Wrap(text, size, width - (2 * AddTextBox.Padding));
+        PageSize page = geometry.DisplaySize;
+        double height = Math.Min(page.Height, Math.Max(shown.Bottom - shown.Top, TextHeight(lines.Count, size)));
+        double top = Math.Clamp(shown.Top, 0, Math.Max(0, page.Height - height));
+        var bounds = geometry.ToPage(new PageRect(shown.Left, top, shown.Left + width, top + height));
+        edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
+
+        // Rich text and a default style would still describe the old text to viewers that use them.
+        edit.Remove(target, "/RC");
+        edit.Remove(target, "/DS");
+        SetTextBoxEntries(edit, target, size);
+        AnnotationColor? border = Color(edit, edit.Get(target, "/C"));
+        SetTextBoxAppearance(edit, target, geometry, lines, size, width, height, border ?? new AnnotationColor(0, 0, 0), border is null ? 0 : BorderWidth(edit, target), font);
+    }
+
+    // Lines are 1.2 times the font size apart, with the padding above and below.
+    private static double TextHeight(int lines, double size) => (2 * AddTextBox.Padding) + (Math.Max(1, lines) * size * 1.2);
+
+    // The size in a /DA string ("/Helv 12 Tf 0 g"), or the default when it has none to use.
+    private static double FontSizeOf(QpdfEdit edit, QpdfObject target)
+    {
+        QpdfObject da = edit.Get(target, "/DA");
+        if (edit.IsString(da)
+            && System.Text.RegularExpressions.Regex.Match(edit.Text(da), @"([0-9]+(?:\.[0-9]+)?)\s+Tf") is { Success: true } match
+            && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double size)
+            && size is >= AddTextBox.MinFontSize and <= AddTextBox.MaxFontSize)
+        {
+            return size;
+        }
+
+        return AddTextBox.DefaultFontSize;
+    }
+
+    // What viewers need to edit the text box themselves: its font and size (/DA), alignment and border.
+    private static void SetTextBoxEntries(QpdfEdit edit, QpdfObject annotation, double size)
+    {
+        edit.Set(annotation, "/DA", edit.NewText($"/Helv {Number(size)} Tf 0 g"));
+        edit.Set(annotation, "/Q", edit.NewInteger(0));
+        if (!edit.Has(annotation, "/BS"))
+        {
+            edit.Set(annotation, "/BS", BorderStyle(edit, 1));
+        }
+    }
+
+    // The text box drawn in its own space as the reader sees it, turned back against the page's
+    // rotation like a note, so it reads upright: the border inside its edge, then the lines, black.
+    private static void SetTextBoxAppearance(QpdfEdit edit, QpdfObject annotation, PageGeometry geometry, IReadOnlyList<string> lines, double size, double width, double height, AnnotationColor border, double borderWidth, TextBoxFont font)
+    {
+        var content = new StringBuilder();
+        if (borderWidth > 0)
+        {
+            double half = borderWidth / 2;
+            content.Append(Rgb(border)).Append(" RG ").Append(Number(borderWidth)).Append(" w\n");
+            content.Append($"{Number(half)} {Number(half)} {Number(width - borderWidth)} {Number(height - borderWidth)} re S\n");
+        }
+
+        double lineHeight = size * 1.2;
+        content.Append($"BT /Helv {Number(size)} Tf 0 g\n");
+        content.Append($"{Number(AddTextBox.Padding)} {Number(height - AddTextBox.Padding - (size * 0.95))} Td\n");
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (i > 0)
+            {
+                content.Append($"0 {Number(-lineHeight)} Td\n");
+            }
+
+            content.Append(PdfString(TextBoxFont.Encode(lines[i]))).Append(" Tj\n");
+        }
+
+        content.Append("ET\n");
+
+        QpdfObject fonts = edit.NewDictionary();
+        edit.Set(fonts, "/Helv", Helvetica(edit, font));
+        QpdfObject resources = edit.NewDictionary();
+        edit.Set(resources, "/Font", fonts);
+        SetAppearance(edit, annotation, (0, 0, width, height), content.ToString(), resources, RotationMatrix(geometry));
+    }
+
+    // Helvetica, not embedded, with WinAnsiEncoding and its widths written out, so every viewer
+    // spaces the text as it was laid out.
+    private static QpdfObject Helvetica(QpdfEdit edit, TextBoxFont font)
+    {
+        QpdfObject helvetica = edit.NewDictionary();
+        edit.Set(helvetica, "/Type", edit.NewName("/Font"));
+        edit.Set(helvetica, "/Subtype", edit.NewName("/Type1"));
+        edit.Set(helvetica, "/BaseFont", edit.NewName("/" + TextBoxFont.BaseFont));
+        edit.Set(helvetica, "/Encoding", edit.NewName("/WinAnsiEncoding"));
+        edit.Set(helvetica, "/FirstChar", edit.NewInteger(TextBoxFont.FirstCode));
+        edit.Set(helvetica, "/LastChar", edit.NewInteger(TextBoxFont.LastCode));
+        edit.Set(helvetica, "/Widths", NumberArray(edit, [.. Enumerable.Range(TextBoxFont.FirstCode, TextBoxFont.LastCode - TextBoxFont.FirstCode + 1).Select(c => font.WidthOf((byte)c))]));
+        return edit.MakeIndirect(helvetica);
+    }
+
+    // A PDF literal string of codes, ASCII only: brackets and backslashes escaped, others in octal.
+    private static string PdfString(byte[] codes)
+    {
+        var text = new StringBuilder("(");
+        foreach (byte code in codes)
+        {
+            if (code is (byte)'(' or (byte)')' or (byte)'\\')
+            {
+                text.Append('\\').Append((char)code);
+            }
+            else if (code is >= 32 and < 127)
+            {
+                text.Append((char)code);
+            }
+            else
+            {
+                text.Append('\\').Append(Convert.ToString(code, 8).PadLeft(3, '0'));
+            }
+        }
+
+        return text.Append(')').ToString();
     }
 
     // The entries every annotation written here has.

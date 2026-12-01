@@ -14,6 +14,7 @@ internal enum DrawTool
     Rectangle,
     Ellipse,
     Freehand,
+    TextBox,
 }
 
 /// <summary>
@@ -28,6 +29,8 @@ internal sealed record Drawing(int Page, AnnotationKind Kind, PageRect Bounds, I
 ///   <see cref="DefaultShapeWidth"/> by <see cref="DefaultShapeHeight"/> points there, so no drag is
 ///   needed (WCAG 2.5.7); Enter places one near the top-left corner of the page in view. The tool ends
 ///   after each shape. Escape ends it without drawing.
+/// - Text Box: placed like a rectangle (a click gives one <see cref="AddTextBox.DefaultWidth"/> points
+///   wide); the window then asks for its text.
 /// - Freehand: strokes on one page make one drawing. It is added when the reader presses Enter or
 ///   Escape, chooses the tool again or another command, or starts drawing on another page.
 /// - What is drawn stays on screen until the new version of the page, which has it, is shown: the
@@ -36,6 +39,9 @@ internal sealed record Drawing(int Page, AnnotationKind Kind, PageRect Bounds, I
 internal sealed partial class DocumentView
 {
     public const double DefaultShapeWidth = 144;
+
+    // A text box one 12-point line tall; it grows to its text when added.
+    private const double TextBoxMinimum = (2 * AddTextBox.Padding) + (AddTextBox.DefaultFontSize * 1.2);
     public const double DefaultShapeHeight = 72;
 
     // A press and release closer than this, in points, is a click; freehand points closer than
@@ -337,11 +343,13 @@ internal sealed partial class DocumentView
         }
 
         PageSize size = _session.PageSizes[page];
-        double minimum = _toolWidth + 4;
+        bool textBox = _tool == DrawTool.TextBox;
+        double minimum = textBox ? TextBoxMinimum : _toolWidth + 4;
         PageRect bounds;
         if (Math.Abs(end.X - start.X) < ClickSlop && Math.Abs(end.Y - start.Y) < ClickSlop)
         {
-            double width = Math.Min(DefaultShapeWidth, size.Width), height = Math.Min(DefaultShapeHeight, size.Height);
+            double width = Math.Min(textBox ? AddTextBox.DefaultWidth : DefaultShapeWidth, size.Width);
+            double height = Math.Min(textBox ? TextBoxMinimum : DefaultShapeHeight, size.Height);
             double left = Math.Clamp(start.X, 0, size.Width - width), top = Math.Clamp(start.Y, 0, size.Height - height);
             bounds = new PageRect(left, top, left + width, top + height);
         }
@@ -356,8 +364,13 @@ internal sealed partial class DocumentView
             bounds = new PageRect(left, top, right, bottom);
         }
 
-        AnnotationKind kind = _tool == DrawTool.Ellipse ? AnnotationKind.Ellipse : AnnotationKind.Rectangle;
-        var drawing = new Drawing(page, kind, bounds, [], _toolColor, _toolWidth);
+        AnnotationKind kind = _tool switch
+        {
+            DrawTool.Ellipse => AnnotationKind.Ellipse,
+            DrawTool.TextBox => AnnotationKind.TextBox,
+            _ => AnnotationKind.Rectangle,
+        };
+        var drawing = new Drawing(page, kind, bounds, [], _toolColor, textBox ? 1 : _toolWidth);
         _shownDrawings.Add(drawing);
         SetTool(DrawTool.None);
         Drawn?.Invoke(drawing);
@@ -428,7 +441,7 @@ internal sealed partial class DocumentView
         if (_shapeStart is Point a && _shapeEnd is Point b)
         {
             Draw(_tool == DrawTool.Ellipse ? AnnotationKind.Ellipse : AnnotationKind.Rectangle,
-                new PageRect(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)), [], _toolColor, _toolWidth);
+                new PageRect(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)), [], _toolColor, _tool == DrawTool.TextBox ? 1 : _toolWidth);
         }
 
         void Draw(AnnotationKind kind, PageRect bounds, IReadOnlyList<IReadOnlyList<PagePoint>> strokes, AnnotationColor color, double width)

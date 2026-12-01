@@ -48,7 +48,8 @@ public sealed class IndependentViewerTests
             new AddShape(0, AnnotationKind.Rectangle, new PageRect(100, 500, 200, 560), AnnotationColor.Red, 4),
             new AddShape(0, AnnotationKind.Ellipse, new PageRect(250, 500, 350, 560), AnnotationColor.Blue, 4),
             new AddInk(0, [[new PagePoint(400, 530), new PagePoint(500, 530)]], AnnotationColor.Red, 6),
-        ], geometry, When);
+            new AddTextBox(0, new PageRect(440, 600, 600, 600), "WWWW", AnnotationColor.Blue),
+        ], geometry, When, AnnotationTests.Helvetica.Value);
 
         Image before = Render(pdftoppm, source), after = Render(pdftoppm, annotated);
 
@@ -74,6 +75,17 @@ public sealed class IndependentViewerTests
         Assert.Contains(after.Pixels(new PageRect(250, 520, 254, 540)), IsBlue);
         Assert.DoesNotContain(after.Pixels(new PageRect(250, 500, 254, 504)), IsBlue);
         Assert.Contains(after.Pixels(new PageRect(420, 528, 480, 532)), IsRed);
+
+        // The text box, in the page's empty right margin: its blue border, and "WWWW" in black as
+        // wide as Helvetica's widths say, 45.3 points at 12 points, from 4 points inside the box.
+        var textBox = new PageRect(440, 600, 600, 600 + (2 * AddTextBox.Padding) + 14.4);
+        Assert.DoesNotContain(before.Pixels(textBox), IsBlue);
+        Assert.DoesNotContain(before.Pixels(textBox), IsDark);
+        Assert.Contains(after.Pixels(textBox), IsBlue);
+        double[] darkX = [.. after.Points(new PageRect(442, 602, 598, textBox.Bottom - 2)).Where(p => IsDark(p.Colour)).Select(p => p.X)];
+        Assert.NotEmpty(darkX);
+        Assert.InRange(darkX.Min(), 443, 446);
+        Assert.InRange(darkX.Max() - darkX.Min(), 43, 47);
     }
 
     [Fact]
@@ -202,7 +214,10 @@ public sealed class IndependentViewerTests
         }
 
         // The pixels of an area given in points, at two pixels a point.
-        public IEnumerable<(byte R, byte G, byte B)> Pixels(PageRect area)
+        public IEnumerable<(byte R, byte G, byte B)> Pixels(PageRect area) => Points(area).Select(p => p.Colour);
+
+        // The same, with where each pixel is, in points.
+        public IEnumerable<(double X, double Y, (byte R, byte G, byte B) Colour)> Points(PageRect area)
         {
             int left = Math.Max(0, (int)Math.Floor(area.Left * 2)), top = Math.Max(0, (int)Math.Floor(area.Top * 2));
             int right = Math.Min(Width, (int)Math.Ceiling(area.Right * 2)), bottom = Math.Min(Height, (int)Math.Ceiling(area.Bottom * 2));
@@ -211,7 +226,7 @@ public sealed class IndependentViewerTests
                 for (int x = left; x < right; x++)
                 {
                     int i = ((y * Width) + x) * 3;
-                    yield return (Rgb[i], Rgb[i + 1], Rgb[i + 2]);
+                    yield return (x / 2.0, y / 2.0, (Rgb[i], Rgb[i + 1], Rgb[i + 2]));
                 }
             }
         }
