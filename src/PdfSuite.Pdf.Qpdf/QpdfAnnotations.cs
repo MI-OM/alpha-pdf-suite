@@ -156,6 +156,9 @@ public static class QpdfAnnotations
                 case RemoveAnnotation removal:
                     Remove(edit, page, removal.PageIndex, removal.Index);
                     break;
+                case SetAnnotationColor recolor:
+                    Recolor(edit, page, geometry(recolor.PageIndex), recolor, date);
+                    break;
                 default:
                     throw new ArgumentException($"Unknown annotation change {change.GetType().Name}.", nameof(edits));
             }
@@ -186,37 +189,7 @@ public static class QpdfAnnotations
         Quad[] quads = [.. lines.Select(r => new Quad(
             Point(geometry, r.Left, r.Top), Point(geometry, r.Right, r.Top), Point(geometry, r.Left, r.Bottom), Point(geometry, r.Right, r.Bottom)))];
 
-        var content = new StringBuilder();
         AnnotationColor c = markup.Color;
-        if (markup.Kind == AnnotationKind.Highlight)
-        {
-            content.Append("/GS0 gs ").Append(Rgb(c)).Append(" rg\n");
-            foreach (Quad q in quads)
-            {
-                content.Append($"{Xy(q.UpperLeft)} m {Xy(q.UpperRight)} l {Xy(q.LowerRight)} l {Xy(q.LowerLeft)} l h f\n");
-            }
-        }
-        else
-        {
-            content.Append(Rgb(c)).Append(" RG 0 J 0 j\n");
-            foreach (Quad q in quads)
-            {
-                double height = Length(Minus(q.UpperLeft, q.LowerLeft));
-                content.Append(Number(Math.Max(0.5, height * 0.07))).Append(" w\n");
-                if (markup.Kind == AnnotationKind.Squiggly)
-                {
-                    content.Append(Squiggle(q, height)).Append(" S\n");
-                }
-                else
-                {
-                    // An underline sits just above the bottom of the line's box, which includes the
-                    // font's descent; a strikethrough goes through the middle of it.
-                    double at = markup.Kind == AnnotationKind.Underline ? 0.12 : 0.45;
-                    content.Append($"{Xy(Along(q.LowerLeft, q.UpperLeft, at))} m {Xy(Along(q.LowerRight, q.UpperRight, at))} l S\n");
-                }
-            }
-        }
-
         var bounds = Bounds(quads.SelectMany(q => new[] { q.UpperLeft, q.UpperRight, q.LowerLeft, q.LowerRight }));
         QpdfObject annotation = Annotation(edit, page, subtype, bounds, c, markup.Comment, date);
         QpdfObject quadPoints = edit.NewArray();
@@ -230,10 +203,24 @@ public static class QpdfAnnotations
         }
 
         edit.Set(annotation, "/QuadPoints", quadPoints);
+        SetMarkupAppearance(edit, annotation, markup.Kind, quads, c, bounds);
+        return annotation;
+    }
 
+    // Draws a highlight, underline, squiggly underline or strikethrough over its lines, in a form
+    // whose box is the annotation's rectangle, so it is drawn where it was written.
+    private static void SetMarkupAppearance(QpdfEdit edit, QpdfObject annotation, AnnotationKind kind, Quad[] quads, AnnotationColor c, (double Left, double Bottom, double Right, double Top) rect)
+    {
+        var content = new StringBuilder();
         QpdfObject? resources = null;
-        if (markup.Kind == AnnotationKind.Highlight)
+        if (kind == AnnotationKind.Highlight)
         {
+            content.Append("/GS0 gs ").Append(Rgb(c)).Append(" rg\n");
+            foreach (Quad q in quads)
+            {
+                content.Append($"{Xy(q.UpperLeft)} m {Xy(q.UpperRight)} l {Xy(q.LowerRight)} l {Xy(q.LowerLeft)} l h f\n");
+            }
+
             QpdfObject state = edit.NewDictionary();
             edit.Set(state, "/Type", edit.NewName("/ExtGState"));
             edit.Set(state, "/BM", edit.NewName("/Multiply"));
@@ -244,9 +231,87 @@ public static class QpdfAnnotations
             resources = edit.NewDictionary();
             edit.Set(resources.Value, "/ExtGState", states);
         }
+        else
+        {
+            content.Append(Rgb(c)).Append(" RG 0 J 0 j\n");
+            foreach (Quad q in quads)
+            {
+                double height = Length(Minus(q.UpperLeft, q.LowerLeft));
+                content.Append(Number(Math.Max(0.5, height * 0.07))).Append(" w\n");
+                if (kind == AnnotationKind.Squiggly)
+                {
+                    content.Append(Squiggle(q, height)).Append(" S\n");
+                }
+                else
+                {
+                    // An underline sits just above the bottom of the line's box, which includes the
+                    // font's descent; a strikethrough goes through the middle of it.
+                    double at = kind == AnnotationKind.Underline ? 0.12 : 0.45;
+                    content.Append($"{Xy(Along(q.LowerLeft, q.UpperLeft, at))} m {Xy(Along(q.LowerRight, q.UpperRight, at))} l S\n");
+                }
+            }
+        }
 
-        SetAppearance(edit, annotation, bounds, content.ToString(), resources, matrix: null);
-        return annotation;
+        SetAppearance(edit, annotation, rect, content.ToString(), resources, matrix: null);
+    }
+
+    // A comment's new colour: its /C, and its appearance redrawn from its own /QuadPoints or
+    // rectangle, which works for comments other applications wrote too.
+    private static void Recolor(QpdfEdit edit, QpdfObject page, PageGeometry geometry, SetAnnotationColor recolor, string date)
+    {
+        QpdfObject target = Markup(edit, page, recolor.PageIndex, recolor.Index);
+        AnnotationKind kind = QpdfAnnotations.KindOf(edit.NameValue(edit.Get(target, "/Subtype")) ?? string.Empty);
+        var rect = Rect(edit, edit.Get(target, "/Rect"))
+            ?? throw new ArgumentException($"Comment {recolor.Index + 1} on page {recolor.PageIndex + 1} has no usable rectangle.", nameof(recolor));
+        AnnotationColor c = recolor.Color;
+        switch (kind)
+        {
+            case AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly:
+                Quad[] quads = QuadsOf(edit, edit.Get(target, "/QuadPoints"));
+                if (quads.Length == 0)
+                {
+                    throw new ArgumentException($"Comment {recolor.Index + 1} on page {recolor.PageIndex + 1} has no lines to redraw.", nameof(recolor));
+                }
+
+                SetMarkupAppearance(edit, target, kind, quads, c, rect);
+                break;
+            case AnnotationKind.Note:
+                SetNoteAppearance(edit, target, geometry, c);
+                break;
+            default:
+                throw new ArgumentException("Only highlights, underlines, strikethroughs and notes can change colour here.", nameof(recolor));
+        }
+
+        edit.Set(target, "/C", NumberArray(edit, Unit(c.R), Unit(c.G), Unit(c.B)));
+        edit.Set(target, "/M", edit.NewText(date));
+    }
+
+    // /QuadPoints as quads: each eight numbers are the upper-left, upper-right, lower-left and
+    // lower-right corners, the order viewers read them in.
+    private static Quad[] QuadsOf(QpdfEdit edit, QpdfObject value)
+    {
+        if (!edit.IsArray(value))
+        {
+            return [];
+        }
+
+        IReadOnlyList<QpdfObject> items = edit.Items(value);
+        var quads = new List<Quad>();
+        for (int q = 0; q + 8 <= items.Count && quads.Count < MaxQuads; q += 8)
+        {
+            if (Enumerable.Range(q, 8).Any(i => !edit.IsNumber(items[i])))
+            {
+                continue;
+            }
+
+            double[] n = [.. Enumerable.Range(q, 8).Select(i => edit.NumberValue(items[i]))];
+            if (n.All(double.IsFinite))
+            {
+                quads.Add(new Quad((n[0], n[1]), (n[2], n[3]), (n[4], n[5]), (n[6], n[7])));
+            }
+        }
+
+        return [.. quads];
     }
 
     private static QpdfObject Note(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddNote note, string date)
@@ -266,10 +331,16 @@ public static class QpdfAnnotations
         QpdfObject annotation = Annotation(edit, page, "/Text", bounds, note.Color, note.Comment, date);
         edit.Set(annotation, "/Name", edit.NewName("/Note"));
         edit.Set(annotation, "/Open", edit.NewBoolean(false));
+        SetNoteAppearance(edit, annotation, geometry, note.Color);
+        return annotation;
+    }
 
-        // The icon is drawn in a 20-point box, turned back against the page's rotation.
+    // The note icon, drawn in a 20-point box turned back against the page's rotation. The box is fitted
+    // to the annotation's rectangle, so a note another application made larger is drawn larger.
+    private static void SetNoteAppearance(QpdfEdit edit, QpdfObject annotation, PageGeometry geometry, AnnotationColor color)
+    {
         string icon =
-            $"0.2 0.2 0.2 RG 1 w {Rgb(note.Color)} rg\n" +
+            $"0.2 0.2 0.2 RG 1 w {Rgb(color)} rg\n" +
             "1.5 1.5 17 17 re B\n" +
             "4.5 14 m 15.5 14 l S\n" +
             "4.5 10 m 15.5 10 l S\n" +
@@ -284,7 +355,6 @@ public static class QpdfAnnotations
         };
 
         SetAppearance(edit, annotation, (0, 0, NoteSize, NoteSize), icon, resources: null, matrix);
-        return annotation;
     }
 
     // The entries every annotation written here has.

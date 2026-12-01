@@ -277,7 +277,7 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Colour choice:** a list named "Comment colour", beside Add Note…, with the tooltip "The colour of new highlights, underlines, strikethroughs and notes". Entries: Standard, Yellow, Green, Blue, Pink, Red, each a name with a swatch. Standard gives highlights and notes yellow, underlines green and strikethroughs red.
 
-**Comments tab:** lists every comment in page order. Its tools are Edit Comment… and Delete; the Delete key also deletes.
+**Comments tab:** lists every comment in page order. Its tools are Edit Comment…, Delete (the Delete key too) and Change Colour, a menu of the named colours for a highlight, underline, strikethrough or note. Message: "Made the highlight on page 3 green. Ctrl+Z undoes it."
 
 **Kinds, as listed:** Highlight, Underline, Strikethrough, Squiggly underline, Note, Text box, Drawing, Rectangle, Ellipse, Line, Shape, Stamp, Insertion mark, Attached file; anything else is "Comment".
 

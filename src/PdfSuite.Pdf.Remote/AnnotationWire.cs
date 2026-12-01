@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -18,6 +18,7 @@ public static class AnnotationWire
         AddNote n => 16 + 24 + PayloadWriter.SizeOf(n.Comment),
         SetAnnotationComment c => 4 + PayloadWriter.SizeOf(c.Comment),
         RemoveAnnotation => 4,
+        SetAnnotationColor => 4 + 24,
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -60,6 +61,12 @@ public static class AnnotationWire
                     writer.WriteInt32(RemoveTag);
                     writer.WriteInt32(r.PageIndex);
                     writer.WriteInt32(r.Index);
+                    break;
+                case SetAnnotationColor c:
+                    writer.WriteInt32(SetColorTag);
+                    writer.WriteInt32(c.PageIndex);
+                    writer.WriteInt32(c.Index);
+                    WriteColor(ref writer, c.Color);
                     break;
             }
         }
@@ -107,6 +114,10 @@ public static class AnnotationWire
                     break;
                 case RemoveTag:
                     edits.Add(new RemoveAnnotation(page, reader.ReadInt32()));
+                    break;
+                case SetColorTag:
+                    int colored = reader.ReadInt32();
+                    edits.Add(new SetAnnotationColor(page, colored, ReadColor(ref reader)));
                     break;
                 default:
                     throw new InvalidDataException($"Unknown annotation change {tag}.");

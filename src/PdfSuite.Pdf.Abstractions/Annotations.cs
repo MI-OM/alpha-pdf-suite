@@ -87,6 +87,13 @@ public sealed record AddNote(int PageIndex, double X, double Y, AnnotationColor 
 public sealed record SetAnnotationComment(int PageIndex, int Index, string Comment)
     : AnnotationEdit(PageIndex);
 
+/// <summary>
+/// Changes a comment's colour and redraws it: highlights, underlines, squiggly underlines,
+/// strikethroughs and notes, which are the kinds this project can draw.
+/// </summary>
+public sealed record SetAnnotationColor(int PageIndex, int Index, AnnotationColor Color)
+    : AnnotationEdit(PageIndex);
+
 /// <summary>Deletes an annotation, and the pop-up window that belongs to it.</summary>
 public sealed record RemoveAnnotation(int PageIndex, int Index)
     : AnnotationEdit(PageIndex);

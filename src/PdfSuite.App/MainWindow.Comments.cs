@@ -20,6 +20,7 @@ internal sealed partial class MainWindow
     private CommentColour _commentColour = CommentColour.All[0];
     private Button? _editCommentButton;
     private Button? _deleteCommentButton;
+    private Button? _colourCommentButton;
     private DocumentSession? _commentsLoadedFor;
 
     private bool CommentsShown => _sidebar.IsVisible && _sidebar.SelectedIndex == CommentsTab;
@@ -93,14 +94,44 @@ internal sealed partial class MainWindow
         _deleteCommentButton = new Button { Content = "Delete", IsEnabled = false };
         Avalonia.Controls.ToolTip.SetTip(_deleteCommentButton, $"Delete the selected comment ({Shortcuts.Label("Z")} undoes it)");
         _deleteCommentButton.Click += async (_, _) => await DeleteCommentAsync();
-        return [_editCommentButton, _deleteCommentButton];
+
+        // A menu of the named colours; the comment is redrawn in the shade for its kind (Q22).
+        _colourCommentButton = new Button { Content = "Change Colour", IsEnabled = false };
+        Avalonia.Controls.ToolTip.SetTip(_colourCommentButton, "Give the selected highlight, underline, strikethrough or note another colour");
+        _colourCommentButton.Flyout = new MenuFlyout
+        {
+            ItemsSource = CommentColour.All.Skip(1).Select(colour =>
+            {
+                var item = new MenuItem { Header = colour.Name };
+                item.Click += async (_, _) => await RecolourCommentAsync(colour);
+                return item;
+            }).ToList(),
+        };
+        return [_editCommentButton, _deleteCommentButton, _colourCommentButton];
     }
+
+    private Task RecolourCommentAsync(CommentColour colour)
+    {
+        if (_comments.Selected is not PageAnnotation chosen || !CanRecolour(chosen))
+        {
+            return Task.CompletedTask;
+        }
+
+        string what = CommentsPanel.KindName(chosen.Kind).ToLowerInvariant();
+        return ApplyAnnotationsAsync([new SetAnnotationColor(chosen.PageIndex, chosen.Index, colour.For(chosen.Kind))],
+            $"Made the {what} on page {chosen.PageIndex + 1} {colour.Name.ToLowerInvariant()}. {Shortcuts.Label("Z")} undoes it.");
+    }
+
+    // The kinds this project can redraw (QpdfAnnotations.SetAnnotationColor).
+    private static bool CanRecolour(PageAnnotation comment) =>
+        comment.Kind is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly or AnnotationKind.Note;
 
     private void UpdateCommentButtons()
     {
         bool chosen = _view.Session is not null && _comments.Selected is not null;
         _editCommentButton?.SetValue(IsEnabledProperty, chosen);
         _deleteCommentButton?.SetValue(IsEnabledProperty, chosen);
+        _colourCommentButton?.SetValue(IsEnabledProperty, chosen && CanRecolour(_comments.Selected!));
     }
 
     private async Task MarkUpAsync(AnnotationKind kind)

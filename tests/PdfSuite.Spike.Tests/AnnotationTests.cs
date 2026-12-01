@@ -238,6 +238,9 @@ public sealed class AnnotationTests
 
             byte[] removed = await session.EditAnnotationsAsync([new RemoveAnnotation(note.PageIndex, note.Index)], Ct);
             Assert.Single(QpdfAnnotations.List(removed, "user-pass"));
+
+            byte[] recoloured = await session.EditAnnotationsAsync([new SetAnnotationColor(note.PageIndex, note.Index, AnnotationColor.Red)], Ct);
+            Assert.Equal(AnnotationColor.Red.R, QpdfAnnotations.List(recoloured, "user-pass")[1].Color!.Value.R, 3);
         }
 
         byte[] restricted = QpdfStructure.Encrypt(Fixtures.SimpleText(), string.Empty, "owner-pass", new PdfPermissions(AnnotateAndFillForms: false));
@@ -252,6 +255,73 @@ public sealed class AnnotationTests
             byte[] owner = await session.EditAnnotationsAsync([new AddNote(0, 1, 1, AnnotationColor.Yellow, "x")], Ct);
             Assert.Single(QpdfAnnotations.List(owner, "owner-pass"));
         }
+    }
+
+    [Fact]
+    public void Recolouring_RedrawsAComment_InItsNewColour()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+        var noteBox = new PageRect(400, 40, 420, 60);
+        byte[] first = Apply(source,
+            new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow),
+            new AddNote(0, noteBox.Left, noteBox.Top, AnnotationColor.Yellow, "Note"));
+
+        IReadOnlyList<QpdfAnnotation> listed = QpdfAnnotations.List(first);
+        var blue = new AnnotationColor(0.55, 0.8, 1);
+        byte[] recoloured = Apply(first, [.. listed.Select(a => (AnnotationEdit)new SetAnnotationColor(0, a.Index, blue))]);
+
+        using var document = (PdfiumDocument)_pdfium.Open(recoloured);
+        Assert.DoesNotContain(Pixels(Render(document, Union(lines))), p => p.R > 200 && p.G > 170 && p.B < 90);
+        Assert.Contains(Pixels(Render(document, Union(lines))), p => p.B > 220 && p.R < 180 && p.G > 170);
+        Assert.Contains(Pixels(Render(document, noteBox)), p => p.B > 220 && p.R < 180 && p.G > 170);
+        Assert.All(QpdfAnnotations.List(recoloured), a => Assert.Equal(blue.R, a.Color!.Value.R, 3));
+        Assert.Equal(listed.Select(a => a.Rect), QpdfAnnotations.List(recoloured).Select(a => a.Rect));
+    }
+
+    [Fact]
+    public void Recolouring_DrawsAnotherApplicationsHighlight_AndRefusesKindsItCannotDraw()
+    {
+        // A highlight as some applications write it: /QuadPoints and /C, no appearance stream,
+        // and a rectangle larger than its line. Beside it, a rectangle (square) annotation.
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+        PageRect line = Union(lines);
+        double top = 792 - line.Top, bottom = 792 - line.Bottom;
+        byte[] foreign;
+        using (QpdfEdit edit = QpdfEdit.Open(source))
+        {
+            QpdfObject highlight = edit.NewDictionary();
+            edit.Set(highlight, "/Type", edit.NewName("/Annot"));
+            edit.Set(highlight, "/Subtype", edit.NewName("/Highlight"));
+            edit.Set(highlight, "/Rect", Reals(edit, line.Left - 5, bottom - 5, line.Right + 5, top + 5));
+            edit.Set(highlight, "/QuadPoints", Reals(edit, line.Left, top, line.Right, top, line.Left, bottom, line.Right, bottom));
+            edit.Set(highlight, "/C", Reals(edit, 1, 1, 0));
+            QpdfObject square = edit.NewDictionary();
+            edit.Set(square, "/Type", edit.NewName("/Annot"));
+            edit.Set(square, "/Subtype", edit.NewName("/Square"));
+            edit.Set(square, "/Rect", Numbers(edit, 300, 300, 400, 400));
+            QpdfObject annots = edit.NewArray();
+            edit.Append(annots, edit.MakeIndirect(highlight));
+            edit.Append(annots, edit.MakeIndirect(square));
+            edit.Set(edit.Page(0), "/Annots", annots);
+            foreign = edit.Save();
+        }
+
+        byte[] recoloured = Apply(foreign, new SetAnnotationColor(0, 0, AnnotationColor.Red));
+        using (var document = (PdfiumDocument)_pdfium.Open(recoloured))
+        {
+            Assert.Contains(Pixels(Render(document, line)), p => p.R > 200 && p.G < 120 && p.B < 120);
+        }
+
+        using (QpdfEdit edit = QpdfEdit.Open(recoloured))
+        {
+            QpdfObject highlight = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            Assert.True(edit.IsStream(edit.Get(edit.Get(highlight, "/AP"), "/N")));
+        }
+
+        Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 1, AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 2, AnnotationColor.Red)));
     }
 
     [Fact]
@@ -314,6 +384,17 @@ public sealed class AnnotationTests
         rects.Min(r => r.Left), rects.Min(r => r.Top), rects.Max(r => r.Right), rects.Max(r => r.Bottom));
 
     private static PageRect Round(PageRect r) => new(Math.Round(r.Left, 1), Math.Round(r.Top, 1), Math.Round(r.Right, 1), Math.Round(r.Bottom, 1));
+
+    private static QpdfObject Reals(QpdfEdit edit, params double[] values)
+    {
+        QpdfObject array = edit.NewArray();
+        foreach (double value in values)
+        {
+            edit.Append(array, edit.NewReal(value));
+        }
+
+        return array;
+    }
 
     private static QpdfObject Numbers(QpdfEdit edit, params int[] values)
     {
