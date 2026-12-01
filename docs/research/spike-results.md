@@ -1020,6 +1020,19 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
   - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
+### Document tabs (Milestone 2, 2026-12-01)
+- **Documents open in tabs** (decisions for review, Q30). Opening adds a tab; opening a document already open shows its tab. Each tab keeps its own worker, its versions and undo history, and its zoom and place, which come back when it is shown again. The window holds the shown tab's state; switching stores it in the tab and loads the other.
+- **Unsaved changes:** a tab with them is marked "•", named "…, edited, not saved" for screen readers. Closing it asks "Save your changes?"; quitting asks for each such document in turn, the shown one first.
+- **Keys:** Ctrl+Tab and Ctrl+Shift+Tab, caught before Avalonia uses Tab for focus, and View, Next Document and Previous Document; Ctrl+W, Ctrl+F4 or a tab's × closes.
+- **Found:** Avalonia's tab strip reports itself to UI Automation as a list of list items, not a tab list. Screen readers will say "list item"; to report upstream, and to check with NVDA.
+- **Evidence (Windows), through UI Automation:**
+  - simple-text.pdf open; File, Open Recent, outline.pdf added a second tab and showed it. View, Previous Document showed the first again.
+  - Document, Rotate Right marked the first tab "simple-text.pdf, edited, not saved". Choosing the other tab, then View, Next Document, came back to it with the edit and Undo still there.
+  - Opening outline.pdf again from Open Recent showed its tab: still two tabs.
+  - The edited tab's × asked "Save your changes?"; Cancel kept it; Discard Changes closed it and showed outline.pdf.
+  - A screenshot showed the strip: "simple-text.pdf •" with its ×, and "outline.pdf".
+- **CI at `f23cb97`** (export; CI run 46733564132, Package run 46733564133): both runs passed, the certification kit's job included.
+
 ### Export pages as images (2026-12-01)
 - **File, Export Pages as Images…** (decisions for review, Q29) saves PNG images of all pages, the selected pages or the page in view, at 72, 150 or 300 dpi, into a folder the reader chooses. A preview gives the number and size of the images; no file is replaced; a partial failure says what was saved.
 - **Rendering:** the worker renders each page as one tile up to 4,096 pixels each way, the most it allows, which covers Letter and A4 at 300 dpi. Larger pages are rendered in tiles, written straight into the image's own buffer, and joined. Images over 100 million pixels (400 MB while made) are refused, with a suggestion to lower the resolution.

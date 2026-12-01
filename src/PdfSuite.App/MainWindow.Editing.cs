@@ -133,6 +133,7 @@ internal sealed partial class MainWindow
         _undoButton?.SetValue(IsEnabledProperty, open && _undo.Count > 0);
         _redoButton?.SetValue(IsEnabledProperty, open && _redo.Count > 0);
         UpdateStatus();
+        RefreshTabs();
     }
 
     /// <summary>The pages selected in the sidebar's Pages tab, if it is showing; otherwise the page in view.</summary>
@@ -602,7 +603,7 @@ internal sealed partial class MainWindow
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (HasUnsavedChanges && !_closeConfirmed)
+        if (AnyUnsavedChanges && !_closeConfirmed)
         {
             e.Cancel = true;
             _ = ConfirmThenCloseAsync();
@@ -611,7 +612,7 @@ internal sealed partial class MainWindow
 
     private async Task ConfirmThenCloseAsync()
     {
-        if (await ConfirmDiscardAsync())
+        if (await ConfirmAllAsync())
         {
             _closeConfirmed = true;
             Close();

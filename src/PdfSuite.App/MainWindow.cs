@@ -26,6 +26,7 @@ internal sealed partial class MainWindow : Window
     private readonly PagesPanel _pages;
     private readonly CommentsPanel _comments;
     private readonly EmptyWorkspace _emptyWorkspace;
+    private readonly DocumentTabsBar _tabsBar;
     private readonly TabControl _sidebar;
     private readonly RecentFiles _recent = new(RecentFiles.DefaultDirectory());
     private string _documentName = string.Empty;
@@ -125,11 +126,17 @@ internal sealed partial class MainWindow : Window
         Menu menuBar = BuildMenuBar();
         DockPanel.SetDock(menuBar, Dock.Top);
         root.Children.Add(menuBar);
+        _tabsBar = new DocumentTabsBar();
+        _tabsBar.Chosen += ShowTab;
+        _tabsBar.CloseRequested += tab => _ = CloseTabAsync(tab);
+        InstallTabKeys();
         DockPanel.SetDock(toolbar, Dock.Top);
         DockPanel.SetDock(secondRow, Dock.Top);
+        DockPanel.SetDock(_tabsBar, Dock.Top);
         DockPanel.SetDock(_searchPanel, Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(secondRow);
+        root.Children.Add(_tabsBar);
         root.Children.Add(_searchPanel);
         var statusRow = new DockPanel();
         DockPanel.SetDock(_status, Dock.Right);
@@ -160,6 +167,10 @@ internal sealed partial class MainWindow : Window
         {
             ClearSearch();
             _view.Session?.Dispose();
+            foreach (DocumentTab tab in _tabs.Where(t => t.Session != _view.Session))
+            {
+                tab.Session.Dispose();
+            }
         };
         UpdateStatus();
     }
@@ -173,11 +184,6 @@ internal sealed partial class MainWindow : Window
 
     public async Task<bool> OpenFileAsync(string path)
     {
-        if (!await ConfirmDiscardAsync())
-        {
-            return false;
-        }
-
         byte[] data;
         try
         {
@@ -225,11 +231,6 @@ internal sealed partial class MainWindow : Window
 
     private async Task PickAndOpenAsync()
     {
-        if (!await ConfirmDiscardAsync())
-        {
-            return;
-        }
-
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open PDF",
@@ -270,6 +271,13 @@ internal sealed partial class MainWindow : Window
 
     private async Task<bool> OpenAsync(byte[] data, string name, string? path)
     {
+        // A document already open is shown, not opened twice.
+        if (OpenTabFor(path) is DocumentTab open)
+        {
+            ShowTab(open);
+            return true;
+        }
+
         ShowMessage($"Opening {name}…");
         try
         {
@@ -290,20 +298,8 @@ internal sealed partial class MainWindow : Window
                 session = unlocked;
             }
 
-            DocumentSession? previous = _view.Session;
-            ClearSearch();
-            _searchPanel.Status = string.Empty;
-            _view.SetDocument(session);
-            _ = LoadOutlineAsync(session);
-            _pages.Show(session);
-            _ = LoadCommentsAsync(session);
-            previous?.Dispose();
-            _documentName = name;
-            _documentSize = data.LongLength;
-            StartEditing(data, path);
-            AutomationProperties.SetName(_view, name);
-            ShowMessage(null);
-            _view.Focus();
+            // A new tab: the documents already open stay open (Q30).
+            AddTab(session, data, name, path);
             return true;
         }
         catch (Exception ex) when (ex is PdfOpenException or WorkerException)
@@ -467,6 +463,22 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
+        // Another open document is shown in its place, the one after it if there is one.
+        int index = _activeTab is null ? -1 : _tabs.IndexOf(_activeTab);
+        if (index >= 0)
+        {
+            _tabs.RemoveAt(index);
+        }
+
+        _activeTab = null;
+        if (_tabs.Count > 0)
+        {
+            ShowTab(_tabs[Math.Min(index, _tabs.Count - 1)]);
+            session.Dispose();
+            RefreshTabs();
+            return;
+        }
+
         ClearSearch();
         _searchPanel.Status = string.Empty;
         _view.SetDocument(null);
@@ -478,6 +490,7 @@ internal sealed partial class MainWindow : Window
         _documentSize = 0;
         StopEditing();
         AutomationProperties.SetName(_view, null);
+        RefreshTabs();
         ShowMessage(null);
     }
 

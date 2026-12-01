@@ -163,6 +163,10 @@ Tooltips:
 
 A bar along the bottom of the window. On the left, messages (confirmations, refusals and errors), which screen readers announce as they appear. On the right, the document's name, "(edited, not saved)" when it has unsaved changes, its page and its zoom, which are not announced, so scrolling is not read out. "No document open." when there is none.
 
+## 4b. Document tabs (proposed 2026-12-01, for review)
+
+A strip above the document, one tab per open document, named by its file; "<name> •" when it has changes not saved ("<name>, edited, not saved" to screen readers). Each tab has a close button, "×", named "Close <name>", with the tooltip "Close <name> (Ctrl+W)". View has Next Document (Ctrl+Tab) and Previous Document (Ctrl+Shift+Tab). Closing a tab with unsaved changes asks "Save your changes?" (§7); quitting asks for each such document in turn.
+
 ## 5. Search panel
 
 **Heading:** Find in document

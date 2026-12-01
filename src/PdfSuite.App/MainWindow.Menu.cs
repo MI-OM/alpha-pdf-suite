@@ -60,7 +60,10 @@ internal sealed partial class MainWindow
             Item("Fit _Page", Run(_view.FitPage), Shortcuts.Gesture(Key.D0), Open),
             new Separator(),
             Item("_Go to Page…", Run(_navigation.FocusPageNumber), Shortcuts.Gesture(Key.G), Open),
-            Item("_Sidebar", Run(ToggleSidebar)));
+            Item("_Sidebar", Run(ToggleSidebar)),
+            new Separator(),
+            Item("_Next Document", Run(() => CycleTabs(1)), new KeyGesture(Key.Tab, KeyModifiers.Control), () => _tabs.Count > 1),
+            Item("P_revious Document", Run(() => CycleTabs(-1)), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), () => _tabs.Count > 1));
 
         MenuItem document = Top("_Document",
             Item("Rotate _Left", () => RotateAsync(-1), null, Open),
