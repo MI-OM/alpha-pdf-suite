@@ -64,7 +64,7 @@ internal sealed class AboutDialog : Window
 
         var links = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
         links.Children.Add(Link("Licence", () => OpenFileAsync("LICENSE.txt")));
-        links.Children.Add(Link("Third-Party Licences", () => OpenFileAsync("NOTICE.txt")));
+        links.Children.Add(Link("Third-Party Licences", () => OpenFileAsync("THIRD-PARTY-NOTICES.txt")));
         links.Children.Add(Link("Source Code", () => OpenUriAsync(ProjectLinks.Home)));
         links.Children.Add(Link("Security Policy", () => OpenUriAsync(ProjectLinks.SecurityPolicy)));
         links.Children.Add(Link("Report a Bug", () => OpenUriAsync(ProjectLinks.Issues)));

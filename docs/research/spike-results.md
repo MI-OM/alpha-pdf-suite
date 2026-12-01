@@ -1020,6 +1020,18 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
   - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
+### Third-party notices for the Windows package (2026-12-01)
+- **With the maintainer's approval,** 22 licence files were downloaded (about 415 KB): PDFium's and its libraries' from PDFium at `chromium/8111` and the revisions its DEPS pins, FreeType's README for its version, and qpdf's and OpenSSL's licences from their repositories. Each file's address and SHA-256 are in `docs/licensing/notices/SOURCES.md`.
+- **What the build contains** was taken from bblanchon/pdfium-binaries' own `08-licenses.sh` at `chromium/8111`. It lists the licences of the libraries a build links. Every one a Windows build without V8 can link is included (Q27).
+- **Found on the way:**
+  - The qpdf Windows release has no licence text for qpdf or for the OpenSSL it embeds. The OpenSSL in it is 3.5 or later: it has SLH-DSA, new in 3.5. OpenSSL 3's licence is Apache-2.0.
+  - qpdf's NOTICE carries a notice of its own, for its SHA-2 code (MIT, sphlib), which Apache-2.0 §4(d) requires to be passed on.
+  - FreeType's licence and the IJG's ask for a credit line in the documentation; both are at the top of the notices and in `NOTICE`.
+- **The result:** `THIRD-PARTY-NOTICES.txt`, 366 KB, 24 components, built by `tools/licensing/build-notices.ps1`. It ships beside the app and opens from About, Third-Party Licences. CI fails if it differs from what the script builds, and the Windows package fails without it.
+- **Found and fixed:** Windows PowerShell 5.1 read the script as ANSI and turned "©" into "Â©", while PowerShell 7 in CI would not have, so the check would have failed. The script is now ASCII, with the sign written by its code.
+- **Not covered:** the macOS and Linux packages, whose native libraries differ (GnuTLS on Linux); their lists wait until after the Windows release (Q25).
+- **CI at `229bced`** (the start screen and toolbar; CI run 46720304049, Package run 46720304480): both runs passed, with the "Open with" check now required, and the network check passing again.
+
 ### CI at `e598319` (2026-12-01): no network use on Windows; "Open with" works
 - **Both runs passed** (CI run 46718783380, Package run 46718782643).
 - **Network (Windows):** with connection auditing on, the installed app read 2,000 pages, searched and selected text, and neither it nor its worker made or tried any connection. The script's control connection was in the log, so the audit was working. The PRD's "no network use while reading" is now checked on Windows on every push.

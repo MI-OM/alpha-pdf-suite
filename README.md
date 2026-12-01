@@ -95,7 +95,7 @@ Report security problems privately, as `SECURITY.md` describes, never in a publi
 
 ## Licence
 
-The project's own code is licensed under the [Apache License 2.0](LICENSE) (adopted 2026-11-11; ADR-0004). Third-party components keep their own licences; they are listed in `NOTICE` and recorded in `docs/licensing/dependency-inventory.md`. Test documents and other assets carry their own terms too (engineering checklists §1).
+The project's own code is licensed under the [Apache License 2.0](LICENSE) (adopted 2026-11-11; ADR-0004). Third-party components keep their own licences; their notices are in `THIRD-PARTY-NOTICES.txt` (the Windows package), summarised in `NOTICE`, and recorded in `docs/licensing/dependency-inventory.md`. Test documents and other assets carry their own terms too (engineering checklists §1).
 
 ## AI-assisted development
 

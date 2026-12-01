@@ -92,7 +92,8 @@ NuGet audit (`NuGetAuditMode=all`, warnings treated as errors) reported no known
 
 ## 4. Open items before any release
 
-- [ ] **PDFium third-party notices.** The NuGet packages contain no licence or notice files.
+- [x] **Third-party notices for the Windows package** (2026-12-01, with the maintainer's approval of the downloads). `THIRD-PARTY-NOTICES.txt` ships beside the app and opens from About. It is built by `tools/licensing/build-notices.ps1` from `docs/licensing/notices`, whose `SOURCES.md` records where each text came from; CI fails if it falls behind. It covers PDFium and the libraries built into it, qpdf and OpenSSL, the .NET runtime, Avalonia, ANGLE, SkiaSharp and HarfBuzzSharp, MicroCom and Tmds.DBus, and gives the credit lines FreeType and the IJG ask for. **Still open:** the macOS and Linux packages' own lists.
+- [ ] **PDFium third-party notices** (the original item, kept for the macOS and Linux packages). The NuGet packages contain no licence or notice files.
   - Take PDFium's licence and the notices for its bundled libraries from the matching `chromium/8111` release archive on GitHub. The libraries include FreeType, libjpeg-turbo, OpenJPEG, ICU, zlib, Little CMS, libpng, and others.
   - Ship them in the app's third-party notices.
   - Confirm the exact list per platform.

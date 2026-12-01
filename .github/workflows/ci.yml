@@ -63,6 +63,17 @@ jobs:
           done
           echo "::notice title=Independent viewer::$(pdftoppm -v 2>&1 | head -n 1)"
 
+      # The notices shipped in the Windows package must match their sources (Windows release plan, item 4).
+      - name: Third-party notices are current
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./tools/licensing/build-notices.ps1 -Output "$env:RUNNER_TEMP/notices.txt"
+          if ((Get-FileHash "$env:RUNNER_TEMP/notices.txt").Hash -ne (Get-FileHash THIRD-PARTY-NOTICES.txt).Hash) {
+            "::error title=Notices::THIRD-PARTY-NOTICES.txt is out of date; run tools/licensing/build-notices.ps1 and commit it."
+            exit 1
+          }
+
       - name: Test
         run: dotnet test --solution PdfSuite.slnx -c Release --no-build
         env:
