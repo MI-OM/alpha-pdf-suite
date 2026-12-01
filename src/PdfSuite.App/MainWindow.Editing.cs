@@ -11,9 +11,9 @@ namespace PdfSuite.App;
 /// Page editing and saving (roadmap Milestones 2 and 3).
 /// - Each edit builds a new document in the worker (qpdf) and shows it; the file on disk is not
 ///   touched until the reader saves.
+/// - Operations act on the pages selected in the sidebar's Pages tab, or else on the page in view.
 /// - Undo and Redo keep up to <see cref="UndoDepth"/> earlier versions.
-/// - Save a Copy writes to a temporary file, checks what was written, then replaces the target, so
-///   a failed save never leaves a half-written file (copy rules §7 and §13).
+/// - Saving writes a temporary file, checks it, then replaces the target (<see cref="SafeFile"/>).
 /// - Closing, opening another document or quitting with unsaved changes asks "Save your changes?".
 /// </summary>
 internal sealed partial class MainWindow
@@ -21,6 +21,13 @@ internal sealed partial class MainWindow
     private const int UndoDepth = 20;
     private const string SaveFailed =
         "We couldn't save the document. Your original file has not been intentionally replaced. Check the destination and available storage, then try again.";
+
+    private static readonly FilePickerFileType PdfFiles = new("PDF documents")
+    {
+        Patterns = ["*.pdf"],
+        MimeTypes = ["application/pdf"],
+        AppleUniformTypeIdentifiers = ["com.adobe.pdf"],
+    };
 
     private readonly List<byte[]> _undo = [];
     private readonly List<byte[]> _redo = [];
@@ -35,27 +42,27 @@ internal sealed partial class MainWindow
     /// <summary>Whether the document shown differs from the file it was opened from or last saved to.</summary>
     private bool HasUnsavedChanges => _currentData is not null && !ReferenceEquals(_currentData, _savedData);
 
-    private Control BuildEditBar()
+    private Button EditButton(string content, string tip, Func<Task> action, bool needsHistory = false)
     {
-        Button Make(string content, string tip, Func<Task> action, bool needsHistory = false)
+        var button = new Button { Content = content, Margin = new Thickness(4, 0, 0, 0) };
+        ToolTip.SetTip(button, tip);
+        button.Click += async (_, _) => await action();
+        if (!needsHistory)
         {
-            var button = new Button { Content = content, Margin = new Thickness(4, 0, 0, 0) };
-            ToolTip.SetTip(button, tip);
-            button.Click += async (_, _) => await action();
-            if (!needsHistory)
-            {
-                _editButtons.Add(button);
-            }
-
-            return button;
+            _editButtons.Add(button);
         }
 
-        Button rotateLeft = Make("Rotate Left", "Turn this page a quarter turn to the left", () => RotateCurrentPageAsync(-1));
-        Button rotateRight = Make("Rotate Right", "Turn this page a quarter turn to the right", () => RotateCurrentPageAsync(1));
-        Button delete = Make("Delete Page", $"Delete this page from the document ({Shortcuts.Label("Z")} undoes it)", DeleteCurrentPageAsync);
-        _undoButton = Make("Undo", $"Undo the last page change ({Shortcuts.Label("Z")})", UndoAsync, needsHistory: true);
-        _redoButton = Make("Redo", $"Redo the change ({Shortcuts.Label("Y")})", RedoAsync, needsHistory: true);
-        Button save = Make("Save a Copy…", $"Save the document to a new file ({Shortcuts.Label("Shift+S")})", async () => await SaveCopyAsync());
+        return button;
+    }
+
+    private Control BuildEditBar()
+    {
+        Button rotateLeft = EditButton("Rotate Left", "Turn the selected pages, or the page in view, a quarter turn to the left", () => RotateAsync(-1));
+        Button rotateRight = EditButton("Rotate Right", "Turn the selected pages, or the page in view, a quarter turn to the right", () => RotateAsync(1));
+        Button delete = EditButton("Delete Page", $"Delete the selected pages, or the page in view ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync);
+        _undoButton = EditButton("Undo", $"Undo the last page change ({Shortcuts.Label("Z")})", UndoAsync, needsHistory: true);
+        _redoButton = EditButton("Redo", $"Redo the change ({Shortcuts.Label("Y")})", RedoAsync, needsHistory: true);
+        Button save = EditButton("Save a Copy…", $"Save the document to a new file ({Shortcuts.Label("Shift+S")})", async () => await SaveCopyAsync());
         rotateLeft.Margin = new Thickness(0);
         _undoButton.Margin = new Thickness(12, 0, 0, 0);
         save.Margin = new Thickness(12, 0, 0, 0);
@@ -69,6 +76,15 @@ internal sealed partial class MainWindow
         UpdateEditButtons();
         return bar;
     }
+
+    /// <summary>The Pages tab's own tools: moving, inserting and extracting pages.</summary>
+    private IReadOnlyList<Control> BuildPageTools() =>
+    [
+        EditButton("Move Up", "Move the selected pages one place earlier", () => MovePagesAsync(-1)),
+        EditButton("Move Down", "Move the selected pages one place later", () => MovePagesAsync(1)),
+        EditButton("Insert…", "Insert the pages of another PDF after the selected pages", InsertPagesAsync),
+        EditButton("Extract…", "Save the selected pages as a new PDF; this document is not changed", ExtractPagesAsync),
+    ];
 
     /// <summary>Called when a document has been opened from a file: it is the saved version, with no history.</summary>
     private void StartEditing(byte[] data, string? path)
@@ -104,19 +120,29 @@ internal sealed partial class MainWindow
         UpdateStatus();
     }
 
-    private Task RotateCurrentPageAsync(int quarterTurns)
+    /// <summary>The pages selected in the sidebar's Pages tab, if it is showing; otherwise the page in view.</summary>
+    private IReadOnlyList<int> TargetPages() =>
+        _sidebar.IsVisible && _sidebar.SelectedIndex == 0 && _pages.SelectedPages is { Count: > 0 } selected
+            ? selected
+            : [_view.CurrentPage];
+
+    private static string PagesText(IReadOnlyList<int> pages) =>
+        pages.Count == 1 ? $"page {pages[0] + 1}" : $"{pages.Count} pages";
+
+    private Task RotateAsync(int quarterTurns)
     {
         if (_view.Session is not DocumentSession session)
         {
             return Task.CompletedTask;
         }
 
-        int page = _view.CurrentPage;
-        PageSpec[] pages = [.. Enumerable.Range(0, session.PageSizes.Count).Select(i => new PageSpec(0, i, i == page ? quarterTurns : 0))];
-        return EditAsync(pages, page, quarterTurns < 0 ? $"Turned page {page + 1} to the left." : $"Turned page {page + 1} to the right.");
+        var targets = TargetPages().ToHashSet();
+        PageSpec[] pages = [.. Enumerable.Range(0, session.PageSizes.Count).Select(i => new PageSpec(0, i, targets.Contains(i) ? quarterTurns : 0))];
+        string side = quarterTurns < 0 ? "left" : "right";
+        return EditAsync(pages, [.. targets.Order()], $"Turned {PagesText([.. targets.Order()])} to the {side}.");
     }
 
-    private Task DeleteCurrentPageAsync()
+    private Task DeletePagesAsync()
     {
         if (_view.Session is not DocumentSession session)
         {
@@ -124,28 +150,138 @@ internal sealed partial class MainWindow
         }
 
         int count = session.PageSizes.Count;
-        if (count == 1)
+        IReadOnlyList<int> targets = TargetPages();
+        if (targets.Count >= count)
         {
             ShowBriefly("A document needs at least one page.");
             return Task.CompletedTask;
         }
 
-        int page = _view.CurrentPage;
-        PageSpec[] pages = [.. Enumerable.Range(0, count).Where(i => i != page).Select(i => new PageSpec(0, i))];
-        return EditAsync(pages, Math.Min(page, count - 2), $"Deleted page {page + 1}. {Shortcuts.Label("Z")} undoes it.");
+        var removed = targets.ToHashSet();
+        PageSpec[] pages = [.. Enumerable.Range(0, count).Where(i => !removed.Contains(i)).Select(i => new PageSpec(0, i))];
+        int after = Math.Min(targets[0], pages.Length - 1);
+        return EditAsync(pages, [after], $"Deleted {PagesText(targets)}. {Shortcuts.Label("Z")} undoes it.");
     }
 
-    private async Task EditAsync(IReadOnlyList<PageSpec> pages, int showPage, string done)
+    /// <summary>Moves the selected pages one place earlier (-1) or later (+1), keeping their order.</summary>
+    private Task MovePagesAsync(int direction)
     {
-        if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
+        if (_view.Session is not DocumentSession session)
+        {
+            return Task.CompletedTask;
+        }
+
+        int count = session.PageSizes.Count;
+        var selected = TargetPages().ToHashSet();
+        int[] order = [.. Enumerable.Range(0, count)];
+        IEnumerable<int> positions = direction < 0 ? Enumerable.Range(1, count - 1) : Enumerable.Range(0, count - 1).Reverse();
+        bool moved = false;
+        foreach (int position in positions)
+        {
+            int neighbour = position + direction;
+            if (selected.Contains(order[position]) && !selected.Contains(order[neighbour]))
+            {
+                (order[position], order[neighbour]) = (order[neighbour], order[position]);
+                moved = true;
+            }
+        }
+
+        if (!moved)
+        {
+            ShowBriefly(direction < 0 ? "The selected pages are already first." : "The selected pages are already last.");
+            return Task.CompletedTask;
+        }
+
+        int[] newPlaces = [.. Enumerable.Range(0, count).Where(i => selected.Contains(order[i]))];
+        return EditAsync([.. order.Select(page => new PageSpec(0, page))], newPlaces,
+            $"Moved {PagesText([.. selected.Order()])} {(direction < 0 ? "earlier" : "later")}.");
+    }
+
+    /// <summary>Inserts another PDF's pages after the selected pages (or the page in view), asking for its password if it has one.</summary>
+    private async Task InsertPagesAsync()
+    {
+        if (_view.Session is not DocumentSession session)
         {
             return;
         }
 
-        byte[] after;
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Insert pages from",
+            AllowMultiple = false,
+            FileTypeFilter = [PdfFiles],
+        });
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        byte[] other;
         try
         {
-            after = await session.RebuildPagesAsync(pages);
+            await using Stream stream = await files[0].OpenReadAsync();
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            other = buffer.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowBriefly("We couldn't open this PDF. The file may be damaged, unsupported, or inaccessible.");
+            return;
+        }
+
+        // Its page count, and its password if it needs one: a short-lived session finds out, as opening it would.
+        DocumentSession? probe;
+        try
+        {
+            probe = await DocumentSession.OpenAsync(StartWorker, other, password: null);
+        }
+        catch (PdfOpenException ex) when (ex.Error == PdfOpenError.Password)
+        {
+            probe = await AskPasswordAsync(other, files[0].Name);
+        }
+        catch (Exception ex) when (ex is PdfOpenException or WorkerException or WorkerExitedException or Win32Exception or InvalidOperationException)
+        {
+            ShowBriefly("We couldn't open this PDF. The file may be damaged, unsupported, or inaccessible.");
+            return;
+        }
+
+        if (probe is null)
+        {
+            ShowMessage(null);
+            return;
+        }
+
+        int otherCount = probe.PageSizes.Count;
+        string? otherPassword = probe.Password;
+        probe.Dispose();
+
+        int count = session.PageSizes.Count;
+        int after = TargetPages().Max();
+        PageSpec[] pages =
+        [
+            .. Enumerable.Range(0, after + 1).Select(i => new PageSpec(0, i)),
+            .. Enumerable.Range(0, otherCount).Select(i => new PageSpec(1, i)),
+            .. Enumerable.Range(after + 1, count - after - 1).Select(i => new PageSpec(0, i)),
+        ];
+        await EditAsync(pages, [.. Enumerable.Range(after + 1, otherCount)],
+            $"Inserted {otherCount} {(otherCount == 1 ? "page" : "pages")} from {files[0].Name}.",
+            [new PageSource(other, otherPassword)]);
+    }
+
+    /// <summary>Saves the selected pages (or the page in view) as a new PDF. The document shown is not changed.</summary>
+    private async Task ExtractPagesAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        IReadOnlyList<int> targets = TargetPages();
+        byte[] extracted;
+        try
+        {
+            extracted = await session.RebuildPagesAsync([.. targets.Select(i => new PageSpec(0, i))]);
         }
         catch (PageAssemblyNotAllowedException)
         {
@@ -158,7 +294,38 @@ internal sealed partial class MainWindow
             return;
         }
 
-        if (await ShowVersionAsync(after, session.Password, showPage))
+        string name = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
+        string range = targets.Count == 1 ? $"page {targets[0] + 1}" : $"pages {targets[0] + 1}-{targets[^1] + 1}";
+        if (await SaveBytesAsync(extracted, $"{(name.Length > 0 ? name : "Document")} ({range}).pdf") is string saved)
+        {
+            ShowBriefly($"Saved {PagesText(targets)} as {saved}.");
+        }
+    }
+
+    private async Task EditAsync(IReadOnlyList<PageSpec> pages, IReadOnlyList<int> selectAfter, string done, IReadOnlyList<PageSource>? others = null)
+    {
+        if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
+        {
+            return;
+        }
+
+        byte[] after;
+        try
+        {
+            after = await session.RebuildPagesAsync(pages, others);
+        }
+        catch (PageAssemblyNotAllowedException)
+        {
+            ShowBriefly("This document does not allow changing its pages.");
+            return;
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException)
+        {
+            ShowBriefly("We couldn't change the pages of this document.");
+            return;
+        }
+
+        if (await ShowVersionAsync(after, session.Password, selectAfter))
         {
             Push(_undo, before);
             _redo.Clear();
@@ -170,7 +337,7 @@ internal sealed partial class MainWindow
     private async Task UndoAsync()
     {
         if (_undo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session
-            && await ShowVersionAsync(_undo[^1], session.Password, _view.CurrentPage))
+            && await ShowVersionAsync(_undo[^1], session.Password, [_view.CurrentPage]))
         {
             _undo.RemoveAt(_undo.Count - 1);
             Push(_redo, current);
@@ -181,7 +348,7 @@ internal sealed partial class MainWindow
     private async Task RedoAsync()
     {
         if (_redo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session
-            && await ShowVersionAsync(_redo[^1], session.Password, _view.CurrentPage))
+            && await ShowVersionAsync(_redo[^1], session.Password, [_view.CurrentPage]))
         {
             _redo.RemoveAt(_redo.Count - 1);
             Push(_undo, current);
@@ -198,8 +365,11 @@ internal sealed partial class MainWindow
         }
     }
 
-    /// <summary>Opens a version of the document in a new worker and shows it, keeping the zoom, at a page.</summary>
-    private async Task<bool> ShowVersionAsync(byte[] data, string? password, int page)
+    /// <summary>
+    /// Opens a version of the document in a new worker and shows it, keeping the zoom. The first of
+    /// <paramref name="pages"/> is brought into view, and in the Pages tab they are selected.
+    /// </summary>
+    private async Task<bool> ShowVersionAsync(byte[] data, string? password, IReadOnlyList<int> pages)
     {
         DocumentSession next;
         try
@@ -212,11 +382,15 @@ internal sealed partial class MainWindow
             return false;
         }
 
+        int count = next.PageSizes.Count;
+        int[] shown = [.. pages.Where(p => p >= 0 && p < count)];
         DocumentSession? previous = _view.Session;
         ClearSearch();
         _searchPanel.Status = string.Empty;
         _view.SetDocument(next);
-        _view.ScrollToPage(Math.Clamp(page, 0, next.PageSizes.Count - 1));
+        _view.ScrollToPage(shown.Length > 0 ? shown[0] : 0);
+        _pages.Show(next);
+        _pages.Select(shown);
         _ = LoadOutlineAsync(next);
         previous?.Dispose();
         _currentData = data;
@@ -236,17 +410,36 @@ internal sealed partial class MainWindow
             return false;
         }
 
+        string name = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
+        if (await SaveBytesAsync(data, $"{(name.Length > 0 ? name : "Document")} (edited).pdf") is not string saved)
+        {
+            return false;
+        }
+
+        _savedData = data;
+        _documentName = saved;
+        UpdateEditButtons();
+        ShowBriefly($"Saved a copy as {saved}.");
+        return true;
+    }
+
+    /// <summary>
+    /// Asks where to save, then writes through <see cref="SafeFile"/>. Returns the file's name, or null
+    /// if cancelled or failed (after showing the copy rules' "Save failed" message).
+    /// </summary>
+    private async Task<string?> SaveBytesAsync(byte[] data, string suggestedName)
+    {
         IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Save a copy",
-            SuggestedFileName = SuggestedCopyName(),
+            SuggestedFileName = suggestedName,
             DefaultExtension = "pdf",
             ShowOverwritePrompt = true,
-            FileTypeChoices = [new FilePickerFileType("PDF documents") { Patterns = ["*.pdf"], MimeTypes = ["application/pdf"], AppleUniformTypeIdentifiers = ["com.adobe.pdf"] }],
+            FileTypeChoices = [PdfFiles],
         });
         if (file is null)
         {
-            return false;
+            return null;
         }
 
         string? path = file.TryGetLocalPath();
@@ -267,27 +460,16 @@ internal sealed partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             ShowMessage(SaveFailed);
-            return false;
+            return null;
         }
 
-        _savedData = data;
-        _documentName = file.Name;
         if (path is not null)
         {
-            _documentPath = path;
             _recent.Add(path);
             FillRecentMenu();
         }
 
-        UpdateEditButtons();
-        ShowBriefly($"Saved a copy as {file.Name}.");
-        return true;
-    }
-
-    private string SuggestedCopyName()
-    {
-        string name = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
-        return $"{(name.Length > 0 ? name : "Document")} (edited).pdf";
+        return file.Name;
     }
 
     /// <summary>With unsaved changes, asks "Save your changes?" (copy rules §7). True when it is safe to go on.</summary>

@@ -905,6 +905,26 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **Every package** searched 2,000 pages in 1.8–3.3 s, drew the match and selected the page's text. The network check passed, and the glibc floor stayed at 2.34.
   - The AppImage's first launch took 3.4 s to the window, over 3 s again (finding 48).
 
+### Thumbnails and page tools (Milestones 2 and 3, 2026-12-01)
+- **One sidebar, two tabs.** The **Sidebar** button (the copy rules' "Show or hide the document sidebar") opens Pages and Outline tabs (decisions for review, Q13).
+- **The Pages tab** shows each page as a thumbnail with its number. Each item is named "Page N" for screen readers.
+  - The list is virtualised: with 2,000 pages, three items existed at a time.
+  - Thumbnails are rendered by the worker at small size, two at a time and only while still in view, so they do not hold up the main view's tiles. The last 400 are kept.
+  - Choosing a page goes to it; Ctrl and Shift select several.
+- **Page operations act on the selected pages, or else on the page in view** (Q14).
+  - Rotate Left, Rotate Right and Delete Page; **Move Up** and **Move Down** to reorder.
+  - **Insert…** adds another PDF's pages after the selection, asking for its password and honouring its permissions (Q15).
+  - **Extract…** saves the selected pages as a new PDF and leaves the document as it was.
+  - All of them go through the same Undo and Save a Copy, and the moved, inserted or remaining pages are selected afterwards.
+- **A placement bug, found and fixed:** in a document with wider pages elsewhere, a freshly opened document showed its first page shifted and cut off, because the view started scrolled to the far left. Opening now places the first page as going to a page does.
+- **Evidence (Windows), through UI Automation:**
+  - The sidebar listed "Page 1" to "Page 3", with Pages and Outline tabs. A screenshot showed the thumbnails drawn.
+  - Choosing page 3 went to it. **Move Up** then showed page 3's heading in the second place.
+  - With two pages selected, Rotate Right said "Turned 2 pages to the right."; Delete Page left one page, and Undo brought back three.
+  - The Outline tab said the document has no outline. With 2,000 pages, three list items existed at a time.
+- **Not driven:** Insert… and Extract…, which open the Windows 11 file dialogs this script cannot operate. Their operations are covered by the page operation tests (insertion from another document, extraction).
+- **Seen while checking, not explained:** on this machine, the app twice closed cleanly (exit code 0, no crash record) a few seconds after the sidebar opened on the 2,000-page document. It did not happen on demand afterwards: not after 10 or 20 seconds with the sidebar open, nor when the whole tree was read. The person using the machine closing the test windows would explain it; this was not confirmed. To watch.
+
 ### Fuzz tests, and a weekly audit
 - **`FuzzTests`, using a fixed seed** so every run tries the same cases:
   - **The content-stream lexer:** 20,000 random inputs, biased towards its special characters. It never throws, and never returns more bytes than it was given.

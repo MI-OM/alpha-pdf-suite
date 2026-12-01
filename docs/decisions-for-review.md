@@ -70,6 +70,9 @@ The maintainer asked the agent to "take decisions and document it clear". These 
 | Q10 | **Page operations honour the document's assembly permission** and keep its encryption. A document that forbids assembly is refused unless opened with its owner password, checked through PDFium. | As for copying (D1); dropping encryption silently would weaken the document's protection | ISO 32000-1 Table 22 (bit 11); the anti-circumvention law cited in D1 |
 | Q11 | **A duplicated page leaves its form-field widgets off the copy.** | A field cannot gain a widget without its field dictionary changing, and a half-joined widget would confuse other readers. Annotations are copied | ISO 32000-1 §12.7.4 (field dictionaries and their widgets) |
 | Q12 | **Opening a document gets a time limit that grows with its size** (30 s plus 1 s per MB), not the 15-second hang limit. | On a busy machine, a large valid file was reported unreadable because a healthy worker was stopped mid-open | — |
+| Q13 | **One sidebar with Pages and Outline tabs,** behind a toolbar button named Sidebar. | The copy rules' toolbar has one sidebar toggle (§4) | — |
+| Q14 | **Page operations act on the pages selected in the Pages tab, or else on the page in view.** Move Up and Move Down reorder; drag and drop is not built yet. | One rule for every operation. Buttons work with the keyboard and screen readers, which drag and drop alone would not | WCAG 2.2 SC 2.5.7 (dragging movements need a single-pointer alternative) and SC 2.1.1 (keyboard) |
+| Q15 | **Insert… asks for the inserted file's password if it has one, and honours its permissions.** Extract… saves a new file and leaves the document as it was. | The same protections as for the document itself (D1, Q10) | As Q10 |
 
 ## Still open (needs the maintainer)
 

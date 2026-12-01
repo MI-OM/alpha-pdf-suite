@@ -32,8 +32,8 @@ A feature meets it only when all of these hold. They come from the project's own
 |---|---|---|---|
 | 0: Spike and governance | ADRs accepted, licence, policies | Spike done; governance being decided (decisions for review, Q2–Q6) | Maintainer approval of the decisions; the NVDA and Narrator check |
 | 1: Reader prototype | Core reader, crashes, network | Every goal prototyped and tested on 3 OSes in CI | Rotation; single-page and facing-page modes; network check on Windows and macOS; S1 measurements on Linux and macOS; human review |
-| 2: Reading, annotation, printing | Annotations survive save and reopen; printing on each OS; screen readers | Outline, recent files and search are prototyped | Save-a-copy workflow; annotations; thumbnails; tabs; macOS and Linux printing; screen-reader testing on 3 OSes |
-| 3: Pages, creation, metadata | Page operations validated; no overwrites | Page operations in the engine and worker; rotate, delete, undo and Save a Copy in the app (2026-11-12) | Reorder, insert, extract and merge in the app (thumbnails); images to PDF; export; metadata editing; batch |
+| 2: Reading, annotation, printing | Annotations survive save and reopen; printing on each OS; screen readers | Outline, thumbnails, recent files, search and Save a Copy are prototyped | Annotations; tabs; macOS and Linux printing; screen-reader testing on 3 OSes |
+| 3: Pages, creation, metadata | Page operations validated; no overwrites | Rotate, delete, reorder, insert, extract and undo in the app, with Save a Copy (2026-12-01) | Drag and drop; merge and split in the app; images to PDF; export; metadata editing; batch |
 | 4: Forms, encryption, OCR | Forms round-trip; encryption in other viewers | Encryption in the worker (S4) | Forms; encryption UI; OCR (Tesseract); LibreOffice conversion |
 | 5: Redaction, signatures, CLI | Canary tests; signature attack classes | Redaction method and verifier (S5) | Redaction UI; sanitisation; signature inspection; command line |
 | 6: Hardening | Security review, packaging, PDFium currency | Packages install on every OS in CI | Signing and notarisation; independent security review; fuzzing the project's parsers |

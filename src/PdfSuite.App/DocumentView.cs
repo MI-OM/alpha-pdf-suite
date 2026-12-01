@@ -163,6 +163,14 @@ internal sealed class DocumentView : Control
         }
 
         RecomputePageLayout();
+
+        // Placed like going to a page: in a document with wider pages elsewhere, starting at the far left
+        // showed the first page shifted and cut off.
+        if (session is not null && _pageTops.Length > 0 && Bounds.Width > 0)
+        {
+            ScrollTo(new Vector(HorizontalOffsetFor(0), 0));
+        }
+
         InvalidateAndUpdate();
     }
 

@@ -241,6 +241,24 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Delete Page asks nothing:** the change can be undone, and nothing is written until the reader saves. The strongest warning is kept for what cannot be undone (§8).
 
+## 5f. Sidebar and page tools (proposed 2026-12-01, for review)
+
+**Toolbar button:** Sidebar, with the tooltip "Show or hide the document sidebar" (§4). It replaces the Outline button.
+
+**Tabs:** Pages, Outline
+
+**Page items:** named "Page N" for screen readers
+
+**Pages tab tools:** Move Up, Move Down, Insert…, Extract…
+
+**Messages:**
+- Moved page 3 earlier. (or "later"; "3 pages" for several)
+- The selected pages are already first. (or "last")
+- Inserted 4 pages from <file name>.
+- Saved 3 pages as <file name>.
+
+**Suggested name for extracted pages:** "<name> (pages 2-4).pdf", or "(page 2)"
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

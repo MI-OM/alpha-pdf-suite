@@ -22,6 +22,8 @@ internal sealed partial class MainWindow : Window
     private readonly SearchPanel _searchPanel;
     private readonly NavigationBar _navigation;
     private readonly OutlinePanel _outline;
+    private readonly PagesPanel _pages;
+    private readonly TabControl _sidebar;
     private readonly RecentFiles _recent = new(RecentFiles.DefaultDirectory());
     private readonly Button _openRecent;
     private string _documentName = string.Empty;
@@ -58,7 +60,7 @@ internal sealed partial class MainWindow : Window
         ToolTip.SetTip(_openRecent, "Open a recently opened document");
         // Filled now and after every change: Avalonia does not open a menu flyout that has no items yet.
         FillRecentMenu();
-        var sidebar = new Button { Content = "Outline", Margin = new Thickness(8, 0, 0, 0) };
+        var sidebar = new Button { Content = "Sidebar", Margin = new Thickness(8, 0, 0, 0) };
         ToolTip.SetTip(sidebar, "Show or hide the document sidebar");
         var properties = new Button { Content = "Document Properties", Margin = new Thickness(8, 0, 0, 0) };
         ToolTip.SetTip(properties, "Show this document's properties");
@@ -84,9 +86,24 @@ internal sealed partial class MainWindow : Window
 
         _navigation = new NavigationBar(_view);
         Control editBar = BuildEditBar();
-        _outline = new OutlinePanel { IsVisible = false };
+        _outline = new OutlinePanel();
+        _pages = new PagesPanel(BuildPageTools());
+        _pages.PageChosen += page => _view.ScrollToPage(page);
+        _sidebar = new TabControl
+        {
+            Width = 300,
+            IsVisible = false,
+            ItemsSource = new[] { new TabItem { Header = "Pages", Content = _pages }, new TabItem { Header = "Outline", Content = _outline } },
+        };
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
-        sidebar.Click += (_, _) => _outline.IsVisible = !_outline.IsVisible;
+        sidebar.Click += (_, _) =>
+        {
+            _sidebar.IsVisible = !_sidebar.IsVisible;
+            if (_sidebar.IsVisible && _view.Session is not null)
+            {
+                _pages.Select([_view.CurrentPage]);
+            }
+        };
         _view.CopyRequested += () => _ = CopyAsync();
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
         copyItem.Click += async (_, _) => await CopyAsync();
@@ -108,8 +125,8 @@ internal sealed partial class MainWindow : Window
         root.Children.Add(_navigation);
         root.Children.Add(editBar);
         root.Children.Add(_searchPanel);
-        DockPanel.SetDock(_outline, Dock.Left);
-        root.Children.Add(_outline);
+        DockPanel.SetDock(_sidebar, Dock.Left);
+        root.Children.Add(_sidebar);
         root.Children.Add(_view);
         Content = root;
 
@@ -254,6 +271,7 @@ internal sealed partial class MainWindow : Window
             _searchPanel.Status = string.Empty;
             _view.SetDocument(session);
             _ = LoadOutlineAsync(session);
+            _pages.Show(session);
             previous?.Dispose();
             _documentName = name;
             _documentSize = data.LongLength;
@@ -408,6 +426,7 @@ internal sealed partial class MainWindow : Window
         _searchPanel.Status = string.Empty;
         _view.SetDocument(null);
         _outline.Show(null);
+        _pages.Show(null);
         session.Dispose();
         _documentName = string.Empty;
         _documentSize = 0;
