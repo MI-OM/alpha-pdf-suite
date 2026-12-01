@@ -15,6 +15,7 @@ namespace PdfSuite.App;
 internal sealed class ActiveContentNotice : Border
 {
     private readonly TextBlock _summary;
+    private readonly Button _attachments;
     private ActiveContent? _content;
 
     public ActiveContentNotice()
@@ -35,6 +36,8 @@ internal sealed class ActiveContentNotice : Border
                 await ChoiceDialog.AskAsync(owner, "Content that does not run here", DetailsOf(content), ["Close"], defaultIndex: 0, cancelIndex: 0);
             }
         };
+        _attachments = new Button { Content = "Attachments…", Margin = new Thickness(8, 0, 0, 0) };
+        _attachments.Click += (_, _) => AttachmentsRequested?.Invoke();
         var dismiss = new Button { Content = "Dismiss", Margin = new Thickness(8, 0, 0, 0) };
         AutomationProperties.SetName(dismiss, "Dismiss this notice");
         dismiss.Click += (_, _) =>
@@ -45,6 +48,7 @@ internal sealed class ActiveContentNotice : Border
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(details);
+        buttons.Children.Add(_attachments);
         buttons.Children.Add(dismiss);
         var row = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Right);
@@ -56,12 +60,16 @@ internal sealed class ActiveContentNotice : Border
     /// <summary>Raised when the reader dismisses the notice; the window remembers it for the document.</summary>
     public event Action? Dismissed;
 
+    /// <summary>Raised to list the document's attached files, so one can be saved (Q37).</summary>
+    public event Action? AttachmentsRequested;
+
     /// <summary>Shows what was found, or hides the bar when there is nothing, or it was dismissed.</summary>
     public void Show(ActiveContent? content, bool dismissed)
     {
         _content = content;
         bool show = content is { Any: true } && !dismissed;
         _summary.Text = show ? SummaryOf(content!) : string.Empty;
+        _attachments.IsVisible = content is { AttachedFiles: > 0 };
         IsVisible = show;
     }
 
@@ -115,7 +123,9 @@ internal sealed class ActiveContentNotice : Border
 
         if (content.AttachedFiles > 0)
         {
-            lines.Add(content.AttachedFiles == 1 ? "• Its attached file is not opened." : $"• Its {content.AttachedFiles} attached files are not opened.");
+            lines.Add(content.AttachedFiles == 1
+                ? "• Its attached file is not opened. You can save it with Attachments…."
+                : $"• Its {content.AttachedFiles} attached files are not opened. You can save them with Attachments….");
         }
 
         if (content.OpensOtherFiles)

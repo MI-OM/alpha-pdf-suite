@@ -176,6 +176,20 @@ public sealed class DocumentSession : IDisposable
         return await client.GetActiveContentAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document's attached files (decisions for review, Q37).</summary>
+    public async Task<IReadOnlyList<AttachedFile>> GetAttachmentsAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetAttachmentsAsync(documentId, PageSizes.Count, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>An attached file's data, to save; never opened.</summary>
+    public async Task<byte[]> GetAttachmentDataAsync(int index, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetAttachmentDataAsync(documentId, index, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>A page's links, checked against this document's pages.</summary>
     public async Task<IReadOnlyList<PageLink>> GetLinksAsync(int pageIndex, CancellationToken cancellationToken = default)
     {

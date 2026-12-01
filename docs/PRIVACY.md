@@ -13,7 +13,7 @@
 
 - **A list of recently opened documents,** unless you turn it off in Preferences: their names and locations, at most 10, kept so Open Recent can show them. It is stored in your user profile's application data folder, and nowhere else. Clear recent history, in the Open Recent menu, removes it. [`RecentFiles`; on Windows `%APPDATA%\PDF Suite (spike)\recent-files.json`, or the package's own copy of that folder when installed from the MSIX.]
 - **Your preferences:** your name for comments if you enter one, whether to remember recent documents, and the zoom documents open at, in the same folder. [`Preferences`; `preferences.json`.]
-- **Nothing else.** No usage statistics, no crash reports, no identifiers, no account.
+- **Nothing else.** No usage statistics, no crash reports, no identifiers, no account. An attachment you save is written only where you choose, and on Windows marked as coming from the internet, as downloads are. [Q37.]
 
 ## What goes into documents you save
 

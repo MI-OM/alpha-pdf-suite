@@ -874,6 +874,54 @@ public sealed class WorkerClient : IDisposable
         return AnnotationWire.ReadAnnotations(ref reader, pageCount);
     }
 
+    /// <summary>The document's attached files; see <c>QpdfAttachments.List</c>. Everything read is checked.</summary>
+    public async Task<IReadOnlyList<AttachedFile>> GetAttachmentsAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.GetAttachments, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.Attachments);
+        var reader = new PayloadReader(response.Payload);
+        int count = reader.ReadInt32();
+        if (count is < 0 or > AttachedFile.MaxListed)
+        {
+            throw new InvalidDataException("The worker sent an impossible number of attachments.");
+        }
+
+        var files = new List<AttachedFile>(count);
+        for (int i = 0; i < count; i++)
+        {
+            int index = reader.ReadInt32();
+            string name = reader.ReadString() ?? string.Empty, description = reader.ReadString() ?? string.Empty;
+            long size = reader.ReadInt64();
+            int page = reader.ReadInt32();
+            if (index != i)
+            {
+                throw new InvalidDataException("The worker sent attachments out of order.");
+            }
+
+            files.Add(new AttachedFile(i, Limit(name), Limit(description), size >= 0 ? size : null, page >= 0 && page < pageCount ? page : null));
+        }
+
+        return files;
+
+        static string Limit(string text) => text.Length <= 1_000 ? text : text[..1_000];
+    }
+
+    /// <summary>An attachment's data, decoded; refused if larger than <see cref="AttachedFile.MaxSize"/>.</summary>
+    public async Task<byte[]> GetAttachmentDataAsync(int documentId, int index, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(index);
+        using Message response = await RequestAsync(MessageKind.GetAttachmentData, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.AttachmentData);
+        return response.Payload.Length <= AttachedFile.MaxSize ? response.Payload.ToArray() : throw new InvalidDataException("The worker sent an attachment larger than allowed.");
+    }
+
     /// <summary>What the document holds that this app never runs or opens; see <c>QpdfActiveContent.Scan</c>.</summary>
     public async Task<ActiveContent> GetActiveContentAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

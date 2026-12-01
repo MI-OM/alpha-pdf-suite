@@ -374,16 +374,32 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Bar, under the tabs, announced politely to screen readers:** "This document has scripts and 2 attached files. For your safety, they do not run or open here." The list names, as found: scripts; an attached file or N attached files; links to other files or programs; forms that send data; an XFA form; sound, video or 3D content. One thing alone reads "it does not run or open here" unless it is plural.
 
-**Buttons:** Details…, Dismiss (named "Dismiss this notice" for screen readers).
+**Buttons:** Details…, Attachments… (when there are attached files), Dismiss (named "Dismiss this notice" for screen readers).
 
 **Details, heading "Content that does not run here",** one line for each kind found:
 - Scripts do not run, so some buttons or form calculations may not work.
-- Its attached file is not opened. / Its 2 attached files are not opened.
+- Its attached file is not opened. You can save it with Attachments…. / Its 2 attached files are not opened. You can save them with Attachments….
 - Links and actions that would open other files or programs are not followed.
 - Its forms do not send anything to a website.
 - Its XFA form cannot be shown here, so a page may only ask you to wait or to use another app.
 - Sound, video and 3D content does not play.
 - The document is too large to look through entirely, so it may hold more.
+
+## 5k. Attachments (as built 2026-12-01, for review; decisions for review, Q37)
+
+**Where:** Document, Attachments…; Attachments… on the notice bar.
+
+**Dialog, heading "Attachments":** "Attached files are never opened here. You can save one, and open it yourself if you trust whoever sent you the document." or "This document has no attached files."; a list named "Attached files", each entry its name, size and where it is ("Attached to the document", "In a comment on page 2") and its description; buttons Save Attachment… and Close.
+
+**For screen readers, each entry:** "factur-x.xml, 21 bytes, attached to the document. The invoice's data"
+
+**Warning before a program or script, heading "Save a program or script?":** "“setup.exe” is a program, a script, or a file that can run one. Attached programs are a common way to spread harmful software. Save it only if you trust whoever sent you this document. It will not be opened." Buttons Save Anyway and Cancel, Cancel the default.
+
+**Messages:**
+- Saved factur-x.xml. It was not opened.
+- “big.zip” is too large to save here (over 256 MB).
+- We couldn't read “factur-x.xml” from the document. Nothing was saved.
+- We couldn't read this document's attachments.
 
 ## 6. Password-protected document
 

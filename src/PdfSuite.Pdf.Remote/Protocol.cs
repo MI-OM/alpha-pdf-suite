@@ -32,6 +32,8 @@ public enum MessageKind : byte
     EditDetails = 18,
     GetLinks = 19,
     GetActiveContent = 20,
+    GetAttachments = 21,
+    GetAttachmentData = 22,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -52,6 +54,8 @@ public enum MessageKind : byte
     Annotations = 117,
     Links = 119,
     ActiveContent = 120,
+    Attachments = 121,
+    AttachmentData = 122,
     Error = 199,
 }
 

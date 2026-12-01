@@ -118,6 +118,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.GetActiveContent:
                     GetActiveContent(request);
                     break;
+                case MessageKind.GetAttachments:
+                    GetAttachments(request);
+                    break;
+                case MessageKind.GetAttachmentData:
+                    GetAttachmentData(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -530,6 +536,37 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
             | (found.XfaForm ? 8 : 0) | (found.Multimedia ? 16 : 0) | (found.Complete ? 32 : 0));
         writer.WriteInt32(found.AttachedFiles);
         MessageIO.Write(output, MessageKind.ActiveContent, request.RequestId, payload);
+    }
+
+    // Payload: [docId]. Response: [int32 n] then per file [int32 index][name][description]
+    // [int64 declared size or -1][int32 page or -1]. qpdf reads the list; nothing is opened.
+    private void GetAttachments(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        IReadOnlyList<AttachedFile> files = QpdfAttachments.List(document.Data, _passwords[id]);
+        byte[] payload = new byte[4 + files.Sum(f => 4 + PayloadWriter.SizeOf(f.Name) + PayloadWriter.SizeOf(f.Description) + 8 + 4)];
+        var writer = new PayloadWriter(payload);
+        writer.WriteInt32(files.Count);
+        foreach (AttachedFile file in files)
+        {
+            writer.WriteInt32(file.Index);
+            writer.WriteString(file.Name);
+            writer.WriteString(file.Description);
+            writer.WriteInt64(file.Size ?? -1);
+            writer.WriteInt32(file.PageIndex ?? -1);
+        }
+
+        MessageIO.Write(output, MessageKind.Attachments, request.RequestId, payload);
+    }
+
+    // Payload: [docId][int32 index]. Response: the attachment's data, decoded, at most AttachedFile.MaxSize.
+    private void GetAttachmentData(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        MessageIO.Write(output, MessageKind.AttachmentData, request.RequestId, QpdfAttachments.Data(document.Data, _passwords[id], reader.ReadInt32()));
     }
 
     // Payload: [docId][page]. Response: Links (LinkWire).
