@@ -150,6 +150,10 @@ Tooltips:
 - “Print this document”
 - “Choose a tool”
 
+## 4a. Status bar (proposed 2026-12-01, for review)
+
+A bar along the bottom of the window. On the left, messages (confirmations, refusals and errors), which screen readers announce as they appear. On the right, the document's name, "(edited, not saved)" when it has unsaved changes, its page and its zoom, which are not announced, so scrolling is not read out. "No document open." when there is none.
+
 ## 5. Search panel
 
 **Heading:** Find in document
@@ -270,6 +274,8 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 **Tooltips:**
 - "Highlight the selected text, or the line being read" (likewise Underline, "Strike through")
 - "Add a note beside the selected text, or on the page in view"
+
+**Colour choice:** a list named "Comment colour", beside Add Note…, with the tooltip "The colour of new highlights, underlines, strikethroughs and notes". Entries: Standard, Yellow, Green, Blue, Pink, Red, each a name with a swatch. Standard gives highlights and notes yellow, underlines green and strikethroughs red.
 
 **Comments tab:** lists every comment in page order. Its tools are Edit Comment… and Delete; the Delete key also deletes.
 

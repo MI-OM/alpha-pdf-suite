@@ -19,6 +19,7 @@ internal sealed partial class MainWindow : Window
     private readonly AppOptions _options;
     private readonly DocumentView _view;
     private readonly TextBlock _status;
+    private readonly TextBlock _announcement;
     private readonly SearchPanel _searchPanel;
     private readonly NavigationBar _navigation;
     private readonly OutlinePanel _outline;
@@ -69,7 +70,12 @@ internal sealed partial class MainWindow : Window
         var properties = new Button { Content = "Document Properties", Margin = new Thickness(8, 0, 0, 0) };
         ToolTip.SetTip(properties, "Show this document's properties");
         properties.Click += async (_, _) => await ShowPropertiesAsync();
-        _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0) };
+        // A status bar along the bottom, with the window's full width: in the toolbar, messages were cut
+        // off. Messages are a live region, so screen readers announce them (decisions for review, Q23);
+        // the page and zoom are not, or every scroll would be read out.
+        _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 4) };
+        _announcement = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(12, 4) };
+        AutomationProperties.SetLiveSetting(_announcement, AutomationLiveSetting.Polite);
 
         var bar = new DockPanel { Margin = new Thickness(8) };
         DockPanel.SetDock(open, Dock.Left);
@@ -88,7 +94,6 @@ internal sealed partial class MainWindow : Window
         bar.Children.Add(search);
         bar.Children.Add(properties);
         bar.Children.Add(sidebar);
-        bar.Children.Add(_status);
 
         _navigation = new NavigationBar(_view);
         Control editBar = BuildEditBar();
@@ -152,6 +157,18 @@ internal sealed partial class MainWindow : Window
         root.Children.Add(_navigation);
         root.Children.Add(editBar);
         root.Children.Add(_searchPanel);
+        var statusRow = new DockPanel();
+        DockPanel.SetDock(_status, Dock.Right);
+        statusRow.Children.Add(_status);
+        statusRow.Children.Add(_announcement);
+        var statusBar = new Border
+        {
+            Child = statusRow,
+            BorderBrush = Avalonia.Media.Brushes.LightGray,
+            BorderThickness = new Thickness(0, 1, 0, 0),
+        };
+        DockPanel.SetDock(statusBar, Dock.Bottom);
+        root.Children.Add(statusBar);
         DockPanel.SetDock(_sidebar, Dock.Left);
         root.Children.Add(_sidebar);
         root.Children.Add(_view);
@@ -806,13 +823,15 @@ internal sealed partial class MainWindow : Window
     private void UpdateStatus()
     {
         DocumentSession? session = _view.Session;
-        _status.Text = (_message, session?.State) switch
+        string? alert = session?.State switch
         {
-            ({ } message, _) => message,
-            (_, null) => "No document open.",
-            (_, SessionState.Restarting) => "The rendering process stopped. Restarting…",
-            (_, SessionState.Failed) => "The rendering process stopped repeatedly. Close and reopen the document.",
-            _ => $"{_documentName}{(HasUnsavedChanges ? " (edited, not saved)" : string.Empty)}   Page {_view.CurrentPage + 1} of {session!.PageSizes.Count}   {_view.Zoom:P0}",
+            SessionState.Restarting => "The rendering process stopped. Restarting…",
+            SessionState.Failed => "The rendering process stopped repeatedly. Close and reopen the document.",
+            _ => null,
         };
+        _announcement.Text = _message ?? alert ?? string.Empty;
+        _status.Text = session is null
+            ? "No document open."
+            : $"{_documentName}{(HasUnsavedChanges ? " (edited, not saved)" : string.Empty)}   Page {_view.CurrentPage + 1} of {session.PageSizes.Count}   {_view.Zoom:P0}";
     }
 }

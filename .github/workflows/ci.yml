@@ -48,8 +48,23 @@ jobs:
       - name: Build
         run: dotnet build PdfSuite.slnx -c Release --no-restore
 
+      # Poppler is the independent viewer for the roadmap's gates: comments and edited details are
+      # read back by it, as another application would (IndependentViewerTests). CI only; never shipped.
+      - name: Install Poppler (independent viewer, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 20
+          done
+          echo "::notice title=Independent viewer::$(pdftoppm -v 2>&1 | head -n 1)"
+
       - name: Test
         run: dotnet test --solution PdfSuite.slnx -c Release --no-build
+        env:
+          # Where Poppler was installed, its checks must run rather than skip.
+          PDF_SUITE_REQUIRE_POPPLER: ${{ runner.os == 'Linux' && '1' || '' }}
 
       - name: Generate fixtures
         run: dotnet run --project tools/PdfSuite.FixtureGenerator -c Release --no-build

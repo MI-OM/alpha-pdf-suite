@@ -52,6 +52,12 @@ Not used, on purpose:
 | Linux build container | `ubuntu:22.04`, pinned by the index digest `sha256:076e7bf8…` (pushed 2026-10-29) | Ubuntu's package licences | Docker Hub's official image, pinned in `.github/workflows/package-build.yml`. clang, the zlib headers, ICU (for the SDK) and CA certificates are installed from Ubuntu's archive at build time, and are not pinned | Only the C start-up files and libgcc code the linker adds to every Linux executable, which the glibc and GCC runtime exceptions cover. That was true on the runner too | It sets the oldest glibc the Linux executables need (spike results, finding 53) |
 | `dpkg-deb`, `hdiutil`, `codesign`, `sips`, `iconutil` | OS versions | OS tools | Runner images | No | — |
 
+### Test tools
+
+| Tool | Version | Licence | Source and verification | Ships in packages? | Notes |
+|---|---|---|---|---|---|
+| Poppler's `pdftoppm` and `pdfinfo` (`poppler-utils`) | Ubuntu's, on the CI runner (the version is printed as a notice) | GPL-2.0-or-later | Ubuntu's archive, installed by the CI workflow on Linux; not pinned | No. Run as separate programs by the tests only; nothing is linked | The independent viewer for the roadmap's gates (`IndependentViewerTests`). Running a GPL program places no obligation on this project's code |
+
 The packages also ship a placeholder icon drawn by `tools/package/common.ps1`. It contains no third-party artwork.
 
 ## 2. Transitive dependencies

@@ -67,10 +67,11 @@ internal sealed partial class MainWindow
         _undoButton.Margin = new Thickness(12, 0, 0, 0);
         save.Margin = new Thickness(12, 0, 0, 0);
 
-        var bar = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 6) };
-        foreach (Button button in new[] { rotateLeft, rotateRight, delete }.Concat(BuildAnnotateTools()).Concat([_undoButton, _redoButton, save]))
+        // Wraps in a narrow window rather than cutting tools off.
+        var bar = new WrapPanel { Margin = new Thickness(8, 0, 8, 6) };
+        foreach (Control control in new Control[] { rotateLeft, rotateRight, delete }.Concat(BuildAnnotateTools()).Concat([_undoButton, _redoButton, save]))
         {
-            bar.Children.Add(button);
+            bar.Children.Add(control);
         }
 
         UpdateEditButtons();

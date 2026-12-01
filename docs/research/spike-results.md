@@ -994,6 +994,18 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **Packages: every job passed.** Each package was built, and installed and launched on its OS: the MSIX, the DMG, the AppImage, and the .deb on Ubuntu 22.04, 24.04 and 26.04 and Debian 12 and 13. So the thumbnails and comments code starts and works in the shipped form on all three, though its tests did not run on macOS.
   - **Timings (NativeAOT, warm):** the window in 92–98 ms on Windows and Linux and 222–244 ms on macOS; the first page sharp in 178–639 ms; searching 2,000 pages in 2.4–3.8 s, then the match shown and the page's text selected. The glibc floor stayed at 2.34.
 
+### Comment colours, the status bar, and an independent viewer in CI (Milestones 2 and 3, 2026-12-01)
+- **Comment colour** (decisions for review, Q22): a list beside Add Note… sets the colour of new highlights, underlines, strikethroughs and notes. Each named colour has a light shade for highlights and notes, so black text stays readable, and a dark one for the thin lines. Standard keeps each kind's usual colour.
+  - **Found and fixed:** UI Automation reported the closed list's value as the colour record's debug text ("CommentColour { Name = Blue, … }"), which a screen reader would have read out. It now reports "Blue".
+- **A status bar** along the bottom (Q23). Messages had been cut off at the end of the grown toolbar. They now have the window's width and are a polite live region, so screen readers announce confirmations such as "Highlighted text on page 1. Ctrl+Z undoes it." The page and zoom beside them are not announced. Before, the window's messages were not a live region at all: only the search bar's and the dialogs' were.
+- **The edit bar wraps** in a narrow window instead of cutting tools off.
+- **An independent viewer, in CI** (Q24): the roadmap's gates ask for saved comments and edited details to be checked in an independent viewer. Two tests use Poppler, which shares no code with PDFium or qpdf:
+  - `pdftoppm` renders a page with a highlight, a strikethrough and a note, and the test finds yellow under the still-dark heading, red across the struck line and blue where the note was put, none of which are there before.
+  - `pdfinfo` reads the edited title, author, subject and keywords, and `pdfinfo -meta` the XMP, with the old XMP title gone.
+  - CI installs Poppler on Ubuntu and sets `PDF_SUITE_REQUIRE_POPPLER`, so there the tests fail if Poppler is missing rather than skip. Elsewhere, as on this Windows machine, they skip. Checked: with the variable set and no Poppler, both fail.
+- **Evidence (Windows), through UI Automation:** the Comment colour list offered Standard, Yellow, Green, Blue, Pink and Red. Choosing Blue, then highlighting the heading, gave 564 light-blue pixels on it in a picture of the window, against 0 before and 0 yellow. The comments check ran again with the status bar: every step passed, with the page status shown beside each message. A screenshot showed the bar.
+- **Not yet run:** the Poppler tests, until CI runs them after the next push.
+
 ### Fuzz tests, and a weekly audit
 - **`FuzzTests`, using a fixed seed** so every run tries the same cases:
   - **The content-stream lexer:** 20,000 random inputs, biased towards its special characters. It never throws, and never returns more bytes than it was given.
