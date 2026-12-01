@@ -103,6 +103,9 @@ internal sealed class MergeDialog : Window
 
         ShowList(_entries.Count > 0 ? 0 : -1);
         Opened += (_, _) => _add.Focus();
+
+        // Closing the window during a merge stops it, as Cancel does.
+        Closing += (_, _) => _running?.Cancel();
     }
 
     /// <summary>One file to merge: its name, bytes, password if it needs one, and page count.</summary>
@@ -182,6 +185,12 @@ internal sealed class MergeDialog : Window
         catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             Done("We couldn't merge these files. One of them may be damaged or unsupported.");
+            return;
+        }
+
+        if (_running.IsCancellationRequested)
+        {
+            Done("Merging was cancelled. Nothing was saved.");
             return;
         }
 
