@@ -61,6 +61,9 @@ internal sealed partial class MainWindow : Window
         ToolTip.SetTip(_openRecent, "Open a recently opened document");
         // Filled now and after every change: Avalonia does not open a menu flyout that has no items yet.
         FillRecentMenu();
+        var merge = new Button { Content = "Merge PDFs…", Margin = new Thickness(8, 0, 0, 0) };
+        ToolTip.SetTip(merge, "Combine PDF files into a new one; the originals are not changed");
+        merge.Click += async (_, _) => await MergeFilesAsync();
         var sidebar = new Button { Content = "Sidebar", Margin = new Thickness(8, 0, 0, 0) };
         ToolTip.SetTip(sidebar, "Show or hide the document sidebar");
         var properties = new Button { Content = "Document Properties", Margin = new Thickness(8, 0, 0, 0) };
@@ -71,6 +74,7 @@ internal sealed partial class MainWindow : Window
         var bar = new DockPanel { Margin = new Thickness(8) };
         DockPanel.SetDock(open, Dock.Left);
         DockPanel.SetDock(_openRecent, Dock.Left);
+        DockPanel.SetDock(merge, Dock.Left);
         DockPanel.SetDock(close, Dock.Left);
         DockPanel.SetDock(print, Dock.Left);
         DockPanel.SetDock(search, Dock.Left);
@@ -78,6 +82,7 @@ internal sealed partial class MainWindow : Window
         DockPanel.SetDock(sidebar, Dock.Left);
         bar.Children.Add(open);
         bar.Children.Add(_openRecent);
+        bar.Children.Add(merge);
         bar.Children.Add(close);
         bar.Children.Add(print);
         bar.Children.Add(search);
@@ -758,7 +763,7 @@ internal sealed partial class MainWindow : Window
     /// session, or null if cancelled. Any failure other than a wrong password closes the dialog and
     /// is rethrown here, for the caller's usual messages.
     /// </summary>
-    private async Task<DocumentSession?> AskPasswordAsync(byte[] data, string name)
+    private async Task<DocumentSession?> AskPasswordAsync(byte[] data, string name, Window? owner = null)
     {
         DocumentSession? opened = null;
         System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
@@ -781,7 +786,7 @@ internal sealed partial class MainWindow : Window
         });
 
         ShowMessage($"{name} is password-protected.");
-        await dialog.ShowDialog<bool>(this);
+        await dialog.ShowDialog<bool>(owner ?? this);
         failure?.Throw();
         return opened;
     }

@@ -82,6 +82,8 @@ internal sealed partial class MainWindow
     [
         EditButton("Move Up", "Move the selected pages one place earlier", () => MovePagesAsync(-1)),
         EditButton("Move Down", "Move the selected pages one place later", () => MovePagesAsync(1)),
+        EditButton("Duplicate", "Add a copy of the selected pages after them", DuplicatePagesAsync),
+        EditButton("Insert Blank Page", "Add a blank page after the selected pages, the size of the last one", InsertBlankPageAsync),
         EditButton("Insert…", "Insert the pages of another PDF after the selected pages", InsertPagesAsync),
         EditButton("Extract…", "Save the selected pages as a new PDF; this document is not changed", ExtractPagesAsync),
     ];
@@ -197,6 +199,46 @@ internal sealed partial class MainWindow
             $"Moved {PagesText([.. selected.Order()])} {(direction < 0 ? "earlier" : "later")}.");
     }
 
+    /// <summary>Adds copies of the selected pages (or the page in view) after the last of them, in order (decisions for review, Q20).</summary>
+    private Task DuplicatePagesAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return Task.CompletedTask;
+        }
+
+        int count = session.PageSizes.Count;
+        IReadOnlyList<int> targets = TargetPages();
+        int after = targets.Max();
+        PageSpec[] pages =
+        [
+            .. Enumerable.Range(0, after + 1).Select(i => new PageSpec(0, i)),
+            .. targets.Select(i => new PageSpec(0, i)),
+            .. Enumerable.Range(after + 1, count - after - 1).Select(i => new PageSpec(0, i)),
+        ];
+        return EditAsync(pages, [.. Enumerable.Range(after + 1, targets.Count)],
+            $"Added a copy of {PagesText(targets)}. {Shortcuts.Label("Z")} undoes it.");
+    }
+
+    /// <summary>Adds a blank page after the selected pages (or the page in view), the size of the last of them as shown.</summary>
+    private Task InsertBlankPageAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return Task.CompletedTask;
+        }
+
+        int count = session.PageSizes.Count;
+        int after = TargetPages().Max();
+        PageSpec[] pages =
+        [
+            .. Enumerable.Range(0, after + 1).Select(i => new PageSpec(0, i)),
+            PageSpec.Blank(session.PageSizes[after]),
+            .. Enumerable.Range(after + 1, count - after - 1).Select(i => new PageSpec(0, i)),
+        ];
+        return EditAsync(pages, [after + 1], $"Added a blank page after page {after + 1}. {Shortcuts.Label("Z")} undoes it.");
+    }
+
     /// <summary>Inserts another PDF's pages after the selected pages (or the page in view), asking for its password if it has one.</summary>
     private async Task InsertPagesAsync()
     {
@@ -231,30 +273,16 @@ internal sealed partial class MainWindow
         }
 
         // Its page count, and its password if it needs one: a short-lived session finds out, as opening it would.
-        DocumentSession? probe;
-        try
+        var (found, problem) = await ProbeAsync(other, files[0].Name);
+        if (found is not var (otherCount, otherPassword))
         {
-            probe = await DocumentSession.OpenAsync(StartWorker, other, password: null);
-        }
-        catch (PdfOpenException ex) when (ex.Error == PdfOpenError.Password)
-        {
-            probe = await AskPasswordAsync(other, files[0].Name);
-        }
-        catch (Exception ex) when (ex is PdfOpenException or WorkerException or WorkerExitedException or Win32Exception or InvalidOperationException)
-        {
-            ShowBriefly("We couldn't open this PDF. The file may be damaged, unsupported, or inaccessible.");
+            if (problem is not null)
+            {
+                ShowBriefly(problem);
+            }
+
             return;
         }
-
-        if (probe is null)
-        {
-            ShowMessage(null);
-            return;
-        }
-
-        int otherCount = probe.PageSizes.Count;
-        string? otherPassword = probe.Password;
-        probe.Dispose();
 
         int count = session.PageSizes.Count;
         int after = TargetPages().Max();
@@ -496,11 +524,11 @@ internal sealed partial class MainWindow
     /// Asks where to save, then writes through <see cref="SafeFile"/>. Returns the file's name, or null
     /// if cancelled or failed (after showing the copy rules' "Save failed" message).
     /// </summary>
-    private async Task<string?> SaveBytesAsync(byte[] data, string suggestedName)
+    private async Task<string?> SaveBytesAsync(byte[] data, string suggestedName, TopLevel? owner = null, string title = "Save a copy")
     {
-        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        IStorageFile? file = await (owner ?? this).StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save a copy",
+            Title = title,
             SuggestedFileName = suggestedName,
             DefaultExtension = "pdf",
             ShowOverwritePrompt = true,

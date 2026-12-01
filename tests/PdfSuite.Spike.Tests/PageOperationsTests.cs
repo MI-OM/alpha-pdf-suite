@@ -158,6 +158,33 @@ public sealed class PageOperationsTests
         Assert.Contains("CANARY-01", document.GetPageText(1), StringComparison.Ordinal);
     }
 
+    // Merge PDFs… in the app: every page of each file in turn, in a worker of its own.
+    [Fact]
+    public async Task ThroughTheWorker_FilesAreMerged_InOrder_AndARestrictedOneIsNamed()
+    {
+        using var client = WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        byte[] protectedFile = QpdfStructure.Encrypt(Fixtures.CanaryText(), "user-pass", "owner-pass", new PdfPermissions(Assemble: true));
+        PageSource[] sources = [new(Fixtures.SimpleText()), new(protectedFile, "user-pass"), new(Fixtures.SimpleText())];
+        int[] counts = [3, 1, 3];
+        PageSpec[] pages = [.. counts.SelectMany((count, file) => Enumerable.Range(0, count).Select(page => new PageSpec(file, page)))];
+
+        byte[] merged = await client.RebuildPagesAsync(sources, pages, Ct);
+
+        Assert.False(QpdfStructure.IsEncrypted(merged));
+        using (IPdfDocument document = _pdfium.Open(merged))
+        {
+            Assert.Equal(7, document.PageCount);
+            Assert.Contains("Simple text page 3", document.GetPageText(2), StringComparison.Ordinal);
+            Assert.Contains("CANARY-01", document.GetPageText(3), StringComparison.Ordinal);
+            Assert.Contains("Simple text page 1", document.GetPageText(4), StringComparison.Ordinal);
+        }
+
+        byte[] restricted = QpdfStructure.Encrypt(Fixtures.SimpleText(), string.Empty, "owner-pass", new PdfPermissions(Assemble: false));
+        var refused = await Assert.ThrowsAsync<PageAssemblyNotAllowedException>(
+            () => client.RebuildPagesAsync([new(Fixtures.SimpleText()), new(Fixtures.CanaryText()), new(restricted)], [new(0, 0), new(1, 0), new(2, 0)], Ct));
+        Assert.Equal(2, refused.SourceIndex);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private string[] Headings(byte[] pdf)

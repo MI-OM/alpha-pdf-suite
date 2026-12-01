@@ -251,12 +251,14 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Page items:** named "Page N" for screen readers
 
-**Pages tab tools:** Move Up, Move Down, Insert…, Extract…
+**Pages tab tools:** Move Up, Move Down, Duplicate, Insert Blank Page, Insert…, Extract…
 
 **Messages:**
 - Moved page 3 earlier. (or "later"; "3 pages" for several)
 - The selected pages are already first. (or "last")
 - Inserted 4 pages from <file name>.
+- Added a copy of page 3. Ctrl+Z undoes it. ("of 3 pages")
+- Added a blank page after page 3. Ctrl+Z undoes it.
 - Saved 3 pages as <file name>.
 
 **Suggested name for extracted pages:** "<name> (pages 2-4).pdf", or "(page 2)"
@@ -369,6 +371,20 @@ The application must not discard changes before the user chooses Discard Changes
 **Body:** Add PDF files and arrange them in the order you want. The originals will not be changed.
 
 **Primary button:** Merge and Save
+
+**As built (proposed 2026-12-01, for review):**
+- **Toolbar button:** Merge PDFs…, with the tooltip "Combine PDF files into a new one; the originals are not changed".
+- **The open document,** as shown, starts the list. **List tools:** Add Files…, Remove, Move Up, Move Down. Each entry reads "<file name>, 12 pages, file 2 of 3" to screen readers.
+- **Status:** "Add the PDF files to merge.", "Add at least one more PDF file to merge.", or "3 files, 24 pages in all." When files are password-protected, it adds "The merged file will need <file>'s password to open." or "The merged file will not be password-protected, because the first file is not."
+- **While merging:** "Merging 3 files…"; Cancel stops it.
+- **Messages:**
+  - Merged 3 files (24 pages) into <file name>.
+  - Merging was cancelled. Nothing was saved.
+  - <file name> does not allow its pages to be copied, so it cannot be merged.
+  - We couldn't merge these files. One of them may be damaged or unsupported.
+  - We couldn't open <file name>. The file may be damaged, unsupported, or inaccessible.
+  - The merged file was not saved.
+- **Suggested file name:** "<first file's name> (merged).pdf"
 
 ### Split PDF
 

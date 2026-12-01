@@ -977,6 +977,20 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **Through UI Automation:** Document Properties showed Title and Author "Not set". Edit Details… opened the editor; Update Details said "Updated the document's details. Ctrl+Z undoes it.". Document Properties then showed the new title, author and keywords, and a new modified date. Undo brought back "Not set". On a document whose permissions forbid changes, Edit Details… was unavailable and the dialog said so.
   - **Not done:** checking the edited details in an independent viewer, as the roadmap's gate asks.
 
+### Duplicate, blank pages and Merge PDFs (Milestone 3, 2026-12-01)
+- **Duplicate** adds copies of the selected pages after the last of them; **Insert Blank Page** adds a blank page there, the size of that page as shown (decisions for review, Q20). Both go through Undo and Save a Copy.
+- **Merge PDFs…** (copy rules §8) combines files into a new one, in a worker of its own, so the open document is not touched (Q21).
+  - The open document, as shown with any unsaved changes, starts the list. Add Files… asks for each protected file's password, as Insert… does; Remove, Move Up and Move Down arrange the list.
+  - The status says how many files and pages, and how the result will be protected: like the first file. A file that forbids assembly is refused by name.
+  - Merge and Save builds the file, then asks where to save it, through `SafeFile`. Cancel stops a merge in progress.
+  - The first file's outline, metadata and forms carry over; the other files' outlines and form fields are not merged yet.
+- **Found and handled:** the Comments tab's way of building a new list for each change is used here too, against finding 56.
+- **Evidence (Windows):**
+  - **1 new test:** through the worker, three files (one password-protected) merged in order into seven pages, and a refusal naming the third file when it forbids assembly. Duplication and blank pages were already covered by the page operation tests.
+  - **Through UI Automation:** with pages 1 and 2 selected, Duplicate said "Added a copy of 2 pages. Ctrl+Z undoes it." and selected the copies, pages 3 and 4. Insert Blank Page after page 2 made six pages, and Undo five. Merge PDFs… listed the open document as "simple-text.pdf, 5 pages, file 1 of 1", with Merge and Save unavailable and the status "Add at least one more PDF file to merge."; Remove emptied the list; Cancel closed it and left the document as it was.
+  - **Not driven:** Add Files… and the save, which open Windows 11 file dialogs this script cannot operate. The merge itself is the tested worker operation.
+- **CI at `ad4f8af`** (comments): the tests passed on Windows and Ubuntu. The macOS test job never ran: GitHub's annotation says "The job was not acquired by Runner of type hosted even after multiple attempts", with the notice "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times". It is the same for `2b8076d`'s two macOS jobs. So nothing since `0d381cf` has been tested on macOS yet.
+
 ### Fuzz tests, and a weekly audit
 - **`FuzzTests`, using a fixed seed** so every run tries the same cases:
   - **The content-stream lexer:** 20,000 random inputs, biased towards its special characters. It never throws, and never returns more bytes than it was given.
