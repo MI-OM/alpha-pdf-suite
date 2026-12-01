@@ -36,6 +36,8 @@ internal sealed class ShortcutsDialog : Window
                 ("Copy the selected text, or the line being read", C("C")),
                 ("Select the text of the page in view", C("A")),
                 ("Delete the comment selected in the Comments tab", "Delete"),
+                ("With a drawing tool: add the freehand drawing, or place a rectangle or an ellipse", "Enter"),
+                ("With a drawing tool: finish, keeping a freehand drawing", "Escape"),
             ]),
             ("Finding", [
                 ("Search", C("F")),

@@ -17,7 +17,7 @@ internal sealed partial class MainWindow
     private DocumentTab? _activeTab;
 
     /// <summary>Whether any open document, shown or not, has changes not saved.</summary>
-    private bool AnyUnsavedChanges => HasUnsavedChanges || _tabs.Any(t => t != _activeTab && t.Unsaved);
+    private bool AnyUnsavedChanges => HasUnsavedChanges || _view.HasPendingDrawing || _tabs.Any(t => t != _activeTab && t.Unsaved);
 
     private DocumentTab? OpenTabFor(string? path) =>
         path is null ? null : _tabs.FirstOrDefault(t => t.Path is not null && string.Equals(Path.GetFullPath(t.Path), Path.GetFullPath(path), OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
@@ -66,6 +66,16 @@ internal sealed partial class MainWindow
         }
 
         _view.ScrollToPage(0);
+    }
+
+    /// <summary>Shows a tab once a drawing in progress is added and changes being made are done.</summary>
+    private async Task ShowTabAsync(DocumentTab tab)
+    {
+        await SettleAsync();
+        if (_tabs.Contains(tab))
+        {
+            ShowTab(tab);
+        }
     }
 
     /// <summary>Shows a tab: its document, place, zoom, history and panels.</summary>
@@ -117,12 +127,18 @@ internal sealed partial class MainWindow
         }
 
         int index = _tabs.IndexOf(_activeTab);
-        ShowTab(_tabs[(index + direction + _tabs.Count) % _tabs.Count]);
+        _ = ShowTabAsync(_tabs[(index + direction + _tabs.Count) % _tabs.Count]);
     }
 
     /// <summary>Closes a tab, shown or not: it is shown first, so "Save your changes?" is about what the reader sees.</summary>
     private async Task CloseTabAsync(DocumentTab tab)
     {
+        await SettleAsync();
+        if (!_tabs.Contains(tab))
+        {
+            return;
+        }
+
         if (tab != _activeTab)
         {
             ShowTab(tab);
@@ -151,6 +167,7 @@ internal sealed partial class MainWindow
     /// <summary>When the window closes, asks about each document with unsaved changes, the one shown first.</summary>
     private async Task<bool> ConfirmAllAsync()
     {
+        await SettleAsync();
         StashActiveTab();
         foreach (DocumentTab tab in _tabs.OrderBy(t => t == _activeTab ? 0 : 1).ToList())
         {

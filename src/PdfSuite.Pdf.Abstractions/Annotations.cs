@@ -90,13 +90,35 @@ public sealed record AddNote(int PageIndex, double X, double Y, AnnotationColor 
     public const double IconSize = 20;
 }
 
+/// <summary>A point on the page as shown, in points from its top-left corner.</summary>
+public readonly record struct PagePoint(double X, double Y);
+
+/// <summary>
+/// Adds a rectangle or an ellipse (<see cref="AnnotationKind.Rectangle"/>, <see cref="AnnotationKind.Ellipse"/>)
+/// outlined inside <paramref name="Bounds"/> on the page as shown, with a line <paramref name="Width"/> points wide.
+/// </summary>
+public sealed record AddShape(int PageIndex, AnnotationKind Kind, PageRect Bounds, AnnotationColor Color, double Width = 2, string Comment = "", string Author = "")
+    : AnnotationEdit(PageIndex)
+{
+    /// <summary>The widest line drawn, in points.</summary>
+    public const double MaxWidth = 20;
+}
+
+/// <summary>Adds a freehand drawing: one or more strokes, each a run of points on the page as shown.</summary>
+public sealed record AddInk(int PageIndex, IReadOnlyList<IReadOnlyList<PagePoint>> Strokes, AnnotationColor Color, double Width = 2, string Comment = "", string Author = "")
+    : AnnotationEdit(PageIndex)
+{
+    /// <summary>The most points one drawing may have, all strokes together.</summary>
+    public const int MaxPoints = 10_000;
+}
+
 /// <summary>Replaces an annotation's comment (its /Contents); an empty one removes it.</summary>
 public sealed record SetAnnotationComment(int PageIndex, int Index, string Comment)
     : AnnotationEdit(PageIndex);
 
 /// <summary>
 /// Changes a comment's colour and redraws it: highlights, underlines, squiggly underlines,
-/// strikethroughs and notes, which are the kinds this project can draw.
+/// strikethroughs, notes, rectangles, ellipses and drawings, which are the kinds this project can draw.
 /// </summary>
 public sealed record SetAnnotationColor(int PageIndex, int Index, AnnotationColor Color)
     : AnnotationEdit(PageIndex);

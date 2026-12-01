@@ -59,6 +59,21 @@ internal sealed class TileCache(long capacityBytes)
         }
     }
 
+    /// <summary>Removes the tiles <paramref name="wanted"/> chooses and hands them over, not disposed; the rest stay.</summary>
+    public List<(TileKey Key, WriteableBitmap Bitmap)> Take(Func<TileKey, bool> wanted)
+    {
+        var taken = new List<(TileKey, WriteableBitmap)>();
+        foreach (LinkedListNode<Entry> node in _entries.Values.Where(n => wanted(n.Value.Key)).ToList())
+        {
+            _entries.Remove(node.Value.Key);
+            _byRecency.Remove(node);
+            Bytes -= node.Value.Bytes;
+            taken.Add((node.Value.Key, node.Value.Bitmap));
+        }
+
+        return taken;
+    }
+
     public void Clear()
     {
         foreach (Entry entry in _byRecency)

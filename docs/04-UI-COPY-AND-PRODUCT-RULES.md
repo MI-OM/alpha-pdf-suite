@@ -288,7 +288,7 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - "Highlight the selected text, or the line being read" (likewise Underline, "Strike through")
 - "Add a note beside the selected text, or on the page in view"
 
-**Colour choice:** a list named "Comment colour", beside Add Note…, with the tooltip "The colour of new highlights, underlines, strikethroughs and notes". Entries: Standard, Yellow, Green, Blue, Pink, Red, each a name with a swatch. Standard gives highlights and notes yellow, underlines green and strikethroughs red.
+**Colour choice:** a list named "Comment colour", after Draw, with the tooltip "The colour of new highlights, underlines, strikethroughs, notes and drawings". Entries: Standard, Yellow, Green, Blue, Pink, Red, each a name with a swatch. Standard gives highlights and notes yellow, underlines green and strikethroughs red.
 
 **Comments tab:** lists every comment in page order. Its tools are Edit Comment…, Delete (the Delete key too) and Change Colour, a menu of the named colours for a highlight, underline, strikethrough or note. Message: "Made the highlight on page 3 green. Ctrl+Z undoes it."
 
@@ -315,6 +315,16 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - We couldn't read this document's comments.
 
 **No confirmation before deleting a comment:** as for pages (§5e), it can be undone and nothing is written until the reader saves.
+
+**Drawing (as built 2026-12-01, for review; decisions for review, Q32):**
+- **Edit bar:** a Draw button, pressed while a tool is chosen, with a menu: Rectangle, Ellipse, Freehand, Finish Drawing. Tooltip: "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; or draw freehand". The Annotate menu has Draw Rectangle, Draw Ellipse, Draw Freehand and Finish Drawing.
+- **Colour:** the Comment colour list applies, in its dark shade; Standard draws in red. Its tooltip becomes "The colour of new highlights, underlines, strikethroughs, notes and drawings". Change Colour works on rectangles, ellipses and drawings too, with the tooltip "Give the selected comment or drawing another colour".
+- **Messages:**
+  - Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels. ("an ellipse")
+  - Draw on the page. Press Enter, or choose Freehand again, to add the drawing.
+  - Added a rectangle on page 3. Ctrl+Z undoes it. ("an ellipse", "a drawing")
+  - Took back the last stroke.
+- **Keyboard Shortcuts** lists Enter ("With a drawing tool: add the freehand drawing, or place a rectangle or an ellipse") and Escape ("With a drawing tool: finish, keeping a freehand drawing").
 
 ## 5h. Editing document details (proposed 2026-12-01, for review)
 

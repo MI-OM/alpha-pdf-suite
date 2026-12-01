@@ -128,7 +128,7 @@ internal sealed partial class MainWindow : Window
         DockPanel.SetDock(menuBar, Dock.Top);
         root.Children.Add(menuBar);
         _tabsBar = new DocumentTabsBar();
-        _tabsBar.Chosen += ShowTab;
+        _tabsBar.Chosen += tab => _ = ShowTabAsync(tab);
         _tabsBar.CloseRequested += tab => _ = CloseTabAsync(tab);
         InstallTabKeys();
         DockPanel.SetDock(toolbar, Dock.Top);
@@ -272,6 +272,7 @@ internal sealed partial class MainWindow : Window
 
     private async Task<bool> OpenAsync(byte[] data, string name, string? path)
     {
+        await SettleAsync();
         // A document already open is shown, not opened twice.
         if (OpenTabFor(path) is DocumentTab open)
         {
@@ -459,6 +460,7 @@ internal sealed partial class MainWindow : Window
     /// </summary>
     private async Task CloseDocumentAsync()
     {
+        await SettleAsync();
         if (_view.Session is not DocumentSession session || !await ConfirmDiscardAsync())
         {
             return;
@@ -749,6 +751,7 @@ internal sealed partial class MainWindow : Window
     // planned route is in docs/research/spike-results.md (S3).
     private async Task PrintAsync()
     {
+        await SettleAsync();
         if (_view.Session is not DocumentSession session)
         {
             ShowMessage("Open a PDF to print it.");

@@ -16,6 +16,7 @@ internal sealed partial class MainWindow
 
     private async Task MergeFilesAsync()
     {
+        await SettleAsync();
         // The open document starts the list, as shown, with any changes not yet saved.
         var start = new List<MergeDialog.Entry>();
         if (_view.Session is DocumentSession session && _currentData is byte[] data)
@@ -33,6 +34,7 @@ internal sealed partial class MainWindow
     /// <summary>Export Pages as Images… (Q29): the selected pages in the Pages tab, if any, are offered.</summary>
     private async Task ExportImagesAsync()
     {
+        await SettleAsync();
         if (_view.Session is not DocumentSession session)
         {
             return;
@@ -50,6 +52,7 @@ internal sealed partial class MainWindow
     /// <summary>Split PDF… (copy rules §8): the document as shown, divided into new files (Q28).</summary>
     private async Task SplitDocumentAsync()
     {
+        await SettleAsync();
         if (_view.Session is not DocumentSession session)
         {
             return;

@@ -45,6 +45,9 @@ public sealed class IndependentViewerTests
             new AddTextMarkup(0, AnnotationKind.Highlight, [heading], AnnotationColor.Yellow),
             new AddTextMarkup(0, AnnotationKind.StrikeOut, [line], AnnotationColor.Red),
             new AddNote(0, 500, 30, AnnotationColor.Blue, "A note"),
+            new AddShape(0, AnnotationKind.Rectangle, new PageRect(100, 500, 200, 560), AnnotationColor.Red, 4),
+            new AddShape(0, AnnotationKind.Ellipse, new PageRect(250, 500, 350, 560), AnnotationColor.Blue, 4),
+            new AddInk(0, [[new PagePoint(400, 530), new PagePoint(500, 530)]], AnnotationColor.Red, 6),
         ], geometry, When);
 
         Image before = Render(pdftoppm, source), after = Render(pdftoppm, annotated);
@@ -62,6 +65,15 @@ public sealed class IndependentViewerTests
         var note = new PageRect(500, 30, 500 + AddNote.IconSize, 30 + AddNote.IconSize);
         Assert.DoesNotContain(before.Pixels(note), IsBlue);
         Assert.Contains(after.Pixels(note), IsBlue);
+
+        // The rectangle's and the ellipse's outlines, and the drawing's stroke, where they were drawn.
+        var rectangle = new PageRect(100, 500, 200, 560);
+        Assert.DoesNotContain(before.Pixels(rectangle), IsRed);
+        Assert.Contains(after.Pixels(new PageRect(100, 520, 104, 540)), IsRed);
+        Assert.DoesNotContain(after.Pixels(new PageRect(120, 520, 180, 540)), IsRed);
+        Assert.Contains(after.Pixels(new PageRect(250, 520, 254, 540)), IsBlue);
+        Assert.DoesNotContain(after.Pixels(new PageRect(250, 500, 254, 504)), IsBlue);
+        Assert.Contains(after.Pixels(new PageRect(420, 528, 480, 532)), IsRed);
     }
 
     [Fact]

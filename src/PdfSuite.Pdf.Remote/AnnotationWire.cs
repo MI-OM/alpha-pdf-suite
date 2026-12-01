@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -19,6 +19,8 @@ public static class AnnotationWire
         SetAnnotationComment c => 4 + PayloadWriter.SizeOf(c.Comment),
         RemoveAnnotation => 4,
         SetAnnotationColor => 4 + 24,
+        AddShape s => 4 + 32 + 24 + 8 + PayloadWriter.SizeOf(s.Comment) + PayloadWriter.SizeOf(s.Author),
+        AddInk k => 24 + 8 + PayloadWriter.SizeOf(k.Comment) + PayloadWriter.SizeOf(k.Author) + 4 + k.Strokes.Sum(s => 4 + (16 * s.Count)),
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -63,6 +65,35 @@ public static class AnnotationWire
                     writer.WriteInt32(RemoveTag);
                     writer.WriteInt32(r.PageIndex);
                     writer.WriteInt32(r.Index);
+                    break;
+                case AddShape s:
+                    writer.WriteInt32(AddShapeTag);
+                    writer.WriteInt32(s.PageIndex);
+                    writer.WriteInt32((int)s.Kind);
+                    WriteRect(ref writer, s.Bounds);
+                    WriteColor(ref writer, s.Color);
+                    writer.WriteDouble(s.Width);
+                    writer.WriteString(s.Comment);
+                    writer.WriteString(s.Author);
+                    break;
+                case AddInk k:
+                    writer.WriteInt32(AddInkTag);
+                    writer.WriteInt32(k.PageIndex);
+                    WriteColor(ref writer, k.Color);
+                    writer.WriteDouble(k.Width);
+                    writer.WriteString(k.Comment);
+                    writer.WriteString(k.Author);
+                    writer.WriteInt32(k.Strokes.Count);
+                    foreach (IReadOnlyList<PagePoint> stroke in k.Strokes)
+                    {
+                        writer.WriteInt32(stroke.Count);
+                        foreach (PagePoint point in stroke)
+                        {
+                            writer.WriteDouble(point.X);
+                            writer.WriteDouble(point.Y);
+                        }
+                    }
+
                     break;
                 case SetAnnotationColor c:
                     writer.WriteInt32(SetColorTag);
@@ -119,6 +150,47 @@ public static class AnnotationWire
                     break;
                 case RemoveTag:
                     edits.Add(new RemoveAnnotation(page, reader.ReadInt32()));
+                    break;
+                case AddShapeTag:
+                    var shapeKind = (AnnotationKind)reader.ReadInt32();
+                    PageRect bounds = ReadRect(ref reader);
+                    AnnotationColor shapeColor = ReadColor(ref reader);
+                    double shapeWidth = reader.ReadDouble();
+                    string shapeComment = reader.ReadString() ?? string.Empty;
+                    edits.Add(new AddShape(page, shapeKind, bounds, shapeColor, shapeWidth, shapeComment, reader.ReadString() ?? string.Empty));
+                    break;
+                case AddInkTag:
+                    AnnotationColor inkColor = ReadColor(ref reader);
+                    double inkWidth = reader.ReadDouble();
+                    string inkComment = reader.ReadString() ?? string.Empty;
+                    string inkAuthor = reader.ReadString() ?? string.Empty;
+                    int strokeCount = reader.ReadInt32();
+                    if (strokeCount is < 0 or > AddInk.MaxPoints)
+                    {
+                        throw new InvalidDataException("Too many strokes in one drawing.");
+                    }
+
+                    var strokes = new List<IReadOnlyList<PagePoint>>(strokeCount);
+                    int total = 0;
+                    for (int s = 0; s < strokeCount; s++)
+                    {
+                        int points = reader.ReadInt32();
+                        total += points;
+                        if (points is < 0 || total > AddInk.MaxPoints)
+                        {
+                            throw new InvalidDataException("Too many points in one drawing.");
+                        }
+
+                        var stroke = new PagePoint[points];
+                        for (int p = 0; p < points; p++)
+                        {
+                            stroke[p] = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
+                        }
+
+                        strokes.Add(stroke);
+                    }
+
+                    edits.Add(new AddInk(page, strokes, inkColor, inkWidth, inkComment, inkAuthor));
                     break;
                 case SetColorTag:
                     int colored = reader.ReadInt32();

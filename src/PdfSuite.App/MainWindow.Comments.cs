@@ -33,7 +33,7 @@ internal sealed partial class MainWindow
         Button strike = EditButton("Strikethrough", "Strike through the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.StrikeOut));
         Button note = EditButton("Add Note…", "Add a note beside the selected text, or on the page in view", AddNoteAsync);
         highlight.Margin = new Avalonia.Thickness(12, 0, 0, 0);
-        return [highlight, underline, strike, note, BuildColourChoice()];
+        return [highlight, underline, strike, note, BuildDrawingTools(), BuildColourChoice()];
     }
 
     /// <summary>The colour of new comments: named entries with a swatch beside each name (Q22).</summary>
@@ -65,7 +65,7 @@ internal sealed partial class MainWindow
             }),
         };
         Avalonia.Automation.AutomationProperties.SetName(choice, "Comment colour");
-        ToolTip.SetTip(choice, "The colour of new highlights, underlines, strikethroughs and notes");
+        ToolTip.SetTip(choice, "The colour of new highlights, underlines, strikethroughs, notes and drawings");
 
         // Items are named by their colour for screen readers, not by the template's swatch.
         choice.ContainerPrepared += (_, e) =>
@@ -97,7 +97,7 @@ internal sealed partial class MainWindow
 
         // A menu of the named colours; the comment is redrawn in the shade for its kind (Q22).
         _colourCommentButton = new Button { Content = "Change Colour", IsEnabled = false };
-        Avalonia.Controls.ToolTip.SetTip(_colourCommentButton, "Give the selected highlight, underline, strikethrough or note another colour");
+        Avalonia.Controls.ToolTip.SetTip(_colourCommentButton, "Give the selected comment or drawing another colour");
         _colourCommentButton.Flyout = new MenuFlyout
         {
             ItemsSource = CommentColour.All.Skip(1).Select(colour =>
@@ -124,7 +124,8 @@ internal sealed partial class MainWindow
 
     // The kinds this project can redraw (QpdfAnnotations.SetAnnotationColor).
     private static bool CanRecolour(PageAnnotation comment) =>
-        comment.Kind is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly or AnnotationKind.Note;
+        comment.Kind is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly or AnnotationKind.Note
+            or AnnotationKind.Rectangle or AnnotationKind.Ellipse or AnnotationKind.Drawing;
 
     private void UpdateCommentButtons()
     {
@@ -221,12 +222,13 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>Changes the comments in a new version of the document, shown in place, with Undo.</summary>
-    private Task ApplyAnnotationsAsync(IReadOnlyList<AnnotationEdit> edits, string done) =>
+    private Task ApplyAnnotationsAsync(IReadOnlyList<AnnotationEdit> edits, string done, bool finishDrawing = true) =>
         ApplyVersionAsync(
             session => session.EditAnnotationsAsync(edits),
             done,
             "We couldn't change the comments in this document.",
-            ex => ex is AnnotationsNotAllowedException ? "This document does not allow adding or changing comments." : null);
+            ex => ex is AnnotationsNotAllowedException ? "This document does not allow adding or changing comments." : null,
+            finishDrawing);
 
     /// <summary>
     /// Lists a document's comments in the Comments tab, if it is showing; otherwise they are listed

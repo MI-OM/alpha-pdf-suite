@@ -40,7 +40,7 @@ internal readonly record struct FrameStats(
 /// While a search is shown, its matches on visible pages are highlighted, and the current match
 /// is drawn in a stronger colour with an outline, so it does not rely on colour alone.
 /// </summary>
-internal sealed class DocumentView : Control
+internal sealed partial class DocumentView : Control
 {
     private const double PageGap = 12;
     private const double DipsPerPoint = 96.0 / 72.0;
@@ -151,7 +151,12 @@ internal sealed class DocumentView : Control
         }
     }
 
-    public void SetDocument(DocumentSession? session)
+    /// <summary>
+    /// Shows a document, or none. With <paramref name="keepPicture"/>, for a new version of the document
+    /// shown whose pages are laid out as before, the old version stays on screen until the new one's
+    /// tiles arrive, and a freehand drawing in progress carries on.
+    /// </summary>
+    public void SetDocument(DocumentSession? session, bool keepPicture = false)
     {
         if (_session is not null)
         {
@@ -159,6 +164,7 @@ internal sealed class DocumentView : Control
         }
 
         CancelAll();
+        KeepOrDropPicture(session, keepPicture);
         _cache.Clear();
         _failed.Clear();
         foreach (int page in _pageElements.Keys.ToArray())
@@ -385,7 +391,7 @@ internal sealed class DocumentView : Control
             return;
         }
 
-        int visible = 0, sharp = 0, previewOnly = 0, blank = 0, highlights = 0;
+        int visible = 0, sharp = 0, previewOnly = 0, blank = 0, highlights = 0, previous = 0;
         bool currentMatchVisible = false;
         double scaling = RenderScaling;
         double pixelsPerPoint = DipsPerPoint * _zoom * scaling;
@@ -397,7 +403,7 @@ internal sealed class DocumentView : Control
             context.FillRectangle(PageBrush, pageRect);
 
             var key = new TileKey(page, TileKey.ToScaleKey(PreviewPixelsPerPoint), -1, -1);
-            bool hasPreview = _cache.TryGet(key, _frame, out WriteableBitmap preview);
+            bool hasPreview = _cache.TryGet(key, _frame, out WriteableBitmap preview) || TryGetPrevious(key, out preview);
             if (hasPreview)
             {
                 context.DrawImage(preview, new Rect(preview.Size), pageRect);
@@ -406,9 +412,12 @@ internal sealed class DocumentView : Control
             foreach (var (tile, region) in VisibleTiles(page, pixelsPerPoint, scaleKey))
             {
                 visible++;
-                if (_cache.TryGet(tile, _frame, out WriteableBitmap bitmap))
+                bool fresh = _cache.TryGet(tile, _frame, out WriteableBitmap bitmap);
+                if (fresh || TryGetPrevious(tile, out bitmap))
                 {
-                    sharp++;
+                    // A tile of the previous version stands in until this version's arrives.
+                    sharp += fresh ? 1 : 0;
+                    previous += fresh ? 0 : 1;
                     var destination = new Rect(
                         pageRect.X + (region.Left / scaling),
                         pageRect.Y + (region.Top / scaling),
@@ -433,6 +442,13 @@ internal sealed class DocumentView : Control
 
             DrawSelection(context, page, pageRect);
             DrawCommentFocus(context, page, pageRect);
+            DrawDrawings(context, page, pageRect);
+        }
+
+        // Every tile in view is this version's: the previous version's picture is no longer needed.
+        if (_previousPicture is not null && sharp == visible)
+        {
+            DropPreviousPicture();
         }
 
         LastFrame = new FrameStats(
@@ -496,7 +512,7 @@ internal sealed class DocumentView : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        if (_session is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (_session is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || StartDrawing(e))
         {
             return;
         }
@@ -524,6 +540,11 @@ internal sealed class DocumentView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (ContinueDrawing(e))
+        {
+            return;
+        }
+
         if (_dragging && PageAt(e.GetPosition(this), clamp: true) is (int page, Point at))
         {
             _pendingDrag = (page, at);
@@ -534,7 +555,7 @@ internal sealed class DocumentView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (!_dragging)
+        if (EndDrawing(e) || !_dragging)
         {
             return;
         }
@@ -890,6 +911,12 @@ internal sealed class DocumentView : Control
         base.OnKeyDown(e);
         if (_session is null)
         {
+            return;
+        }
+
+        if (DrawingKey(e))
+        {
+            e.Handled = true;
             return;
         }
 

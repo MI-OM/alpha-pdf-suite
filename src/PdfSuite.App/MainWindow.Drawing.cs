@@ -1,0 +1,165 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using PdfSuite.Pdf.Abstractions;
+
+namespace PdfSuite.App;
+
+/// <summary>
+/// The drawing tools: Rectangle, Ellipse and Freehand (roadmap Milestone 2; decisions for review, Q32;
+/// copy rules §5g).
+/// - Rectangle and Ellipse go round the selected text, or the line being read, at once, so they work
+///   from the keyboard like Highlight. With neither, the tool waits for a drag or a click on the page,
+///   or Enter.
+/// - Freehand collects strokes until the reader finishes. A drawing in progress is added before
+///   anything that reads or leaves the document (<see cref="SettleAsync"/>), so it is never lost.
+/// - Changes to the document are made one at a time (<see cref="_versionGate"/>), so a change started
+///   while another is being made builds on it instead of replacing it.
+/// </summary>
+internal sealed partial class MainWindow
+{
+    /// <summary>The width of lines drawn, in points.</summary>
+    private const double DrawingLineWidth = 2;
+
+    private readonly SemaphoreSlim _versionGate = new(1, 1);
+    private ToggleButton? _drawButton;
+
+    /// <summary>
+    /// The edit bar's Draw button: a menu of the tools, pressed while one is chosen. One button rather
+    /// than three keeps the edit bar on one line at the window's first size.
+    /// </summary>
+    private Control BuildDrawingTools()
+    {
+        MenuItem Tool(string header, DrawTool tool)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, GroupName = "DrawTool" };
+            item.Click += async (_, _) => await ChooseToolAsync(tool);
+            return item;
+        }
+
+        MenuItem rectangle = Tool("Rectangle", DrawTool.Rectangle), ellipse = Tool("Ellipse", DrawTool.Ellipse), freehand = Tool("Freehand", DrawTool.Freehand);
+        var finish = new MenuItem { Header = "Finish Drawing" };
+        finish.Click += async (_, _) => await FinishDrawingAsync();
+        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, new Separator(), finish } };
+        menu.Opening += (_, _) =>
+        {
+            rectangle.IsChecked = _view.Tool == DrawTool.Rectangle;
+            ellipse.IsChecked = _view.Tool == DrawTool.Ellipse;
+            freehand.IsChecked = _view.Tool == DrawTool.Freehand;
+            finish.IsEnabled = _view.Tool != DrawTool.None;
+        };
+
+        _drawButton = new ToggleButton { Content = "Draw", Flyout = menu };
+        ToolTip.SetTip(_drawButton, "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; or draw freehand");
+
+        // Pressed only while a tool is chosen, whatever a click on it did.
+        _drawButton.Click += (_, _) => ShowTool();
+        _editButtons.Add(_drawButton);
+        _view.ToolChanged += ShowTool;
+        _view.Drawn += drawing => _ = AddDrawingAsync(drawing);
+        return _drawButton;
+    }
+
+    private void ShowTool()
+    {
+        if (_drawButton is not null)
+        {
+            _drawButton.IsChecked = _view.Tool != DrawTool.None;
+        }
+    }
+
+    /// <summary>Chooses a drawing tool; choosing the one already chosen finishes with it.</summary>
+    private async Task ChooseToolAsync(DrawTool tool)
+    {
+        bool again = _view.Tool == tool;
+        await FinishDrawingAsync();
+        ShowTool();
+        if (again || _view.Session is null)
+        {
+            return;
+        }
+
+        if (tool is DrawTool.Rectangle or DrawTool.Ellipse)
+        {
+            AnnotationKind kind = tool == DrawTool.Ellipse ? AnnotationKind.Ellipse : AnnotationKind.Rectangle;
+            IReadOnlyList<(int Page, IReadOnlyList<PageRect> Lines)> targets = await _view.GetMarkupTargetsAsync();
+            if (targets.Count > 0)
+            {
+                await AddDrawingAsync(Around(targets[0].Page, targets[0].Lines, kind));
+                return;
+            }
+        }
+
+        AnnotationKind drawn = tool switch
+        {
+            DrawTool.Rectangle => AnnotationKind.Rectangle,
+            DrawTool.Ellipse => AnnotationKind.Ellipse,
+            _ => AnnotationKind.Drawing,
+        };
+        _view.StartTool(tool, _commentColour.For(drawn), DrawingLineWidth);
+        ShowTool();
+        ShowBriefly(tool switch
+        {
+            DrawTool.Rectangle => "Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
+            DrawTool.Ellipse => "Drag on the page to draw an ellipse, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
+            _ => "Draw on the page. Press Enter, or choose Freehand again, to add the drawing.",
+        });
+
+        // Enter and Escape reach the tool from here.
+        _view.Focus();
+    }
+
+    // A shape round lines of text, with room for its line on each side.
+    private Drawing Around(int page, IReadOnlyList<PageRect> lines, AnnotationKind kind)
+    {
+        // An ellipse touches its box only at the middle of each side, so it needs more room.
+        double pad = kind == AnnotationKind.Ellipse ? 0.21 : 0;
+        double left = lines.Min(r => r.Left), top = lines.Min(r => r.Top), right = lines.Max(r => r.Right), bottom = lines.Max(r => r.Bottom);
+        double padX = ((right - left) * pad) + DrawingLineWidth + 2, padY = ((bottom - top) * pad) + DrawingLineWidth + 2;
+        PageSize size = _view.Session!.PageSizes[page];
+        var bounds = new PageRect(Math.Max(0, left - padX), Math.Max(0, top - padY), Math.Min(size.Width, right + padX), Math.Min(size.Height, bottom + padY));
+        return new Drawing(page, kind, bounds, [], _commentColour.For(kind), DrawingLineWidth);
+    }
+
+    /// <summary>Adds a rectangle, an ellipse or a freehand drawing to the document, as a new version with Undo.</summary>
+    private async Task AddDrawingAsync(Drawing drawing)
+    {
+        AnnotationEdit edit = drawing.Kind == AnnotationKind.Drawing
+            ? new AddInk(drawing.Page, drawing.Strokes, drawing.Color, drawing.Width, Author: _preferences.AuthorName)
+            : new AddShape(drawing.Page, drawing.Kind, drawing.Bounds, drawing.Color, drawing.Width, Author: _preferences.AuthorName);
+        string what = drawing.Kind switch
+        {
+            AnnotationKind.Rectangle => "a rectangle",
+            AnnotationKind.Ellipse => "an ellipse",
+            _ => "a drawing",
+        };
+
+        try
+        {
+            await ApplyAnnotationsAsync([edit], $"Added {what} on page {drawing.Page + 1}. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
+        }
+        finally
+        {
+            _view.ReleaseDrawing(drawing);
+        }
+    }
+
+    /// <summary>Ends the drawing tool, adding a freehand drawing in progress.</summary>
+    private async Task FinishDrawingAsync()
+    {
+        if (_view.Tool != DrawTool.None && _view.FinishTool() is Drawing drawing)
+        {
+            await AddDrawingAsync(drawing);
+        }
+    }
+
+    /// <summary>
+    /// Before anything that reads the document shown or leaves it (saving, printing, exporting,
+    /// another document): adds a drawing in progress, and waits for changes still being made.
+    /// </summary>
+    private async Task SettleAsync()
+    {
+        await FinishDrawingAsync();
+        await _versionGate.WaitAsync();
+        _versionGate.Release();
+    }
+}

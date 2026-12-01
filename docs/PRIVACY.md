@@ -18,7 +18,7 @@
 ## What goes into documents you save
 
 Some changes you make are saved inside the document, where anyone you share it with can read them:
-- **Comments:** their text, the date and time they were made, in UTC, and their colour. Your name is added only if you enter one in Preferences. [Q16, Q31.]
+- **Comments and drawings:** their text, the date and time they were made, in UTC, their colour, and where they are on the page. Your name is added only if you enter one in Preferences. [Q16, Q31, Q32.]
 - **Document details**, if you edit them: title, author, subject and keywords, and the date of the change, in UTC. [Q19.]
 
 The app tells you this where you make these changes.

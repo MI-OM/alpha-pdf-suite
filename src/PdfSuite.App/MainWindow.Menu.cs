@@ -87,6 +87,11 @@ internal sealed partial class MainWindow
             Item("_Strikethrough", () => MarkUpAsync(AnnotationKind.StrikeOut), null, Open),
             Item("Add _Note…", AddNoteAsync, null, Open),
             new Separator(),
+            Item("Draw _Rectangle", () => ChooseToolAsync(DrawTool.Rectangle), null, Open),
+            Item("Draw _Ellipse", () => ChooseToolAsync(DrawTool.Ellipse), null, Open),
+            Item("Draw _Freehand", () => ChooseToolAsync(DrawTool.Freehand), null, Open),
+            Item("F_inish Drawing", FinishDrawingAsync, null, () => _view.Tool != DrawTool.None),
+            new Separator(),
             Item("Show _Comments", Run(ShowCommentsTab), null, Open));
 
         MenuItem help = Top("_Help",

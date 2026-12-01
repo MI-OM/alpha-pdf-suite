@@ -314,6 +314,7 @@ internal sealed partial class MainWindow
     /// <summary>Saves the selected pages (or the page in view) as a new PDF. The document shown is not changed.</summary>
     private async Task ExtractPagesAsync()
     {
+        await SettleAsync();
         if (_view.Session is not DocumentSession session)
         {
             return;
@@ -345,6 +346,20 @@ internal sealed partial class MainWindow
     }
 
     private async Task EditAsync(IReadOnlyList<PageSpec> pages, IReadOnlyList<int> selectAfter, string done, IReadOnlyList<PageSource>? others = null)
+    {
+        await FinishDrawingAsync();
+        await _versionGate.WaitAsync();
+        try
+        {
+            await EditPagesAsync(pages, selectAfter, done, others);
+        }
+        finally
+        {
+            _versionGate.Release();
+        }
+    }
+
+    private async Task EditPagesAsync(IReadOnlyList<PageSpec> pages, IReadOnlyList<int> selectAfter, string done, IReadOnlyList<PageSource>? others)
     {
         if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
         {
@@ -381,7 +396,25 @@ internal sealed partial class MainWindow
     /// document, shown in place, with Undo. <paramref name="explain"/> gives the message for a refusal
     /// it recognises; any other failure shows <paramref name="failed"/>.
     /// </summary>
-    private async Task ApplyVersionAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain)
+    private async Task ApplyVersionAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain, bool finishDrawing = true)
+    {
+        if (finishDrawing)
+        {
+            await FinishDrawingAsync();
+        }
+
+        await _versionGate.WaitAsync();
+        try
+        {
+            await ApplyVersionNowAsync(change, done, failed, explain);
+        }
+        finally
+        {
+            _versionGate.Release();
+        }
+    }
+
+    private async Task ApplyVersionNowAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain)
     {
         if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
         {
@@ -435,6 +468,26 @@ internal sealed partial class MainWindow
 
     private async Task UndoAsync()
     {
+        // While drawing freehand, Undo takes back the last stroke.
+        if (_view.UndoStroke())
+        {
+            ShowBriefly("Took back the last stroke.");
+            return;
+        }
+
+        await _versionGate.WaitAsync();
+        try
+        {
+            await UndoNowAsync();
+        }
+        finally
+        {
+            _versionGate.Release();
+        }
+    }
+
+    private async Task UndoNowAsync()
+    {
         if (_undo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session
             && await ShowVersionAsync(_undo[^1], session.Password, [_view.CurrentPage], keepOffset: _view.Offset))
         {
@@ -445,6 +498,20 @@ internal sealed partial class MainWindow
     }
 
     private async Task RedoAsync()
+    {
+        await FinishDrawingAsync();
+        await _versionGate.WaitAsync();
+        try
+        {
+            await RedoNowAsync();
+        }
+        finally
+        {
+            _versionGate.Release();
+        }
+    }
+
+    private async Task RedoNowAsync()
     {
         if (_redo.Count > 0 && _currentData is byte[] current && _view.Session is DocumentSession session
             && await ShowVersionAsync(_redo[^1], session.Password, [_view.CurrentPage], keepOffset: _view.Offset))
@@ -489,7 +556,7 @@ internal sealed partial class MainWindow
         bool sameLayout = previous is not null && previous.PageSizes.SequenceEqual(next.PageSizes);
         ClearSearch();
         _searchPanel.Status = string.Empty;
-        _view.SetDocument(next);
+        _view.SetDocument(next, keepPicture: keepOffset is not null && sameLayout);
         if (keepOffset is Avalonia.Vector offset && sameLayout)
         {
             _view.ScrollTo(offset);
@@ -515,6 +582,7 @@ internal sealed partial class MainWindow
     /// </summary>
     private async Task<bool> SaveCopyAsync()
     {
+        await SettleAsync();
         if (_currentData is not byte[] data)
         {
             ShowBriefly("Open a PDF to save a copy of it.");

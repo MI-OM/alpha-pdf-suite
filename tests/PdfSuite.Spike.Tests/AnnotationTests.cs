@@ -284,7 +284,7 @@ public sealed class AnnotationTests
     public void Recolouring_DrawsAnotherApplicationsHighlight_AndRefusesKindsItCannotDraw()
     {
         // A highlight as some applications write it: /QuadPoints and /C, no appearance stream,
-        // and a rectangle larger than its line. Beside it, a rectangle (square) annotation.
+        // and a rectangle larger than its line. Beside it, a line annotation, which is not drawn here.
         byte[] source = Fixtures.SimpleText();
         (PageRect[] lines, _) = HeadingLines(source);
         PageRect line = Union(lines);
@@ -298,13 +298,14 @@ public sealed class AnnotationTests
             edit.Set(highlight, "/Rect", Reals(edit, line.Left - 5, bottom - 5, line.Right + 5, top + 5));
             edit.Set(highlight, "/QuadPoints", Reals(edit, line.Left, top, line.Right, top, line.Left, bottom, line.Right, bottom));
             edit.Set(highlight, "/C", Reals(edit, 1, 1, 0));
-            QpdfObject square = edit.NewDictionary();
-            edit.Set(square, "/Type", edit.NewName("/Annot"));
-            edit.Set(square, "/Subtype", edit.NewName("/Square"));
-            edit.Set(square, "/Rect", Numbers(edit, 300, 300, 400, 400));
+            QpdfObject lineAnnotation = edit.NewDictionary();
+            edit.Set(lineAnnotation, "/Type", edit.NewName("/Annot"));
+            edit.Set(lineAnnotation, "/Subtype", edit.NewName("/Line"));
+            edit.Set(lineAnnotation, "/Rect", Numbers(edit, 300, 300, 400, 400));
+            edit.Set(lineAnnotation, "/L", Numbers(edit, 300, 300, 400, 400));
             QpdfObject annots = edit.NewArray();
             edit.Append(annots, edit.MakeIndirect(highlight));
-            edit.Append(annots, edit.MakeIndirect(square));
+            edit.Append(annots, edit.MakeIndirect(lineAnnotation));
             edit.Set(edit.Page(0), "/Annots", annots);
             foreign = edit.Save();
         }
@@ -323,6 +324,205 @@ public sealed class AnnotationTests
 
         Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 1, AnnotationColor.Red)));
         Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 2, AnnotationColor.Red)));
+    }
+
+    [Theory]
+    [InlineData(AnnotationKind.Rectangle, 0)]
+    [InlineData(AnnotationKind.Rectangle, 1)]
+    [InlineData(AnnotationKind.Ellipse, 0)]
+    [InlineData(AnnotationKind.Ellipse, 3)]
+    public void RectanglesAndEllipses_AreOutlinedInsideWhereTheReaderDrewThem_OnAPageTurnedAnyWay(AnnotationKind kind, int quarterTurns)
+    {
+        byte[] source = QpdfPages.Rebuild([new(Fixtures.SimpleText())], [new(0, 0, quarterTurns)]);
+        var drawn = new PageRect(100, 300, 220, 380);
+        byte[] result = Apply(source, new AddShape(0, kind, drawn, AnnotationColor.Red, 4, Author: "Shaper"));
+
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        PageGeometry geometry = document.GetPageGeometry(0);
+        QpdfAnnotation shape = Assert.Single(QpdfAnnotations.List(result));
+        Assert.Equal(kind, QpdfAnnotations.KindOf(shape.Subtype));
+        Assert.Equal("Shaper", shape.Author);
+        Assert.Equal(drawn, Round(geometry.ToDisplay(shape.Rect.Left, shape.Rect.Bottom, shape.Rect.Right, shape.Rect.Top)));
+
+        // At 2 pixels a point the 4-point line covers the 8 pixels inside each edge. The middle of
+        // each edge is red for both shapes; the corners only for a rectangle; the middle for neither.
+        byte[] pixels = Render(document, drawn, out int width, out int height);
+        bool Red(int x, int y) => pixels[(((y * width) + x) * 4) + 2] > 150 && pixels[(((y * width) + x) * 4) + 1] < 90;
+        Assert.True(Red(4, height / 2) && Red(width - 5, height / 2) && Red(width / 2, 4) && Red(width / 2, height - 5), "Each edge's middle should be red.");
+        Assert.Equal(kind == AnnotationKind.Rectangle, Red(4, 4));
+        Assert.False(Red(width / 2, height / 2));
+        Assert.False(Red(12, height / 2));
+
+        using QpdfEdit edit = QpdfEdit.Open(result);
+        QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+        Assert.Equal(4, edit.NumberValue(edit.Get(edit.Get(annotation, "/BS"), "/W")));
+        Assert.False(edit.Has(annotation, "/IC"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ADrawing_FollowsItsStrokes_WithRoundEnds_OnAPageTurnedAnyWay(int quarterTurns)
+    {
+        byte[] source = QpdfPages.Rebuild([new(Fixtures.SimpleText())], [new(0, 0, quarterTurns)]);
+        PagePoint[] line = [new(100, 400), new(160, 400), new(220, 400)];
+        PagePoint[] dot = [new(300, 400)];
+        byte[] result = Apply(source, new AddInk(0, [line, dot], AnnotationColor.Blue, 6));
+
+        using var document = (PdfiumDocument)_pdfium.Open(result);
+        PageGeometry geometry = document.GetPageGeometry(0);
+        QpdfAnnotation drawing = Assert.Single(QpdfAnnotations.List(result));
+        Assert.Equal(AnnotationKind.Drawing, QpdfAnnotations.KindOf(drawing.Subtype));
+        Assert.Equal(new PageRect(97, 397, 303, 403), Round(geometry.ToDisplay(drawing.Rect.Left, drawing.Rect.Bottom, drawing.Rect.Right, drawing.Rect.Top)));
+
+        static bool Blue((byte R, byte G, byte B) p) => p.B > 150 && p.R < 120 && p.G < 160;
+        Assert.Contains(Pixels(Render(document, new PageRect(150, 398, 170, 402))), Blue);
+        Assert.Contains(Pixels(Render(document, new PageRect(298, 398, 302, 402))), Blue);
+        Assert.DoesNotContain(Pixels(Render(document, new PageRect(150, 406, 170, 412))), Blue);
+        Assert.DoesNotContain(Pixels(Render(document, new PageRect(240, 398, 280, 402))), Blue);
+
+        using QpdfEdit edit = QpdfEdit.Open(result);
+        QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+        IReadOnlyList<QpdfObject> strokes = edit.Items(edit.Get(annotation, "/InkList"));
+        Assert.Equal(new[] { 6, 2 }, strokes.Select(s => edit.Items(s).Count));
+    }
+
+    [Fact]
+    public void ShapesAndDrawings_ChangeColour_AndKeepTheirLook()
+    {
+        byte[] source = Fixtures.SimpleText();
+        var box = new PageRect(100, 300, 220, 380);
+        byte[] first = Apply(source,
+            new AddShape(0, AnnotationKind.Ellipse, box, AnnotationColor.Red, 4),
+            new AddInk(0, [[new PagePoint(100, 450), new PagePoint(220, 450)]], AnnotationColor.Red, 6));
+
+        byte[] recoloured = Apply(first, new SetAnnotationColor(0, 0, AnnotationColor.Blue), new SetAnnotationColor(0, 1, AnnotationColor.Blue));
+        using (var document = (PdfiumDocument)_pdfium.Open(recoloured))
+        {
+            foreach (PageRect area in new[] { box, new PageRect(100, 445, 220, 455) })
+            {
+                Assert.DoesNotContain(Pixels(Render(document, area)), p => p.R > 150 && p.G < 90 && p.B < 90);
+                Assert.Contains(Pixels(Render(document, area)), p => p.B > 150 && p.R < 120 && p.G < 160);
+            }
+        }
+
+        using (QpdfEdit edit = QpdfEdit.Open(recoloured))
+        {
+            IReadOnlyList<QpdfObject> annots = edit.Items(edit.Get(edit.Page(0), "/Annots"));
+            Assert.Equal(new[] { 4d, 6d }, annots.Select(a => edit.NumberValue(edit.Get(edit.Get(a, "/BS"), "/W"))));
+        }
+
+        // A filled, dashed rectangle as another application writes one, without an appearance:
+        // redrawn in the new colour with its fill and dashes. One with a cloud border is refused.
+        byte[] foreign;
+        using (QpdfEdit edit = QpdfEdit.Open(source))
+        {
+            QpdfObject square = edit.NewDictionary();
+            edit.Set(square, "/Type", edit.NewName("/Annot"));
+            edit.Set(square, "/Subtype", edit.NewName("/Square"));
+            edit.Set(square, "/Rect", Numbers(edit, 100, 300, 200, 400));
+            edit.Set(square, "/IC", Reals(edit, 1, 1, 0));
+            QpdfObject style = edit.NewDictionary();
+            edit.Set(style, "/W", edit.NewInteger(3));
+            edit.Set(style, "/S", edit.NewName("/D"));
+            edit.Set(style, "/D", Numbers(edit, 6, 3));
+            edit.Set(square, "/BS", style);
+            QpdfObject cloudy = edit.NewDictionary();
+            edit.Set(cloudy, "/Type", edit.NewName("/Annot"));
+            edit.Set(cloudy, "/Subtype", edit.NewName("/Circle"));
+            edit.Set(cloudy, "/Rect", Numbers(edit, 300, 300, 400, 400));
+            QpdfObject effect = edit.NewDictionary();
+            edit.Set(effect, "/S", edit.NewName("/C"));
+            edit.Set(cloudy, "/BE", effect);
+            QpdfObject annots = edit.NewArray();
+            edit.Append(annots, edit.MakeIndirect(square));
+            edit.Append(annots, edit.MakeIndirect(cloudy));
+            edit.Set(edit.Page(0), "/Annots", annots);
+            foreign = edit.Save();
+        }
+
+        byte[] redrawn = Apply(foreign, new SetAnnotationColor(0, 0, AnnotationColor.Red));
+        using (var document = (PdfiumDocument)_pdfium.Open(redrawn))
+        {
+            // PDF space (100, 300)-(200, 400) is (100, 392)-(200, 492) on the upright page as shown.
+            byte[] pixels = Render(document, new PageRect(100, 392, 200, 492));
+            Assert.Contains(Pixels(pixels), p => p.R > 200 && p.G > 170 && p.B < 90);
+            Assert.Contains(Pixels(pixels), p => p.R > 150 && p.G < 90 && p.B < 90);
+        }
+
+        Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 1, AnnotationColor.Red)));
+    }
+
+    [Fact]
+    public void ImpossibleShapesAndDrawings_AreRejected()
+    {
+        byte[] source = Fixtures.SimpleText();
+        var box = new PageRect(10, 10, 100, 100);
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddShape(0, AnnotationKind.Note, box, AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddShape(0, AnnotationKind.Rectangle, box, AnnotationColor.Red, 0)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddShape(0, AnnotationKind.Rectangle, box, AnnotationColor.Red, double.NaN)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddShape(0, AnnotationKind.Rectangle, box, AnnotationColor.Red, AddShape.MaxWidth + 1)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddShape(0, AnnotationKind.Ellipse, new PageRect(10, 10, 12, 100), AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddShape(0, AnnotationKind.Ellipse, new PageRect(-50, -50, -10, -10), AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddInk(0, [], AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddInk(0, [[new PagePoint(double.NaN, 1)]], AnnotationColor.Red)));
+        Assert.Throws<ArgumentException>(() => Apply(source, new AddInk(0, [[.. Enumerable.Range(0, AddInk.MaxPoints + 1).Select(i => new PagePoint(i % 500, 10))]], AnnotationColor.Red)));
+
+        // A shape drawn past the page's edge is kept on the page.
+        byte[] kept = Apply(source, new AddShape(0, AnnotationKind.Rectangle, new PageRect(500, 700, 900, 900), AnnotationColor.Red));
+        var rect = Assert.Single(QpdfAnnotations.List(kept)).Rect;
+        Assert.Equal((500d, 0d, 612d, 92d), (rect.Left, rect.Bottom, rect.Right, rect.Top));
+    }
+
+    [Fact]
+    public async Task ThroughTheWorker_ShapesAndDrawingsAreAdded_AndListed()
+    {
+        Func<WorkerClient> start = () => WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        using DocumentSession session = await DocumentSession.OpenAsync(start, Fixtures.SimpleText(), null, Ct);
+        PagePoint[][] strokes = [[new(50, 500), new(80, 520), new(110, 500)], [new(130, 510)]];
+        byte[] drawn = await session.EditAnnotationsAsync([
+            new AddShape(0, AnnotationKind.Rectangle, new PageRect(50, 300, 150, 360), AnnotationColor.Red, 2, "Boxed", "Reviewer"),
+            new AddShape(1, AnnotationKind.Ellipse, new PageRect(60, 60, 160, 120), AnnotationColor.Green, 3),
+            new AddInk(2, strokes, AnnotationColor.Blue, 2.5, Author: "Reviewer"),
+        ], Ct);
+
+        IReadOnlyList<QpdfAnnotation> written = QpdfAnnotations.List(drawn);
+        Assert.Equal(new[] { "/Square", "/Circle", "/Ink" }, written.Select(a => a.Subtype));
+        using DocumentSession reopened = await DocumentSession.OpenAsync(start, drawn, null, Ct);
+        IReadOnlyList<PageAnnotation> listed = await reopened.GetAnnotationsAsync(Ct);
+        Assert.Equal(
+            new[] { (0, AnnotationKind.Rectangle, "Boxed", "Reviewer"), (1, AnnotationKind.Ellipse, "", ""), (2, AnnotationKind.Drawing, "", "Reviewer") },
+            listed.Select(a => (a.PageIndex, a.Kind, a.Contents, a.Author)));
+        Assert.Equal(new PageRect(50, 300, 150, 360), Round(listed[0].Bounds));
+        // The drawing's points, with half its 2.5-point line around them.
+        PageRect ink = listed[2].Bounds;
+        Assert.Equal((48.75, 498.75, 131.25, 521.25), (Math.Round(ink.Left, 2), Math.Round(ink.Top, 2), Math.Round(ink.Right, 2), Math.Round(ink.Bottom, 2)));
+    }
+
+    [Fact]
+    public void TheWorkerMessage_RefusesADrawingWithTooManyPoints()
+    {
+        PagePoint[] stroke = [.. Enumerable.Range(0, 6_000).Select(i => new PagePoint(i % 500, 10))];
+        AnnotationEdit[] edits = [new AddInk(0, [stroke, stroke], AnnotationColor.Red)];
+        byte[] buffer = new byte[AnnotationWire.SizeOf(edits)];
+        var writer = new PayloadWriter(buffer);
+        AnnotationWire.Write(ref writer, edits);
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            var reader = new PayloadReader(buffer);
+            return AnnotationWire.ReadEdits(ref reader);
+        });
+
+        AnnotationEdit[] fine = [new AddInk(0, [stroke], AnnotationColor.Red, 3, "Comment", "Author"), new AddShape(1, AnnotationKind.Ellipse, new PageRect(1, 2, 30, 40), AnnotationColor.Blue, 5)];
+        buffer = new byte[AnnotationWire.SizeOf(fine)];
+        writer = new PayloadWriter(buffer);
+        AnnotationWire.Write(ref writer, fine);
+        var read = new PayloadReader(buffer);
+        IReadOnlyList<AnnotationEdit> back = AnnotationWire.ReadEdits(ref read);
+        var ink = Assert.IsType<AddInk>(back[0]);
+        Assert.Equal((3d, "Comment", "Author", 6_000), (ink.Width, ink.Comment, ink.Author, ink.Strokes[0].Count));
+        Assert.Equal(fine[1], back[1]);
     }
 
     [Fact]
