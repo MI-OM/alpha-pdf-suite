@@ -994,6 +994,13 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **Packages: every job passed.** Each package was built, and installed and launched on its OS: the MSIX, the DMG, the AppImage, and the .deb on Ubuntu 22.04, 24.04 and 26.04 and Debian 12 and 13. So the thumbnails and comments code starts and works in the shipped form on all three, though its tests did not run on macOS.
   - **Timings (NativeAOT, warm):** the window in 92–98 ms on Windows and Linux and 222–244 ms on macOS; the first page sharp in 178–639 ms; searching 2,000 pages in 2.4–3.8 s, then the match shown and the page's text selected. The glibc floor stayed at 2.34.
 
+### CI at `518d9ce` (2026-12-01): every test on every OS; packages hit by GitHub and Ubuntu outages
+- **Tests (CI run 46664955989): all passed on Windows, macOS and Ubuntu.** macOS got a runner this time, so the thumbnails, comments, document details and merge are now tested on all three OSes.
+- **Packages (run 46664955975):** all three built. The MSIX, the AppImage and the .deb on Debian 12 and 13 installed and launched.
+  - **The DMG launch never ran:** no macOS runner picked it up, as before ("capacity constraints").
+  - **The .deb failed on Ubuntu 22.04, 24.04 and 26.04,** with "Depends: libfreetype6 but it is not installable". The package was not at fault: in those containers, `apt-get update` could not fetch Ubuntu's indexes (`Ign: … noble-updates InRelease`, and the same for the other suites) yet exited successfully, so apt did not know libfreetype6. The same package installed on both Debian releases, and on all five releases at `ad4f8af`.
+  - **Changed:** the install step now retries downloads (`Acquire::Retries=5`), runs `apt-get update` again when an index is missing, and after three tries says in a warning that a refusal may be the archive's fault. The Poppler install in CI retries the same way.
+
 ### Comment colours, the status bar, and an independent viewer in CI (Milestones 2 and 3, 2026-12-01)
 - **Comment colour** (decisions for review, Q22): a list beside Add Note… sets the colour of new highlights, underlines, strikethroughs and notes. Each named colour has a light shade for highlights and notes, so black text stays readable, and a dark one for the thin lines. Standard keeps each kind's usual colour.
   - **Found and fixed:** UI Automation reported the closed list's value as the colour record's debug text ("CommentColour { Name = Blue, … }"), which a screen reader would have read out. It now reports "Blue".

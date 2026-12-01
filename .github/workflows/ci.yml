@@ -54,7 +54,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils && break
+            sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends poppler-utils && break
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep 20
           done
