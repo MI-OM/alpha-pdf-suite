@@ -55,32 +55,44 @@ internal sealed partial class MainWindow
         return button;
     }
 
-    private Control BuildEditBar()
+    /// <summary>
+    /// The toolbar: one row of the most-used commands, in groups: files (open, save, print), history
+    /// (undo, redo), and comments. Search and the sidebar are on the row below, beside page navigation.
+    /// Everything else is in the menu bar.
+    /// </summary>
+    private Control BuildToolbar(Button open, Button print)
     {
-        Button rotateLeft = EditButton("Rotate Left", "Turn the selected pages, or the page in view, a quarter turn to the left", () => RotateAsync(-1));
-        Button rotateRight = EditButton("Rotate Right", "Turn the selected pages, or the page in view, a quarter turn to the right", () => RotateAsync(1));
-        Button delete = EditButton("Delete Page", $"Delete the selected pages, or the page in view ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync);
         _undoButton = EditButton("Undo", $"Undo the last change ({Shortcuts.Label("Z")})", UndoAsync, needsHistory: true);
         _redoButton = EditButton("Redo", $"Redo the change ({Shortcuts.Label("Y")})", RedoAsync, needsHistory: true);
         Button save = EditButton("Save a Copy…", $"Save the document to a new file ({Shortcuts.Label("Shift+S")})", async () => await SaveCopyAsync());
-        rotateLeft.Margin = new Thickness(0);
-        _undoButton.Margin = new Thickness(12, 0, 0, 0);
-        save.Margin = new Thickness(12, 0, 0, 0);
+        Control[][] groups =
+        [
+            [open, save, print],
+            [_undoButton, _redoButton],
+            [.. BuildAnnotateTools()],
+        ];
 
         // Wraps in a narrow window rather than cutting tools off.
-        var bar = new WrapPanel { Margin = new Thickness(8, 0, 8, 6) };
-        foreach (Control control in new Control[] { rotateLeft, rotateRight, delete }.Concat(BuildAnnotateTools()).Concat([_undoButton, _redoButton, save]))
+        var bar = new WrapPanel { Margin = new Thickness(8, 8, 8, 6) };
+        for (int g = 0; g < groups.Length; g++)
         {
-            bar.Children.Add(control);
+            for (int i = 0; i < groups[g].Length; i++)
+            {
+                groups[g][i].Margin = new Thickness(i == 0 ? (g == 0 ? 0 : 16) : 4, 0, 0, 2);
+                bar.Children.Add(groups[g][i]);
+            }
         }
 
         UpdateEditButtons();
         return bar;
     }
 
-    /// <summary>The Pages tab's own tools: moving, inserting and extracting pages.</summary>
+    /// <summary>The Pages tab's own tools: they act on the selected pages, or else the page in view.</summary>
     private IReadOnlyList<Control> BuildPageTools() =>
     [
+        EditButton("Rotate Left", "Turn the selected pages a quarter turn to the left", () => RotateAsync(-1)),
+        EditButton("Rotate Right", "Turn the selected pages a quarter turn to the right", () => RotateAsync(1)),
+        EditButton("Delete", $"Delete the selected pages ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync),
         EditButton("Move Up", "Move the selected pages one place earlier", () => MovePagesAsync(-1)),
         EditButton("Move Down", "Move the selected pages one place later", () => MovePagesAsync(1)),
         EditButton("Duplicate", "Add a copy of the selected pages after them", DuplicatePagesAsync),

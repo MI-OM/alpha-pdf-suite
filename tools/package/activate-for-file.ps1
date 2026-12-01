@@ -10,7 +10,7 @@
   ActivateForFile cannot be used: it serves UWP contracts, and Windows refuses it for full-trust
   desktop apps ("This app does not support the contract specified"; CI at ca0a3c8).
 
-  Any problem is a warning, not a failure, until this has been seen to work on the CI runners.
+  It worked on the CI runner at e598319, so a failure is now an error.
 
 .EXAMPLE
   pwsh tools/package/activate-for-file.ps1 -AppUserModelId 'PdfSuite.Spike_abc123!App' -File C:\docs\a.pdf
@@ -79,8 +79,8 @@ try {
         (Get-ItemProperty "Registry::HKEY_CURRENT_USER\Software\Classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $AppUserModelId
     } | Select-Object -First 1
     if (-not $progId) {
-        "::warning title=Opened through the PDF handler::No class for $Extension names $AppUserModelId under OpenWithProgids ($($progIds -join ', '))."
-        exit 0
+        "::error title=Opened through the PDF handler::No class for $Extension names $AppUserModelId under OpenWithProgids ($($progIds -join ', '))."
+        exit 1
     }
 
     $before = @(Get-Process PdfSuite.App -ErrorAction SilentlyContinue | ForEach-Object Id)
@@ -93,14 +93,16 @@ try {
         "::notice title=Opened through the PDF handler::Through $progId, the app started with $leaf as its argument."
     }
     elseif ($started) {
-        "::warning title=Opened through the PDF handler::The app started, but its command line does not name the file: $($started[0].CommandLine)"
+        "::error title=Opened through the PDF handler::The app started, but its command line does not name the file: $($started[0].CommandLine)"
     }
     else {
-        "::warning title=Opened through the PDF handler::No new app process after opening $leaf through $progId."
+        "::error title=Opened through the PDF handler::No new app process after opening $leaf through $progId."
     }
 
     $started | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+    if (-not $match) { exit 1 }
 }
 catch {
-    "::warning title=Opened through the PDF handler::Opening failed: $($_.Exception.Message)"
+    "::error title=Opened through the PDF handler::Opening failed: $($_.Exception.Message)"
+    exit 1
 }

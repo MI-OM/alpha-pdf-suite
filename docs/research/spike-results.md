@@ -1020,6 +1020,23 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
   - **A network check on Windows** (`tools/package/network-check.ps1`, release plan item 9), run on the CI runner after the MSIX is installed. Windows Filtering Platform auditing records every connection made or tried, loopback included, while the installed app reads 2,000 pages. The app and its worker must have none, and a control connection from the script must be recorded, or the check fails. It changes the audit policy, so it runs only on CI's throwaway runner.
   - **A privacy statement draft** (`docs/PRIVACY.md`, release plan item 10). Each claim is tied to the code or check behind it.
 
+### CI at `e598319` (2026-12-01): no network use on Windows; "Open with" works
+- **Both runs passed** (CI run 46718783380, Package run 46718782643).
+- **Network (Windows):** with connection auditing on, the installed app read 2,000 pages, searched and selected text, and neither it nor its worker made or tried any connection. The script's control connection was in the log, so the audit was working. The PRD's "no network use while reading" is now checked on Windows on every push.
+- **"Open with":** the PDF opened through the package's registered class (`AppXvg54z405…`), and the app started with it as its argument. That check is now required.
+- **Timings, first run on fresh runners:** the window in 130 ms from the portable ZIP, and 302 ms as the installed MSIX; 2,000 pages searched in 3.2–3.3 s.
+
+### A start screen, a two-row toolbar and a shortcut list (2026-12-01)
+- **With no document open,** the window shows a start screen (copy rules §2): "Start with a document", Open PDF…, the recent documents, each of which opens its document, and the privacy promise. Before, it showed an empty grey area.
+- **The toolbar** went from three rows to two (decisions for review, Q26). The first row holds files, history and comments; the second holds Sidebar and Search beside page navigation and zoom. Rotate Left, Rotate Right and Delete moved to the Pages tab; Open Recent, Merge PDFs…, Close Document and Document Properties are in the File menu.
+- **Help, Keyboard Shortcuts** lists every shortcut in groups, written for the platform. Each shortcut is labelled by what it does. Every one listed was checked against the key handling in the code.
+- **Evidence (Windows), through UI Automation:**
+  - On a first run, the start screen showed its heading and "Documents you open will be listed here.", and the status said "No document open."
+  - After a document had been opened, the next start listed it, with its full path as help text, and choosing it opened it and hid the start screen.
+  - The toolbar's buttons came in the new order; screenshots showed two rows with nothing wrapped at 1,000 pixels.
+  - Keyboard Shortcuts opened from the Help menu and listed Ctrl+O, Ctrl+Shift+S, Ctrl+G and the rest.
+- **Not driven:** the scripts of earlier sections that pressed Rotate Right, Delete Page, Document Properties or Merge PDFs… on the toolbar. Those commands now live in the Pages tab or the menus, and run the same code there.
+
 ### CI at `518d9ce` (2026-12-01): every test on every OS; packages hit by GitHub and Ubuntu outages
 - **Tests (CI run 46664955989): all passed on Windows, macOS and Ubuntu.** macOS got a runner this time, so the thumbnails, comments, document details and merge are now tested on all three OSes.
 - **Packages (run 46664955975):** all three built. The MSIX, the AppImage and the .deb on Debian 12 and 13 installed and launched.

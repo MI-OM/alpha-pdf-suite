@@ -94,8 +94,8 @@ jobs:
           Expand-Archive packages/pdf-suite-win-x64-portable.zip -DestinationPath "$env:RUNNER_TEMP/portable"
           ./tools/package/smoke-test.ps1 -Label 'portable ZIP' -Command "$env:RUNNER_TEMP/portable/PdfSuite.App.exe" -Fixture packages/large-2000-pages.pdf
 
-      # Windows release plan, item 6. The registration must be there; opening a PDF through it, as
-      # "Open with" does, is tried too, and reported rather than required until it has been seen to work.
+      # Windows release plan, item 6. The registration must be there, and opening a PDF through it, as
+      # "Open with" does, must start the app with that PDF.
       - name: Registered as a PDF handler
         shell: pwsh
         run: |

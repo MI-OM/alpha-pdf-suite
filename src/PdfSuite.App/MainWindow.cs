@@ -25,9 +25,9 @@ internal sealed partial class MainWindow : Window
     private readonly OutlinePanel _outline;
     private readonly PagesPanel _pages;
     private readonly CommentsPanel _comments;
+    private readonly EmptyWorkspace _emptyWorkspace;
     private readonly TabControl _sidebar;
     private readonly RecentFiles _recent = new(RecentFiles.DefaultDirectory());
-    private readonly Button _openRecent;
     private string _documentName = string.Empty;
     private long _documentSize;
     private string? _message;
@@ -47,29 +47,18 @@ internal sealed partial class MainWindow : Window
         _view = new DocumentView { TileSize = options.TileSize, ReadingElementsEnabled = !options.NoReadingElements };
         _view.StatusChanged += UpdateStatus;
 
+        // The toolbar keeps the most-used commands; every command is in the menu bar (Q26).
         var open = new Button { Content = "Open PDF…" };
+        ToolTip.SetTip(open, $"Open a PDF from your device ({Shortcuts.Label("O")})");
         open.Click += async (_, _) => await PickAndOpenAsync();
-        var close = new Button { Content = "Close Document", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(close, $"Close this document ({Shortcuts.Label("W")})");
-        close.Click += async (_, _) => await CloseDocumentAsync();
-        var print = new Button { Content = "Print…", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(print, "Print this document");
+        var print = new Button { Content = "Print…" };
+        ToolTip.SetTip(print, $"Print this document ({Shortcuts.Label("P")})");
         print.Click += async (_, _) => await PrintAsync();
-        var search = new Button { Content = "Search", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(search, "Search this document");
+        var search = new Button { Content = "Search" };
+        ToolTip.SetTip(search, $"Search this document ({Shortcuts.Label("F")})");
         search.Click += (_, _) => OpenSearch();
-        _openRecent = new Button { Content = "Open Recent", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(_openRecent, "Open a recently opened document");
-        // Filled now and after every change: Avalonia does not open a menu flyout that has no items yet.
-        FillRecentMenu();
-        var merge = new Button { Content = "Merge PDFs…", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(merge, "Combine PDF files into a new one; the originals are not changed");
-        merge.Click += async (_, _) => await MergeFilesAsync();
-        var sidebar = new Button { Content = "Sidebar", Margin = new Thickness(8, 0, 0, 0) };
+        var sidebar = new Button { Content = "Sidebar" };
         ToolTip.SetTip(sidebar, "Show or hide the document sidebar");
-        var properties = new Button { Content = "Document Properties", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(properties, "Show this document's properties");
-        properties.Click += async (_, _) => await ShowPropertiesAsync();
         // A status bar along the bottom, with the window's full width: in the toolbar, messages were cut
         // off. Messages are a live region, so screen readers announce them (decisions for review, Q23);
         // the page and zoom are not, or every scroll would be read out.
@@ -77,26 +66,19 @@ internal sealed partial class MainWindow : Window
         _announcement = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(12, 4) };
         AutomationProperties.SetLiveSetting(_announcement, AutomationLiveSetting.Polite);
 
-        var bar = new DockPanel { Margin = new Thickness(8) };
-        DockPanel.SetDock(open, Dock.Left);
-        DockPanel.SetDock(_openRecent, Dock.Left);
-        DockPanel.SetDock(merge, Dock.Left);
-        DockPanel.SetDock(close, Dock.Left);
-        DockPanel.SetDock(print, Dock.Left);
-        DockPanel.SetDock(search, Dock.Left);
-        DockPanel.SetDock(properties, Dock.Left);
-        DockPanel.SetDock(sidebar, Dock.Left);
-        bar.Children.Add(open);
-        bar.Children.Add(_openRecent);
-        bar.Children.Add(merge);
-        bar.Children.Add(close);
-        bar.Children.Add(print);
-        bar.Children.Add(search);
-        bar.Children.Add(properties);
-        bar.Children.Add(sidebar);
-
         _navigation = new NavigationBar(_view);
-        Control editBar = BuildEditBar();
+        Control toolbar = BuildToolbar(open, print);
+
+        // The second row: the sidebar and search beside page navigation and zoom, so neither row wraps
+        // in a window 1,000 pixels wide.
+        sidebar.Margin = new Thickness(8, 0, 0, 6);
+        search.Margin = new Thickness(4, 0, 0, 6);
+        var secondRow = new DockPanel();
+        DockPanel.SetDock(sidebar, Dock.Left);
+        DockPanel.SetDock(search, Dock.Left);
+        secondRow.Children.Add(sidebar);
+        secondRow.Children.Add(search);
+        secondRow.Children.Add(_navigation);
         _outline = new OutlinePanel();
         _pages = new PagesPanel(BuildPageTools());
         _pages.PageChosen += page => _view.ScrollToPage(page);
@@ -143,13 +125,11 @@ internal sealed partial class MainWindow : Window
         Menu menuBar = BuildMenuBar();
         DockPanel.SetDock(menuBar, Dock.Top);
         root.Children.Add(menuBar);
-        DockPanel.SetDock(bar, Dock.Top);
-        DockPanel.SetDock(_navigation, Dock.Top);
-        DockPanel.SetDock(editBar, Dock.Top);
+        DockPanel.SetDock(toolbar, Dock.Top);
+        DockPanel.SetDock(secondRow, Dock.Top);
         DockPanel.SetDock(_searchPanel, Dock.Top);
-        root.Children.Add(bar);
-        root.Children.Add(_navigation);
-        root.Children.Add(editBar);
+        root.Children.Add(toolbar);
+        root.Children.Add(secondRow);
         root.Children.Add(_searchPanel);
         var statusRow = new DockPanel();
         DockPanel.SetDock(_status, Dock.Right);
@@ -165,7 +145,13 @@ internal sealed partial class MainWindow : Window
         root.Children.Add(statusBar);
         DockPanel.SetDock(_sidebar, Dock.Left);
         root.Children.Add(_sidebar);
-        root.Children.Add(_view);
+        // The empty workspace covers the view while no document is open (copy rules §2).
+        _emptyWorkspace = new EmptyWorkspace(PickAndOpenAsync);
+        _emptyWorkspace.ShowRecent(_recent.Paths, OpenRecentAsync);
+        var workspace = new Grid();
+        workspace.Children.Add(_view);
+        workspace.Children.Add(_emptyWorkspace);
+        root.Children.Add(workspace);
         Content = root;
 
         Opened += async (_, _) => await OnOpenedAsync();
@@ -395,10 +381,19 @@ internal sealed partial class MainWindow : Window
 
     // Rebuilt whenever the list changes. A document that has gone is opened as usual,
     // fails with the usual message, and leaves the list.
+    // A document that has gone is opened as usual, fails with the usual message, and leaves the list.
+    private async Task OpenRecentAsync(string path)
+    {
+        if (!await OpenFileAsync(path) && !File.Exists(path))
+        {
+            _recent.Remove(path);
+            FillRecentMenu();
+        }
+    }
+
     private void FillRecentMenu()
     {
-        // A new flyout each time: one that has been shown keeps its first items when they are replaced.
-        _openRecent.Flyout = new MenuFlyout { ItemsSource = RecentItems() };
+        _emptyWorkspace?.ShowRecent(_recent.Paths, OpenRecentAsync);
         if (_recentMenu is not null)
         {
             _recentMenu.ItemsSource = RecentItems();
@@ -418,14 +413,7 @@ internal sealed partial class MainWindow : Window
             AutomationProperties.SetName(item, name);
             ToolTip.SetTip(item, path);
             AutomationProperties.SetHelpText(item, path);
-            item.Click += async (_, _) =>
-            {
-                if (!await OpenFileAsync(path) && !File.Exists(path))
-                {
-                    _recent.Remove(path);
-                    FillRecentMenu();
-                }
-            };
+            item.Click += async (_, _) => await OpenRecentAsync(path);
             items.Add(item);
         }
 
@@ -835,6 +823,15 @@ internal sealed partial class MainWindow : Window
     private void UpdateStatus()
     {
         DocumentSession? session = _view.Session;
+        if (_emptyWorkspace is not null && _emptyWorkspace.IsVisible != (session is null))
+        {
+            _emptyWorkspace.IsVisible = session is null;
+            if (session is null)
+            {
+                _emptyWorkspace.ShowRecent(_recent.Paths, OpenRecentAsync);
+            }
+        }
+
         string? alert = session?.State switch
         {
             SessionState.Restarting => "The rendering process stopped. Restarting…",

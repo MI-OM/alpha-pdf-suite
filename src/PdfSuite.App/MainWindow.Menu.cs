@@ -83,6 +83,8 @@ internal sealed partial class MainWindow
             Item("Show _Comments", Run(ShowCommentsTab), null, Open));
 
         MenuItem help = Top("_Help",
+            Item("_Keyboard Shortcuts", () => new ShortcutsDialog().ShowDialog(this)),
+            new Separator(),
             Item("Report a _Bug", () => OpenLinkAsync(ProjectLinks.Issues)),
             Item("Report a Security _Vulnerability", () => OpenLinkAsync(ProjectLinks.SecurityPolicy)),
             new Separator(),

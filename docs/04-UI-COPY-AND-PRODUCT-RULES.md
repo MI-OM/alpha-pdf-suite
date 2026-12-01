@@ -44,6 +44,8 @@ Do not use Adobe branding or imitate its distinctive product identity.
 
 If no recent documents exist, hide the recent-documents action or show an empty-state explanation.
 
+**As built (2026-12-01, for review):** one screen serves both, shown whenever no document is open: the heading "Start with a document", the body above, an "Open PDF…" button, a "Recent documents" list (each entry opens its document; "Documents you open will be listed here." when there are none), and the welcome screen's privacy promise as "Your documents stay on this device. No account is needed, and nothing is sent anywhere." "Learn the basics" waits for a user guide.
+
 ## 3. Main navigation
 
 Suggested menu structure:
@@ -141,6 +143,11 @@ Suggested actions:
 - Annotation tool selector.
 - Print.
 - More actions.
+
+**As built (2026-12-01, for review; decisions for review, Q26):** two rows under the menu bar.
+- **First row:** Open PDF…, Save a Copy…, Print… | Undo, Redo | Highlight, Underline, Strikethrough, Add Note…, the Comment colour list.
+- **Second row:** Sidebar, Search | Previous, the page number, Next | zoom out, zoom in, Fit Width, Fit Page, Actual Size.
+- Rotate Left, Rotate Right and Delete moved to the Pages tab; Open Recent, Merge PDFs…, Close Document and Document Properties are in the File menu. Each tooltip names its shortcut.
 
 Tooltips:
 - “Show or hide the document sidebar”

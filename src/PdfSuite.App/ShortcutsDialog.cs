@@ -1,0 +1,97 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace PdfSuite.App;
+
+/// <summary>
+/// Help, Keyboard Shortcuts (docs/04-UI-COPY-AND-PRODUCT-RULES.md §3): every shortcut the app has, in
+/// groups, written for this platform ("Ctrl+O", or "⌘O" on macOS). Each shortcut is labelled by what
+/// it does, so a screen reader reads the pair.
+/// </summary>
+internal sealed class ShortcutsDialog : Window
+{
+    public ShortcutsDialog()
+    {
+        Title = "Keyboard Shortcuts";
+        Width = 520;
+        Height = 620;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+        static string C(string key) => Shortcuts.Label(key);
+        (string Group, (string Action, string Keys)[] Items)[] groups =
+        [
+            ("Documents", [
+                ("Open a PDF", C("O")),
+                ("Save a copy", C("Shift+S")),
+                ("Print", C("P")),
+                ("Document properties", C("D")),
+                ("Close the document", C("W")),
+            ]),
+            ("Editing", [
+                ("Undo", C("Z")),
+                ("Redo", $"{C("Y")} or {C("Shift+Z")}"),
+                ("Copy the selected text, or the line being read", C("C")),
+                ("Select the text of the page in view", C("A")),
+                ("Delete the comment selected in the Comments tab", "Delete"),
+            ]),
+            ("Finding", [
+                ("Search", C("F")),
+                ("Next match", "Enter or F3"),
+                ("Previous match", "Shift+Enter or Shift+F3"),
+                ("Close the search bar", "Escape"),
+            ]),
+            ("Moving through the document", [
+                ("Read the next or previous line", "Down arrow, Up arrow"),
+                ("Next or previous page", "Page Down, Page Up"),
+                ("First or last page", $"{C("Home")}, {C("End")}"),
+                ("Scroll down or up a screen", "Space, Shift+Space"),
+                ("Go to a page", C("G")),
+            ]),
+            ("Zoom", [
+                ("Zoom in or out", $"{C("+")}, {C("-")}, or {C("wheel")}"),
+                ("Fit the page", C("0")),
+                ("Actual size", C("1")),
+                ("Fit the width", C("2")),
+            ]),
+            ("Menus", [
+                ("Open the menu bar", OperatingSystem.IsMacOS() ? "The menu bar at the top of the screen" : "Alt, or Alt with a menu's underlined letter"),
+            ]),
+        ];
+
+        var content = new StackPanel { Margin = new Thickness(20) };
+        content.Children.Add(new TextBlock { Text = "Keyboard Shortcuts", FontSize = 16, FontWeight = FontWeight.SemiBold });
+        foreach (var (group, items) in groups)
+        {
+            var heading = new TextBlock { Text = group, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 4) };
+            AutomationProperties.SetHeadingLevel(heading, 2);
+            content.Children.Add(heading);
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            for (int i = 0; i < items.Length; i++)
+            {
+                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                var action = new TextBlock { Text = items[i].Action, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 16, 2) };
+                var keys = new SelectableTextBlock { Text = items[i].Keys, Margin = new Thickness(0, 2), FontWeight = FontWeight.SemiBold };
+                AutomationProperties.SetLabeledBy(keys, action);
+                Grid.SetRow(action, i);
+                Grid.SetRow(keys, i);
+                Grid.SetColumn(keys, 1);
+                grid.Children.Add(action);
+                grid.Children.Add(keys);
+            }
+
+            content.Children.Add(grid);
+        }
+
+        var close = new Button { Content = "Close", IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(20) };
+        close.Click += (_, _) => Close();
+        var layout = new DockPanel();
+        DockPanel.SetDock(close, Dock.Bottom);
+        layout.Children.Add(close);
+        layout.Children.Add(new ScrollViewer { Content = content });
+        Content = layout;
+        Opened += (_, _) => close.Focus();
+    }
+}
