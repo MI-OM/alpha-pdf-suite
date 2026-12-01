@@ -112,6 +112,7 @@ internal sealed partial class MainWindow : Window
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
         sidebar.Click += (_, _) => ToggleSidebar();
         _view.CopyRequested += () => _ = CopyAsync();
+        _view.LinkActivated += (links, fromKeyboard) => _ = FollowLinksAsync(links, fromKeyboard);
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
         copyItem.Click += async (_, _) => await CopyAsync();
         var selectAllItem = new MenuItem { Header = "Select All", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.A) };

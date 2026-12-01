@@ -477,6 +477,31 @@ public sealed class WorkerClient : IDisposable
         return new PageCharacters(text, boxes);
     }
 
+    /// <summary>A page's links; see <see cref="IPdfDocument.GetLinks"/>. Each is checked against the document's <paramref name="pageCount"/>.</summary>
+    public async Task<IReadOnlyList<PageLink>> GetLinksAsync(int documentId, int pageIndex, int pageCount, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        int id = NextRequestId();
+        Pending pending = Register(id);
+        byte[] payload = new byte[8];
+        var writer = new PayloadWriter(payload);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(pageIndex);
+        Send(MessageKind.GetLinks, id, payload);
+
+        Message response;
+        using (cancellationToken.Register(() => CancelRequest(id)))
+        {
+            response = await pending.Completion.Task.ConfigureAwait(false);
+        }
+
+        using var owned = response;
+        ThrowIfError(response);
+        Expect(response, MessageKind.Links);
+        var reader = new PayloadReader(response.Payload);
+        return LinkWire.Read(ref reader, pageCount);
+    }
+
     /// <summary>Finds text on one page; see <see cref="IPdfDocument.FindText"/>.</summary>
     public async Task<IReadOnlyList<TextMatch>> FindTextAsync(
         int documentId, int pageIndex, string query, bool matchCase = false, bool wholeWord = false, CancellationToken cancellationToken = default)

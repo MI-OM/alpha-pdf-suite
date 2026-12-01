@@ -40,7 +40,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Capability | Release | Status | Notes |
 |---|---|---|---|
 | Open local PDF files | v1 | Prototyped | From the command line or the native Open dialog. Parsed only in the worker. Close Document (Ctrl+W) closes it and ends its worker; a document closed and reopened is unchanged, and its file is never written to |
-| Multiple documents and tabs | v1 | Not started | The spike viewer shows one document |
+| Multiple documents and tabs | v1 | Prototyped | Each document opens in its own tab, with its own history, zoom and place; Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+W (Q30) |
 | Single-page, continuous, facing-page and presentation modes | v1 | Prototyped (continuous only) | — |
 | Zoom | v1 | Prototyped | Zoom out and in buttons, Ctrl + wheel, and Ctrl + plus or minus, from 10% to 1,600%. Performance measured at 25–800% (S1) |
 | Fit to width, fit to page, rotation | v1 | Prototyped (fit width, fit page and actual size; rotation not started) | Buttons, and Ctrl+2, Ctrl+0 and Ctrl+1. A fit is kept as the window is resized |
@@ -121,8 +121,8 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Redaction (rasterise, rewrite, scrub, verify) | v1 | Prototyped (no user interface) | Every canary removed; every negative control rejected; all three OSes (S5; ADR-0006). Runs in the worker |
 | Redaction that keeps vector content and text | Later | Not started | A glyph-level probe works for some fonts (finding 36) |
 | Warn about embedded files, suspicious links, active content | v1 | Not started | — |
-| Never execute embedded files, scripts or links automatically | v1 | Prototyped (by design) | The PDFium build has no JavaScript engine. The spike viewer does not follow links or open attachments at all |
-| Confirm before opening external links | v1 | Not started | — |
+| Never execute embedded files, scripts or links automatically | v1 | Prototyped (by design) | The PDFium build has no JavaScript engine. Links are followed only when the reader clicks or activates one: to a page here, or to a web or email address after confirming. Links to files, programs and scripts are never followed (Q35). Attachments are not opened at all |
+| Confirm before opening external links | v1 | Prototyped | "Open this link?" names the website or recipient on its own and shows the full address in ASCII; Cancel is the default. Only http, https and mailto, without a user name before the website (Q35) |
 | Warn when an edit will invalidate a signature | v1 | Not started | — |
 
 ## 4.8 Digital signatures

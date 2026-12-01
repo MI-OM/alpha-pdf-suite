@@ -169,6 +169,13 @@ public sealed class DocumentSession : IDisposable
         return await client.GetCharactersAsync(documentId, pageIndex, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>A page's links, checked against this document's pages.</summary>
+    public async Task<IReadOnlyList<PageLink>> GetLinksAsync(int pageIndex, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetLinksAsync(documentId, pageIndex, PageSizes.Count, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<DocumentInfo> GetDocumentInfoAsync(CancellationToken cancellationToken = default)
     {
         var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);

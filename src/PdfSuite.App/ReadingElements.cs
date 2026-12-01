@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.VisualTree;
 using PdfSuite.Pdf.Abstractions;
 
 namespace PdfSuite.App;
@@ -18,7 +20,7 @@ internal sealed class PageElement : Control
 {
     private readonly ReadingLine[] _lines;
 
-    public PageElement(int pageIndex, int pageCount, IReadOnlyList<TextLine> lines, bool textUnreadable)
+    public PageElement(int pageIndex, int pageCount, IReadOnlyList<TextLine> lines, bool textUnreadable, IReadOnlyList<PageLink> links)
     {
         PageIndex = pageIndex;
         Label = (lines.Count, textUnreadable) switch
@@ -27,7 +29,7 @@ internal sealed class PageElement : Control
             (0, _) => $"Page {pageIndex + 1} of {pageCount}, no text on this page",
             _ => $"Page {pageIndex + 1} of {pageCount}",
         };
-        _lines = [.. lines.Select((line, index) => new ReadingLine(pageIndex, index, line))];
+        _lines = [.. lines.Select((line, index) => new ReadingLine(pageIndex, index, line, DocumentView.LinksOn(line, links)))];
         foreach (ReadingLine line in _lines)
         {
             VisualChildren.Add(line);
@@ -93,19 +95,51 @@ internal sealed class PageElement : Control
     }
 }
 
-/// <summary>One line of page text as a focusable, accessible element. Draws a highlight while focused.</summary>
+/// <summary>
+/// One line of page text as a focusable, accessible element. Draws a highlight while focused. A line
+/// with links says where they go, and can be activated (Enter, or a screen reader's activate command)
+/// to follow them (decisions for review, Q35).
+/// </summary>
 internal sealed class ReadingLine : Control
 {
     private static readonly IBrush FocusFill = new ImmutableSolidColorBrush(Color.FromArgb(0x30, 0x00, 0x67, 0xC0));
     private static readonly IPen FocusPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x00, 0x67, 0xC0)), 2);
 
-    public ReadingLine(int pageIndex, int index, TextLine line)
+    public ReadingLine(int pageIndex, int index, TextLine line, IReadOnlyList<PageLink> links)
     {
         PageIndex = pageIndex;
         Index = index;
         Line = line;
+        Links = links;
         Focusable = true;
     }
+
+    public IReadOnlyList<PageLink> Links { get; }
+
+    /// <summary>Where the line's links go, for screen readers: "Link to page 4. Press Enter to follow it."</summary>
+    public string LinkDescription
+    {
+        get
+        {
+            if (Links.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            string targets = string.Join(", ", Links.Select(Target));
+            bool followable = Links.Any(l => l.Kind == LinkKind.GoTo || LinkAddress.Openable(l.Address) is not null);
+            string press = !followable ? string.Empty : Links.Count == 1 ? " Press Enter to follow it." : " Press Enter to choose one.";
+            return (Links.Count == 1 ? $"Link to {targets}." : $"Links to {targets}.") + press;
+        }
+    }
+
+    /// <summary>Where a link goes, in words: "page 4", "example.com", or that it is not followed.</summary>
+    public static string Target(PageLink link) => link.Kind switch
+    {
+        LinkKind.GoTo => $"page {link.TargetPage + 1}",
+        LinkKind.Address when LinkAddress.Openable(link.Address) is Uri uri => LinkAddress.Destination(uri),
+        _ => "something this app does not open",
+    };
 
     public int PageIndex { get; }
 
@@ -136,16 +170,26 @@ internal sealed class ReadingLine : Control
         InvalidateVisual();
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => new ReadingLinePeer(this);
+    protected override AutomationPeer OnCreateAutomationPeer() => Links.Count > 0 ? new LinkedReadingLinePeer(this) : new ReadingLinePeer(this);
 
-    private sealed class ReadingLinePeer(ReadingLine owner) : ControlAutomationPeer(owner)
+    private class ReadingLinePeer(ReadingLine owner) : ControlAutomationPeer(owner)
     {
+        protected ReadingLine Line => owner;
+
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
 
         protected override string GetNameCore() => owner.Line.Text;
 
+        protected override string? GetHelpTextCore() => owner.Links.Count > 0 ? owner.LinkDescription : base.GetHelpTextCore();
+
         protected override bool IsContentElementCore() => true;
 
         protected override bool IsControlElementCore() => true;
+    }
+
+    // Only lines with links can be invoked, so screen readers do not call every line clickable.
+    private sealed class LinkedReadingLinePeer(ReadingLine owner) : ReadingLinePeer(owner), IInvokeProvider
+    {
+        public void Invoke() => Line.FindAncestorOfType<DocumentView>()?.ActivateLine(Line);
     }
 }

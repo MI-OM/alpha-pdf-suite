@@ -825,19 +825,15 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         return new string(buffer, 0, buffer.Length - 1).Trim();
     }
 
-    // Only destinations in this document: a direct one, or a go-to action's. Any other action, such
-    // as a link to a website, has no target here.
+    // Only destinations in this document: a go-to action's, or for an entry without an action its
+    // own. Any other action, such as a link to a website, has no target here. FPDFBookmark_GetDest
+    // alone also returns the destination of an entry pointing into another file (finding 59).
     private (int? Page, double? Top) BookmarkTarget(nint bookmark)
     {
-        nint destination = PdfiumNative.FPDFBookmark_GetDest(_document, bookmark);
-        if (destination == 0)
-        {
-            nint action = PdfiumNative.FPDFBookmark_GetAction(bookmark);
-            if (action != 0 && PdfiumNative.FPDFAction_GetType(action).Value == PdfiumNative.PDFACTION_GOTO)
-            {
-                destination = PdfiumNative.FPDFAction_GetDest(_document, action);
-            }
-        }
+        nint action = PdfiumNative.FPDFBookmark_GetAction(bookmark);
+        nint destination = action == 0
+            ? PdfiumNative.FPDFBookmark_GetDest(_document, bookmark)
+            : PdfiumNative.FPDFAction_GetType(action).Value == PdfiumNative.PDFACTION_GOTO ? PdfiumNative.FPDFAction_GetDest(_document, action) : 0;
 
         if (destination == 0)
         {
@@ -860,6 +856,95 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         }
 
         return (page, top);
+    }
+
+    public IReadOnlyList<PageLink> GetLinks(int pageIndex)
+    {
+        lock (PdfiumLibrary.Sync)
+        {
+            ThrowIfDisposed();
+            nint page = GetLoadedPage(pageIndex);
+            PageGeometry geometry = Geometry(page);
+            var links = new List<PageLink>();
+            int position = 0;
+            nint link;
+            while (links.Count < PageLink.MaxPerPage && PdfiumNative.FPDFLink_Enumerate(page, &position, &link) != 0)
+            {
+                FS_RECTF rect;
+                if (link == 0 || PdfiumNative.FPDFLink_GetAnnotRect(link, &rect) == 0
+                    || !float.IsFinite(rect.Left + rect.Top + rect.Right + rect.Bottom))
+                {
+                    continue;
+                }
+
+                PageRect bounds = geometry.ToDisplay(
+                    Math.Min(rect.Left, rect.Right), Math.Min(rect.Bottom, rect.Top), Math.Max(rect.Left, rect.Right), Math.Max(rect.Bottom, rect.Top));
+                if (bounds.Right - bounds.Left > 0 && bounds.Bottom - bounds.Top > 0)
+                {
+                    links.Add(LinkOf(link, bounds));
+                }
+            }
+
+            return links;
+        }
+    }
+
+    // A link's action decides what it does; only a link without one uses its own destination.
+    // FPDFLink_GetDest alone also returns the destination of a link to another file, which names a
+    // page of that file, not of this one (finding 59).
+    private PageLink LinkOf(nint link, PageRect bounds)
+    {
+        nint action = PdfiumNative.FPDFLink_GetAction(link);
+        uint type = action == 0 ? 0 : (uint)PdfiumNative.FPDFAction_GetType(action).Value;
+        nint destination = action == 0
+            ? PdfiumNative.FPDFLink_GetDest(_document, link)
+            : type == PdfiumNative.PDFACTION_GOTO ? PdfiumNative.FPDFAction_GetDest(_document, action) : 0;
+
+        if (destination != 0 && DestinationTarget(destination) is { } target)
+        {
+            return new PageLink(bounds, LinkKind.GoTo, target.Page, target.Top, string.Empty);
+        }
+
+        if (type == PdfiumNative.PDFACTION_URI)
+        {
+            int needed = (int)Math.Min(PdfiumNative.FPDFAction_GetURIPath(_document, action, null, new CULong(0)).Value, LinkAddress.MaxLength + 1);
+            if (needed > 1)
+            {
+                var buffer = new byte[needed];
+                fixed (byte* p = buffer)
+                {
+                    PdfiumNative.FPDFAction_GetURIPath(_document, action, p, new CULong((uint)needed));
+                }
+
+                // Longer than the longest address considered: kept too long, so it is not opened.
+                string address = System.Text.Encoding.UTF8.GetString(buffer, 0, needed - 1);
+                return new PageLink(bounds, LinkKind.Address, null, null, address);
+            }
+        }
+
+        return new PageLink(bounds, LinkKind.Other, null, null, string.Empty);
+    }
+
+    // The page a destination names, and the point on it as shown, if it gives one.
+    private (int Page, double? Top)? DestinationTarget(nint destination)
+    {
+        int page = PdfiumNative.FPDFDest_GetDestPageIndex(_document, destination);
+        if (page < 0 || page >= PdfiumNative.FPDF_GetPageCount(_document))
+        {
+            return null;
+        }
+
+        int hasX, hasY, hasZoom;
+        float x, y, zoom;
+        if (PdfiumNative.FPDFDest_GetLocationInPage(destination, &hasX, &hasY, &hasZoom, &x, &y, &zoom) == 0 || hasY == 0 || !float.IsFinite(y))
+        {
+            return (page, null);
+        }
+
+        PageGeometry target = Geometry(GetLoadedPage(page));
+        double left = hasX != 0 && float.IsFinite(x) ? x : target.Left;
+        (double _, double top) = target.ToDisplay(left, y);
+        return (page, Math.Clamp(top, 0, target.DisplaySize.Height));
     }
 
     public int AttachmentCount

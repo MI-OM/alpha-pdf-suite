@@ -28,7 +28,8 @@ The app tells you this where you make these changes.
 The app does not use the network. These open your web browser, and only when you choose them:
 - Help, Report a Bug;
 - Help, Report a Security Vulnerability;
-- About, Source Code, Security Policy or Report a Bug.
+- About, Source Code, Security Policy or Report a Bug;
+- a link to a website or email address in a document, after you confirm it, seeing the full address. [Q35.]
 
 From then on, the website's own privacy terms apply.
 

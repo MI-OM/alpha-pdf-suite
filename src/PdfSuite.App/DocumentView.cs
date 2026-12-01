@@ -181,6 +181,7 @@ internal sealed partial class DocumentView : Control
         ClearSelection();
         _characters.Clear();
         _characterRequests.Clear();
+        ClearLinks();
         _session = session;
         _offset = default;
         if (session is not null)
@@ -531,6 +532,7 @@ internal sealed partial class DocumentView : Control
         }
 
         ClearSelection();
+        PressLink(page, at);
         _dragging = true;
         e.Pointer.Capture(this);
         _pendingDrag = (page, at);
@@ -544,6 +546,8 @@ internal sealed partial class DocumentView : Control
         {
             return;
         }
+
+        ShowLinkCursor(e.GetPosition(this));
 
         if (_dragging && PageAt(e.GetPosition(this), clamp: true) is (int page, Point at))
         {
@@ -563,11 +567,13 @@ internal sealed partial class DocumentView : Control
         _dragging = false;
         e.Pointer.Capture(null);
 
-        // A click without a drag selects nothing.
+        // A click without a drag selects nothing, and on a link follows it.
         if (_selectionAnchor == _selectionFocus)
         {
             ClearSelection();
         }
+
+        ReleaseLink(e.GetPosition(this));
     }
 
     /// <summary>Whether any text is selected.</summary>
@@ -942,6 +948,7 @@ internal sealed partial class DocumentView : Control
             case Key.A when control: _ = SelectAllOnPageAsync(); break;
             case Key.C when control: CopyRequested?.Invoke(); break;
             case Key.Escape when HasSelection: ClearSelection(); break;
+            case Key.Enter when !control && e.Source is ReadingLine { Links.Count: > 0 } line: ActivateLine(line); break;
             default: e.Handled = false; break;
         }
     }
@@ -1065,7 +1072,7 @@ internal sealed partial class DocumentView : Control
 
             if (_textLines.TryGetValue(page, out IReadOnlyList<TextLine>? lines))
             {
-                var element = new PageElement(page, _session.PageSizes.Count, lines, _unreadableText.Contains(page));
+                var element = new PageElement(page, _session.PageSizes.Count, lines, _unreadableText.Contains(page), _links.GetValueOrDefault(page) ?? []);
                 _pageElements[page] = element;
                 VisualChildren.Add(element);
                 LogicalChildren.Add(element);
@@ -1125,6 +1132,9 @@ internal sealed partial class DocumentView : Control
         try
         {
             IReadOnlyList<TextLine> lines = await session.GetTextLinesAsync(page);
+
+            // The page's links first, so its reading lines know theirs when they are made.
+            await LinksAsync(page);
             if (session == _session)
             {
                 _textLines[page] = lines;

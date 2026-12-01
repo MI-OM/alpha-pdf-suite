@@ -63,6 +63,23 @@ internal static unsafe partial class PdfiumNative
 
     // fpdf_doc.h: the outline (bookmarks) and destinations. Bookmark titles are UTF-16LE with a terminator.
     internal const uint PDFACTION_GOTO = 1;
+    internal const uint PDFACTION_URI = 3;
+
+    // fpdf_doc.h: link annotations. A URI is 7-bit ASCII with a terminator; the length includes it.
+    [LibraryImport(Library)]
+    internal static partial int FPDFLink_Enumerate(nint page, int* startPos, nint* linkAnnot);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFLink_GetAnnotRect(nint linkAnnot, FS_RECTF* rect);
+
+    [LibraryImport(Library)]
+    internal static partial nint FPDFLink_GetDest(nint document, nint link);
+
+    [LibraryImport(Library)]
+    internal static partial nint FPDFLink_GetAction(nint link);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAction_GetURIPath(nint document, nint action, byte* buffer, CULong length);
 
     [LibraryImport(Library)]
     internal static partial nint FPDFBookmark_GetFirstChild(nint document, nint bookmark);

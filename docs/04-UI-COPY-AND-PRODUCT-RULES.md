@@ -356,6 +356,20 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - We couldn't change this document's details, because its metadata could not be read. Nothing was changed.
 - We couldn't change this document's details.
 
+## 5i. Links in documents (as built 2026-12-01, for review; decisions for review, Q35)
+
+**Confirmation:** heading "Open this link?"; body "It opens in your web browser, on the website example.com:" then the full address on its own line, or "It opens your email program to write to someone@example.com:"; buttons Open Link and Cancel, Cancel the default.
+
+**A line being read with a link, for screen readers:** "Link to page 4. Press Enter to follow it." / "Link to example.com. …" / "Links to page 4, example.com. Press Enter to choose one." / "Link to something this app does not open."
+
+**Several links on a line:** "Follow which link?", "This line has more than one link.", a button for each ("Page 4", "Example.com") and Cancel.
+
+**Messages:**
+- Went to page 4.
+- Opened example.com in your web browser. / Opened your email program, to write to someone@example.com.
+- This link was not followed: “javascript:alert(1)” is not a web or email address this app opens.
+- This link was not followed. It would open another file or run something, which this app does not do.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

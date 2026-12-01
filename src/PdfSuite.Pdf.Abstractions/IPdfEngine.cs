@@ -58,6 +58,12 @@ public interface IPdfDocument : IDisposable
     /// hostile outline that loops cannot hang the reader.
     /// </summary>
     IReadOnlyList<OutlineItem> GetOutline();
+
+    /// <summary>
+    /// A page's links, at most <see cref="PageLink.MaxPerPage"/>, where they are on the page as shown,
+    /// with what each does. Reading them follows nothing.
+    /// </summary>
+    IReadOnlyList<PageLink> GetLinks(int pageIndex);
 }
 
 /// <summary>Page width and height in PDF points (1/72 inch), as reported by the engine.</summary>

@@ -112,6 +112,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.GetCharacters:
                     GetCharacters(request);
                     break;
+                case MessageKind.GetLinks:
+                    GetLinks(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -509,6 +512,18 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Characters, request.RequestId, payload);
+    }
+
+    // Payload: [docId][page]. Response: Links (LinkWire).
+    private void GetLinks(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        IPdfDocument document = _documents[reader.ReadInt32()];
+        IReadOnlyList<PageLink> links = document.GetLinks(reader.ReadInt32());
+        byte[] payload = new byte[LinkWire.SizeOf(links)];
+        var writer = new PayloadWriter(payload);
+        LinkWire.Write(ref writer, links);
+        MessageIO.Write(output, MessageKind.Links, request.RequestId, payload);
     }
 
     // Payload: [docId]. Response: [version][int32 flags: 1 encrypted, 2 tagged][int32 permission bits]
