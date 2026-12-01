@@ -131,6 +131,18 @@ public sealed record AddTextBox(int PageIndex, PageRect Bounds, string Text, Ann
 }
 
 /// <summary>
+/// Moves a comment by (<paramref name="Dx"/>, <paramref name="Dy"/>) points on the page as shown, right
+/// and down, kept on the page (decisions for review, Q38). Its appearance moves with it. Highlights,
+/// underlines, strikethroughs and squiggly underlines mark text, so they do not move.
+/// </summary>
+public sealed record MoveAnnotation(int PageIndex, int Index, double Dx, double Dy) : AnnotationEdit(PageIndex)
+{
+    /// <summary>Whether comments of this kind can be moved.</summary>
+    public static bool CanMove(AnnotationKind kind) =>
+        kind is not (AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly or AnnotationKind.Other);
+}
+
+/// <summary>
 /// Replaces an annotation's comment (its /Contents); an empty one removes it. A text box's appearance
 /// is drawn again with the new text.
 /// </summary>

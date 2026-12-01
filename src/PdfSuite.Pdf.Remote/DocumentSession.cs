@@ -169,6 +169,13 @@ public sealed class DocumentSession : IDisposable
         return await client.GetCharactersAsync(documentId, pageIndex, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The comments with where they are, without the text they mark: quicker, for finding them on the page.</summary>
+    public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationPlacesAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetAnnotationsAsync(documentId, PageSizes.Count, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken, withMarkedText: false).ConfigureAwait(false);
+    }
+
     /// <summary>What the document holds that this app never runs or opens (decisions for review, Q36).</summary>
     public async Task<ActiveContent> GetActiveContentAsync(CancellationToken cancellationToken = default)
     {

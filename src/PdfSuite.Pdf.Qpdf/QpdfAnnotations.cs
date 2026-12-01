@@ -179,6 +179,9 @@ public static class QpdfAnnotations
                 case SetAnnotationColor recolor:
                     Recolor(edit, page, geometry(recolor.PageIndex), recolor, date);
                     break;
+                case MoveAnnotation move:
+                    Move(edit, page, geometry(move.PageIndex), move, date);
+                    break;
                 default:
                     throw new ArgumentException($"Unknown annotation change {change.GetType().Name}.", nameof(edits));
             }
@@ -649,6 +652,86 @@ public static class QpdfAnnotations
         }
 
         return [.. strokes];
+    }
+
+    // Moves a comment's rectangle and every position it holds by the same amount in PDF space, so
+    // its appearance, drawn in its rectangle, moves with it. Kept within the page's box; a pop-up
+    // moves with its comment.
+    private static void Move(QpdfEdit edit, QpdfObject page, PageGeometry geometry, MoveAnnotation move, string date)
+    {
+        if (!double.IsFinite(move.Dx) || !double.IsFinite(move.Dy) || Math.Abs(move.Dx) > 14_400 || Math.Abs(move.Dy) > 14_400)
+        {
+            throw new ArgumentException("A comment needs a distance to move by.", nameof(move));
+        }
+
+        QpdfObject target = Markup(edit, page, move.PageIndex, move.Index);
+        AnnotationKind kind = KindOf(edit.NameValue(edit.Get(target, "/Subtype")) ?? string.Empty);
+        if (!MoveAnnotation.CanMove(kind))
+        {
+            throw new ArgumentException("Highlights, underlines and strikethroughs mark text, so they cannot be moved.", nameof(move));
+        }
+
+        var rect = Rect(edit, edit.Get(target, "/Rect"))
+            ?? throw new ArgumentException($"Comment {move.Index + 1} on page {move.PageIndex + 1} has no usable rectangle.", nameof(move));
+
+        // The distance as shown, turned into PDF space, then shortened to keep the comment on the page.
+        var (x0, y0) = geometry.ToPage(0, 0);
+        var (x1, y1) = geometry.ToPage(move.Dx, move.Dy);
+        double dx = Within(x1 - x0, geometry.Left - rect.Left, geometry.Right - rect.Right);
+        double dy = Within(y1 - y0, geometry.Bottom - rect.Bottom, geometry.Top - rect.Top);
+
+        foreach (string key in new[] { "/Rect", "/QuadPoints", "/Vertices", "/L", "/CL" })
+        {
+            Shift(edit, target, key, dx, dy);
+        }
+
+        QpdfObject ink = edit.Get(target, "/InkList");
+        if (edit.IsArray(ink))
+        {
+            QpdfObject moved = edit.NewArray();
+            foreach (QpdfObject stroke in edit.Items(ink))
+            {
+                edit.Append(moved, edit.IsArray(stroke) ? Shifted(edit, stroke, dx, dy) : stroke);
+            }
+
+            edit.Set(target, "/InkList", moved);
+        }
+
+        QpdfObject popup = edit.Get(target, "/Popup");
+        if (edit.IsDictionary(popup))
+        {
+            Shift(edit, popup, "/Rect", dx, dy);
+        }
+
+        edit.Set(target, "/M", edit.NewText(date));
+    }
+
+    // A distance shortened to lie between low and high; none when they leave no room.
+    private static double Within(double distance, double low, double high) =>
+        low > high ? 0 : Math.Clamp(distance, low, high);
+
+    private static void Shift(QpdfEdit edit, QpdfObject dictionary, string key, double dx, double dy)
+    {
+        QpdfObject value = edit.Get(dictionary, key);
+        if (edit.IsArray(value))
+        {
+            edit.Set(dictionary, key, Shifted(edit, value, dx, dy));
+        }
+    }
+
+    // A new array of x, y pairs, each moved; anything that is not a number is kept as it was.
+    private static QpdfObject Shifted(QpdfEdit edit, QpdfObject array, double dx, double dy)
+    {
+        QpdfObject moved = edit.NewArray();
+        IReadOnlyList<QpdfObject> items = edit.Items(array);
+        for (int i = 0; i < items.Count; i++)
+        {
+            edit.Append(moved, edit.IsNumber(items[i]) && double.IsFinite(edit.NumberValue(items[i]))
+                ? edit.NewReal(Math.Round(edit.NumberValue(items[i]) + (i % 2 == 0 ? dx : dy), 3))
+                : items[i]);
+        }
+
+        return moved;
     }
 
     private static AnnotationFonts FontsFor(AnnotationFonts? fonts) =>

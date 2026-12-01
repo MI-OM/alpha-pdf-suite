@@ -92,6 +92,16 @@ internal sealed class CommentsPanel : DockPanel
 
     public PageAnnotation? Selected => (_list.SelectedItem as Item)?.Comment;
 
+    /// <summary>Chooses the entry for a comment at the same page and place, if it is listed.</summary>
+    public void Select(PageAnnotation comment)
+    {
+        if ((_list.ItemsSource as IEnumerable<Item>)?.FirstOrDefault(i => i.Comment.PageIndex == comment.PageIndex && i.Comment.Index == comment.Index) is Item item)
+        {
+            _list.SelectedItem = item;
+            _list.ScrollIntoView(item);
+        }
+    }
+
     /// <summary>
     /// Shows a document's comments; null while they load or with no document. The entry at the same
     /// page and place as <paramref name="keep"/> stays selected, if there is one.

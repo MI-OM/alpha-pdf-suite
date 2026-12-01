@@ -284,6 +284,7 @@ internal sealed partial class DocumentView
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        CancelCommentDrag();
         EndStroke();
         if (_shapeStart is not null)
         {

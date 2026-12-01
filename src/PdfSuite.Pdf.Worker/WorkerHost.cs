@@ -424,7 +424,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
     // in page order, read with qpdf, then placed and given their marked text with PDFium.
     private void GetAnnotations(in Message request)
     {
-        int id = new PayloadReader(request.Payload).ReadInt32();
+        var query = new PayloadReader(request.Payload);
+        int id = query.ReadInt32();
+        bool withMarkedText = request.Payload.Length < 8 || (query.ReadInt32() & 1) != 0;
         var document = (PdfiumDocument)_documents[id];
         IReadOnlyList<QpdfAnnotation> found = QpdfAnnotations.List(document.Data, _passwords[id]);
         var result = new List<PageAnnotation>(found.Count);
@@ -443,7 +445,7 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
             AnnotationKind kind = QpdfAnnotations.KindOf(a.Subtype);
             string marked = string.Empty;
             bool markup = kind is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Squiggly;
-            if (markup && a.Quads.Count > 0)
+            if (markup && withMarkedText && a.Quads.Count > 0)
             {
                 characters ??= document.GetCharacters(page);
                 PageGeometry g = geometry;

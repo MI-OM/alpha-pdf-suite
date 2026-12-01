@@ -21,6 +21,7 @@ internal sealed partial class MainWindow
     private Button? _editCommentButton;
     private Button? _deleteCommentButton;
     private Button? _colourCommentButton;
+    private Button? _moveCommentButton;
     private DocumentSession? _commentsLoadedFor;
 
     private bool CommentsShown => _sidebar.IsVisible && _sidebar.SelectedIndex == CommentsTab;
@@ -107,7 +108,40 @@ internal sealed partial class MainWindow
                 return item;
             }).ToList(),
         };
-        return [_editCommentButton, _deleteCommentButton, _colourCommentButton];
+        // Moving without dragging: where the comment's corner goes, typed (Q38; WCAG 2.5.7).
+        _moveCommentButton = new Button { Content = "Move…", IsEnabled = false };
+        Avalonia.Controls.ToolTip.SetTip(_moveCommentButton, "Move the selected comment to another place on its page. You can also drag it on the page");
+        _moveCommentButton.Click += async (_, _) => await MoveCommentFromDialogAsync();
+        _view.CommentPressed += comment =>
+        {
+            if (CommentsShown)
+            {
+                _comments.Select(comment);
+            }
+        };
+        _view.CommentMoved += (comment, dx, dy) => _ = MoveCommentAsync(comment, dx, dy);
+        return [_editCommentButton, _deleteCommentButton, _colourCommentButton, _moveCommentButton];
+    }
+
+    private async Task MoveCommentFromDialogAsync()
+    {
+        if (_comments.Selected is not PageAnnotation chosen || !MoveAnnotation.CanMove(chosen.Kind) || _view.Session is not DocumentSession session
+            || chosen.PageIndex >= session.PageSizes.Count)
+        {
+            return;
+        }
+
+        if (await MoveCommentDialog.AskAsync(this, chosen, session.PageSizes[chosen.PageIndex]) is (double dx, double dy) && Math.Abs(dx) + Math.Abs(dy) >= 0.01)
+        {
+            await MoveCommentAsync(chosen, dx, dy);
+        }
+    }
+
+    private Task MoveCommentAsync(PageAnnotation comment, double dx, double dy)
+    {
+        string what = CommentsPanel.KindName(comment.Kind).ToLowerInvariant();
+        return ApplyAnnotationsAsync([new MoveAnnotation(comment.PageIndex, comment.Index, dx, dy)],
+            $"Moved the {what} on page {comment.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it.");
     }
 
     private Task RecolourCommentAsync(CommentColour colour)
@@ -133,6 +167,7 @@ internal sealed partial class MainWindow
         _editCommentButton?.SetValue(IsEnabledProperty, chosen);
         _deleteCommentButton?.SetValue(IsEnabledProperty, chosen);
         _colourCommentButton?.SetValue(IsEnabledProperty, chosen && CanRecolour(_comments.Selected!));
+        _moveCommentButton?.SetValue(IsEnabledProperty, chosen && MoveAnnotation.CanMove(_comments.Selected!.Kind));
     }
 
     private async Task MarkUpAsync(AnnotationKind kind)

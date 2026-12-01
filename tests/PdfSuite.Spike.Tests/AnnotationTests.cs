@@ -782,6 +782,118 @@ public sealed class AnnotationTests
         Assert.Equal((400d, 30d), (Math.Round(stamp.Bounds.Left, 1), Math.Round(stamp.Bounds.Top, 1)));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Moving_AComment_MovesItAndItsDrawing_AsTheReaderSeesThePage(int quarterTurns)
+    {
+        byte[] first = Apply(BlankPage(quarterTurns), new AddShape(0, AnnotationKind.Rectangle, new PageRect(100, 200, 200, 260), AnnotationColor.Red, 4));
+        byte[] moved = Apply(first, new MoveAnnotation(0, 0, 50, 30));
+
+        using var document = (PdfiumDocument)_pdfium.Open(moved);
+        QpdfAnnotation shape = Assert.Single(QpdfAnnotations.List(moved));
+        PageRect shown = Round(document.GetPageGeometry(0).ToDisplay(shape.Rect.Left, shape.Rect.Bottom, shape.Rect.Right, shape.Rect.Top));
+        Assert.Equal(new PageRect(150, 230, 250, 290), shown);
+
+        // Drawn at the new place, edge included; nothing left at the old left edge.
+        static bool Red((byte R, byte G, byte B) p) => p.R > 150 && p.G < 90 && p.B < 90;
+        Assert.Contains(Pixels(Render(document, new PageRect(150, 250, 154, 270))), Red);
+        Assert.DoesNotContain(Pixels(Render(document, new PageRect(100, 220, 104, 240))), Red);
+    }
+
+    [Fact]
+    public void Moving_CarriesEveryPositionACommentHolds_AndKeepsItOnThePage()
+    {
+        byte[] source = BlankPage(0);
+        byte[] first = Apply(source,
+            new AddInk(0, [[new PagePoint(100, 100), new PagePoint(150, 120)]], AnnotationColor.Blue, 2),
+            new AddTextBox(0, new PageRect(300, 300, 450, 300), "Moved text", AnnotationColor.Red),
+            new AddNote(0, 50, 600, AnnotationColor.Yellow, "Note"),
+            new AddStamp(0, StampKind.Draft, 300, 500));
+        IReadOnlyList<QpdfAnnotation> before = QpdfAnnotations.List(first);
+        byte[] moved = Apply(first,
+            new MoveAnnotation(0, 0, 10, 20),
+            new MoveAnnotation(0, 1, -40, 15),
+            new MoveAnnotation(0, 2, 10_000, 10_000),
+            new MoveAnnotation(0, 3, -10_000, -10_000));
+        IReadOnlyList<QpdfAnnotation> after = QpdfAnnotations.List(moved);
+
+        // In PDF space, right is +x and down is -y on an upright page.
+        Assert.Equal((before[0].Rect.Left + 10, before[0].Rect.Top - 20), (Math.Round(after[0].Rect.Left, 3), Math.Round(after[0].Rect.Top, 3)));
+        Assert.Equal((before[1].Rect.Left - 40, before[1].Rect.Top - 15), (Math.Round(after[1].Rect.Left, 3), Math.Round(after[1].Rect.Top, 3)));
+        Assert.Equal((612d, 0d), (Math.Round(after[2].Rect.Right, 3), Math.Round(after[2].Rect.Bottom, 3)));
+        Assert.Equal((0d, 792d), (Math.Round(after[3].Rect.Left, 3), Math.Round(after[3].Rect.Top, 3)));
+        Assert.Equal(before.Select(a => Math.Round(a.Rect.Right - a.Rect.Left, 3)), after.Select(a => Math.Round(a.Rect.Right - a.Rect.Left, 3)));
+
+        using (QpdfEdit edit = QpdfEdit.Open(moved))
+        {
+            QpdfObject ink = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            double[] points = [.. edit.Items(edit.Items(edit.Get(ink, "/InkList"))[0]).Select(edit.NumberValue)];
+            Assert.Equal(new[] { 110d, 672d, 160d, 652d }, points);
+        }
+
+        // The text box's text is drawn at its new place.
+        using var document = (PdfiumDocument)_pdfium.Open(moved);
+        PageRect box = document.GetPageGeometry(0).ToDisplay(after[1].Rect.Left, after[1].Rect.Bottom, after[1].Rect.Right, after[1].Rect.Top);
+        byte[] pixels = Render(document, box, out int width, out int height);
+        Assert.NotNull(DarkBox(pixels, width, height, inset: 4));
+    }
+
+    [Fact]
+    public void Moving_TakesANotesPopUpAlong_AndRefusesWhatCannotMove()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+        byte[] first = Apply(source, new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow), new AddNote(0, 400, 100, AnnotationColor.Yellow, "Note"));
+        byte[] withPopup;
+        using (QpdfEdit edit = QpdfEdit.Open(first))
+        {
+            QpdfObject note = edit.Items(edit.Get(edit.Page(0), "/Annots"))[1];
+            QpdfObject popup = edit.NewDictionary();
+            edit.Set(popup, "/Type", edit.NewName("/Annot"));
+            edit.Set(popup, "/Subtype", edit.NewName("/Popup"));
+            edit.Set(popup, "/Rect", Numbers(edit, 420, 600, 600, 700));
+            edit.Set(popup, "/Parent", note);
+            popup = edit.MakeIndirect(popup);
+            edit.Set(note, "/Popup", popup);
+            edit.Append(edit.Get(edit.Page(0), "/Annots"), popup);
+            withPopup = edit.Save();
+        }
+
+        byte[] moved = Apply(withPopup, new MoveAnnotation(0, 1, 30, 0));
+        using (QpdfEdit edit = QpdfEdit.Open(moved))
+        {
+            QpdfObject popup = edit.Get(edit.Items(edit.Get(edit.Page(0), "/Annots"))[1], "/Popup");
+            Assert.Equal(new[] { 450d, 600, 630, 700 }, edit.Items(edit.Get(popup, "/Rect")).Select(edit.NumberValue));
+        }
+
+        Assert.Throws<ArgumentException>(() => Apply(first, new MoveAnnotation(0, 0, 10, 10)));
+        Assert.Throws<ArgumentException>(() => Apply(first, new MoveAnnotation(0, 1, double.NaN, 10)));
+        Assert.Throws<ArgumentException>(() => Apply(first, new MoveAnnotation(0, 5, 10, 10)));
+        Assert.False(MoveAnnotation.CanMove(AnnotationKind.Underline));
+        Assert.True(MoveAnnotation.CanMove(AnnotationKind.Stamp));
+    }
+
+    [Fact]
+    public async Task ThroughTheWorker_ACommentIsMoved_AndPlacesAreListedWithoutMarkedText()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+        byte[] first = Apply(source, new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow), new AddNote(1, 100, 100, AnnotationColor.Yellow, "Note"));
+        Func<WorkerClient> start = () => WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        using DocumentSession session = await DocumentSession.OpenAsync(start, first, null, Ct);
+        IReadOnlyList<PageAnnotation> places = await session.GetAnnotationPlacesAsync(Ct);
+        Assert.Equal(new[] { string.Empty, string.Empty }, places.Select(p => p.MarkedText));
+        Assert.Equal(Heading, (await session.GetAnnotationsAsync(Ct))[0].MarkedText);
+
+        byte[] moved = await session.EditAnnotationsAsync([new MoveAnnotation(1, places[1].Index, 25, 50)], Ct);
+        using DocumentSession reopened = await DocumentSession.OpenAsync(start, moved, null, Ct);
+        PageAnnotation note = (await reopened.GetAnnotationPlacesAsync(Ct))[1];
+        Assert.Equal(new PageRect(125, 150, 145, 170), Round(note.Bounds));
+    }
+
     [Fact]
     public void AnAuthor_IsWritten_OnlyWhenTheReaderChoseOne()
     {

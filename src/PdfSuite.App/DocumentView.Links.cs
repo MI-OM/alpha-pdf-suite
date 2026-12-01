@@ -125,7 +125,7 @@ internal sealed partial class DocumentView
     // While no tool is chosen, a hand over a link.
     private void ShowLinkCursor(Point position)
     {
-        if (_tool != DrawTool.None || _dragging)
+        if (_tool != DrawTool.None || _dragging || _commentDrag is not null)
         {
             return;
         }

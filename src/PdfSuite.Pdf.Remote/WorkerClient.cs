@@ -863,10 +863,12 @@ public sealed class WorkerClient : IDisposable
     }
 
     /// <summary>The document's comments (markup annotations), in page order; see <see cref="PageAnnotation"/>.</summary>
-    public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationsAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PageAnnotation>> GetAnnotationsAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default, bool withMarkedText = true)
     {
-        byte[] header = new byte[4];
-        new PayloadWriter(header).WriteInt32(documentId);
+        byte[] header = new byte[8];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(withMarkedText ? 1 : 0);
         using Message response = await RequestAsync(MessageKind.GetAnnotations, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
         ThrowIfError(response);
         Expect(response, MessageKind.Annotations);

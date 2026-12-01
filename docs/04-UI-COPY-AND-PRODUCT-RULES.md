@@ -290,7 +290,9 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Colour choice:** a list named "Comment colour", after Draw, with the tooltip "The colour of new highlights, underlines, strikethroughs, notes and drawings". Entries: Standard, Yellow, Green, Blue, Pink, Red, each a name with a swatch. Standard gives highlights and notes yellow, underlines green and strikethroughs red.
 
-**Comments tab:** lists every comment in page order. Its tools are Edit Comment…, Delete (the Delete key too) and Change Colour, a menu of the named colours for a highlight, underline, strikethrough or note. Message: "Made the highlight on page 3 green. Ctrl+Z undoes it."
+**Comments tab:** lists every comment in page order. Its tools are Edit Comment…, Delete (the Delete key too), Change Colour, a menu of the named colours for a highlight, underline, strikethrough or note, and Move… ("Move the selected comment to another place on its page. You can also drag it on the page"). Message: "Made the highlight on page 3 green. Ctrl+Z undoes it."
+
+**Moving a comment (as built 2026-12-01, for review; decisions for review, Q38):** drag it on the page, or Move…: heading "Move Comment", "Where its top-left corner is on page 3, in millimetres. It stays on the page." (or inches), fields "From the left edge (mm)" and "From the top edge (mm)", buttons Move and Cancel. Message: "Moved the stamp on page 3. Ctrl+Z undoes it."
 
 **Kinds, as listed:** Highlight, Underline, Strikethrough, Squiggly underline, Note, Text box, Drawing, Rectangle, Ellipse, Line, Shape, Stamp, Insertion mark, Attached file; anything else is "Comment".
 

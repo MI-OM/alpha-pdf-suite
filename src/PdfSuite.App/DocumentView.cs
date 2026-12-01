@@ -184,9 +184,12 @@ internal sealed partial class DocumentView : Control
         ClearLinks();
         _session = session;
         _offset = default;
+        _commentPlaces = [];
+        _commentDrag = null;
         if (session is not null)
         {
             session.StateChanged += OnSessionStateChanged;
+            _ = LoadCommentPlacesAsync(session);
         }
 
         RecomputePageLayout();
@@ -443,6 +446,7 @@ internal sealed partial class DocumentView : Control
 
             DrawSelection(context, page, pageRect);
             DrawCommentFocus(context, page, pageRect);
+            DrawCommentDrag(context, page, pageRect);
             DrawDrawings(context, page, pageRect);
         }
 
@@ -525,6 +529,11 @@ internal sealed partial class DocumentView : Control
         }
 
         _lastReadLine = null;
+        if (e.ClickCount == 1 && StartCommentDrag(e, page, at))
+        {
+            return;
+        }
+
         if (e.ClickCount == 2)
         {
             _ = SelectWordAsync(page, at);
@@ -542,12 +551,15 @@ internal sealed partial class DocumentView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (ContinueDrawing(e))
+        if (ContinueDrawing(e) || ContinueCommentDrag(e))
         {
             return;
         }
 
-        ShowLinkCursor(e.GetPosition(this));
+        if (!ShowCommentCursor(e.GetPosition(this)))
+        {
+            ShowLinkCursor(e.GetPosition(this));
+        }
 
         if (_dragging && PageAt(e.GetPosition(this), clamp: true) is (int page, Point at))
         {
@@ -559,7 +571,7 @@ internal sealed partial class DocumentView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (EndDrawing(e) || !_dragging)
+        if (EndDrawing(e) || EndCommentDrag(e) || !_dragging)
         {
             return;
         }
@@ -947,6 +959,7 @@ internal sealed partial class DocumentView : Control
             case Key.D2 or Key.NumPad2 when control: FitWidth(); break;
             case Key.A when control: _ = SelectAllOnPageAsync(); break;
             case Key.C when control: CopyRequested?.Invoke(); break;
+            case Key.Escape when CancelCommentDrag(): break;
             case Key.Escape when HasSelection: ClearSelection(); break;
             case Key.Enter when !control && e.Source is ReadingLine { Links.Count: > 0 } line: ActivateLine(line); break;
             default: e.Handled = false; break;
