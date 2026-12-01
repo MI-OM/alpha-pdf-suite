@@ -120,7 +120,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Metadata sanitisation workflow | v1 | Not started | The redaction scrub removes document-level metadata (S5) |
 | Redaction (rasterise, rewrite, scrub, verify) | v1 | Prototyped (no user interface) | Every canary removed; every negative control rejected; all three OSes (S5; ADR-0006). Runs in the worker |
 | Redaction that keeps vector content and text | Later | Not started | A glyph-level probe works for some fonts (finding 36) |
-| Warn about embedded files, suspicious links, active content | v1 | Not started | — |
+| Warn about embedded files, suspicious links, active content | v1 | Prototyped | On opening, qpdf looks through the document's structure in the worker; a bar says what it holds that never runs or opens here (scripts, attached files, actions opening other files or programs, forms that send data, XFA forms, media), with Details… and Dismiss (Q36). Links are confirmed one by one when followed (Q35) |
 | Never execute embedded files, scripts or links automatically | v1 | Prototyped (by design) | The PDFium build has no JavaScript engine. Links are followed only when the reader clicks or activates one: to a page here, or to a web or email address after confirming. Links to files, programs and scripts are never followed (Q35). Attachments are not opened at all |
 | Confirm before opening external links | v1 | Prototyped | "Open this link?" names the website or recipient on its own and shows the full address in ASCII; Cancel is the default. Only http, https and mailto, without a user name before the website (Q35) |
 | Warn when an edit will invalidate a signature | v1 | Not started | — |

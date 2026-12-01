@@ -115,6 +115,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.GetLinks:
                     GetLinks(request);
                     break;
+                case MessageKind.GetActiveContent:
+                    GetActiveContent(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -512,6 +515,21 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Characters, request.RequestId, payload);
+    }
+
+    // Payload: [docId]. Response: [int32 flags: 1 scripts, 2 other files, 4 submits, 8 XFA, 16 media,
+    // 32 complete][int32 attached files]. qpdf looks through the document's structure; nothing runs.
+    private void GetActiveContent(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        ActiveContent found = QpdfActiveContent.Scan(document.Data, _passwords[id]);
+        byte[] payload = new byte[8];
+        var writer = new PayloadWriter(payload);
+        writer.WriteInt32((found.Scripts ? 1 : 0) | (found.OpensOtherFiles ? 2 : 0) | (found.SubmitsForms ? 4 : 0)
+            | (found.XfaForm ? 8 : 0) | (found.Multimedia ? 16 : 0) | (found.Complete ? 32 : 0));
+        writer.WriteInt32(found.AttachedFiles);
+        MessageIO.Write(output, MessageKind.ActiveContent, request.RequestId, payload);
     }
 
     // Payload: [docId][page]. Response: Links (LinkWire).

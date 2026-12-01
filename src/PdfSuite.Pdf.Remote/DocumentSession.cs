@@ -169,6 +169,13 @@ public sealed class DocumentSession : IDisposable
         return await client.GetCharactersAsync(documentId, pageIndex, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>What the document holds that this app never runs or opens (decisions for review, Q36).</summary>
+    public async Task<ActiveContent> GetActiveContentAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetActiveContentAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>A page's links, checked against this document's pages.</summary>
     public async Task<IReadOnlyList<PageLink>> GetLinksAsync(int pageIndex, CancellationToken cancellationToken = default)
     {

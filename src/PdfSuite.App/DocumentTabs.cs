@@ -36,6 +36,12 @@ internal sealed class DocumentTab(DocumentSession session, string name, string? 
 
     public double Zoom { get; set; } = 1;
 
+    /// <summary>What the document holds that never runs or opens here, once looked for (Q36).</summary>
+    public PdfSuite.Pdf.Abstractions.ActiveContent? Content { get; set; }
+
+    /// <summary>Whether the reader dismissed the notice about <see cref="Content"/>.</summary>
+    public bool NoticeDismissed { get; set; }
+
     public bool Unsaved => !ReferenceEquals(CurrentData, SavedData);
 }
 

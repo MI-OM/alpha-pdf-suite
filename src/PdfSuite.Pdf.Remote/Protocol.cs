@@ -31,6 +31,7 @@ public enum MessageKind : byte
     GetAnnotations = 17,
     EditDetails = 18,
     GetLinks = 19,
+    GetActiveContent = 20,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -50,6 +51,7 @@ public enum MessageKind : byte
     Outline = 114,
     Annotations = 117,
     Links = 119,
+    ActiveContent = 120,
     Error = 199,
 }
 

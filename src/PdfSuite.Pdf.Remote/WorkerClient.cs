@@ -874,6 +874,19 @@ public sealed class WorkerClient : IDisposable
         return AnnotationWire.ReadAnnotations(ref reader, pageCount);
     }
 
+    /// <summary>What the document holds that this app never runs or opens; see <c>QpdfActiveContent.Scan</c>.</summary>
+    public async Task<ActiveContent> GetActiveContentAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.GetActiveContent, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.ActiveContent);
+        var reader = new PayloadReader(response.Payload);
+        int flags = reader.ReadInt32(), attached = reader.ReadInt32();
+        return new ActiveContent((flags & 1) != 0, Math.Clamp(attached, 0, ActiveContent.MaxObjects), (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0);
+    }
+
     private async Task<Message> RequestAsync(
         MessageKind kind, byte[] header, ReadOnlyMemory<byte> body, TimeSpan timeout, CancellationToken cancellationToken)
     {

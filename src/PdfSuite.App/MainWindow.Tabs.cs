@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using PdfSuite.Pdf.Abstractions;
 using PdfSuite.Pdf.Remote;
 
 namespace PdfSuite.App;
@@ -66,6 +67,40 @@ internal sealed partial class MainWindow
         }
 
         _view.ScrollToPage(0);
+        _ = LookForActiveContentAsync(tab);
+    }
+
+    // What the document holds that never runs or opens here, looked for once it shows (Q36). The
+    // notice reappears after dismissal only if something new is found, as after inserting pages.
+    private readonly ActiveContentNotice _notice = new();
+
+    private async Task LookForActiveContentAsync(DocumentTab tab)
+    {
+        if (_view.Session is not DocumentSession session || tab != _activeTab)
+        {
+            return;
+        }
+
+        ActiveContent found;
+        try
+        {
+            found = await session.GetActiveContentAsync();
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            return;
+        }
+
+        if (found != tab.Content)
+        {
+            tab.NoticeDismissed = false;
+            tab.Content = found;
+        }
+
+        if (tab == _activeTab)
+        {
+            _notice.Show(tab.Content, tab.NoticeDismissed);
+        }
     }
 
     /// <summary>Shows a tab once a drawing in progress is added and changes being made are done.</summary>
@@ -105,6 +140,7 @@ internal sealed partial class MainWindow
         _documentSize = tab.Size;
         _currentData = tab.CurrentData;
         _savedData = tab.SavedData;
+        _notice.Show(tab.Content, tab.NoticeDismissed);
         _undo.Clear();
         _undo.AddRange(tab.Undo);
         _redo.Clear();

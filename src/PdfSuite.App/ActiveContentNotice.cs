@@ -1,0 +1,148 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using PdfSuite.Pdf.Abstractions;
+
+namespace PdfSuite.App;
+
+/// <summary>
+/// A bar under the tabs saying what a document holds that this app never runs or opens (decisions
+/// for review, Q36; copy rules §5j), with Details… and Dismiss. Screen readers announce it when it
+/// appears. It informs; it never asks the reader to allow anything, as nothing can be allowed.
+/// </summary>
+internal sealed class ActiveContentNotice : Border
+{
+    private readonly TextBlock _summary;
+    private ActiveContent? _content;
+
+    public ActiveContentNotice()
+    {
+        IsVisible = false;
+        Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF4, 0xCE));
+        BorderBrush = new SolidColorBrush(Color.FromRgb(0xC8, 0xA4, 0x00));
+        BorderThickness = new Thickness(0, 1);
+        Padding = new Thickness(12, 6);
+        _summary = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Black };
+        AutomationProperties.SetLiveSetting(_summary, AutomationLiveSetting.Polite);
+
+        var details = new Button { Content = "Details…", Margin = new Thickness(12, 0, 0, 0) };
+        details.Click += async (_, _) =>
+        {
+            if (_content is ActiveContent content && TopLevel.GetTopLevel(this) is Window owner)
+            {
+                await ChoiceDialog.AskAsync(owner, "Content that does not run here", DetailsOf(content), ["Close"], defaultIndex: 0, cancelIndex: 0);
+            }
+        };
+        var dismiss = new Button { Content = "Dismiss", Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetName(dismiss, "Dismiss this notice");
+        dismiss.Click += (_, _) =>
+        {
+            IsVisible = false;
+            Dismissed?.Invoke();
+        };
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        buttons.Children.Add(details);
+        buttons.Children.Add(dismiss);
+        var row = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Right);
+        row.Children.Add(buttons);
+        row.Children.Add(_summary);
+        Child = row;
+    }
+
+    /// <summary>Raised when the reader dismisses the notice; the window remembers it for the document.</summary>
+    public event Action? Dismissed;
+
+    /// <summary>Shows what was found, or hides the bar when there is nothing, or it was dismissed.</summary>
+    public void Show(ActiveContent? content, bool dismissed)
+    {
+        _content = content;
+        bool show = content is { Any: true } && !dismissed;
+        _summary.Text = show ? SummaryOf(content!) : string.Empty;
+        IsVisible = show;
+    }
+
+    /// <summary>"This document has scripts and 2 attached files. For your safety, they do not run or open here."</summary>
+    public static string SummaryOf(ActiveContent content)
+    {
+        var parts = new List<(string Text, bool Plural)>();
+        if (content.Scripts)
+        {
+            parts.Add(("scripts", true));
+        }
+
+        if (content.AttachedFiles > 0)
+        {
+            parts.Add(content.AttachedFiles == 1 ? ("an attached file", false) : ($"{content.AttachedFiles} attached files", true));
+        }
+
+        if (content.OpensOtherFiles)
+        {
+            parts.Add(("links to other files or programs", true));
+        }
+
+        if (content.SubmitsForms)
+        {
+            parts.Add(("forms that send data", true));
+        }
+
+        if (content.XfaForm)
+        {
+            parts.Add(("an XFA form", false));
+        }
+
+        if (content.Multimedia)
+        {
+            parts.Add(("sound, video or 3D content", false));
+        }
+
+        string list = parts.Count == 1 ? parts[0].Text : string.Join(", ", parts.Take(parts.Count - 1).Select(p => p.Text)) + " and " + parts[^1].Text;
+        string they = parts.Count > 1 || parts[0].Plural ? "they do" : "it does";
+        return $"This document has {list}. For your safety, {they} not run or open here.";
+    }
+
+    /// <summary>A sentence for each kind found, saying what it means for the reader.</summary>
+    public static string DetailsOf(ActiveContent content)
+    {
+        var lines = new List<string>();
+        if (content.Scripts)
+        {
+            lines.Add("• Scripts do not run, so some buttons or form calculations may not work.");
+        }
+
+        if (content.AttachedFiles > 0)
+        {
+            lines.Add(content.AttachedFiles == 1 ? "• Its attached file is not opened." : $"• Its {content.AttachedFiles} attached files are not opened.");
+        }
+
+        if (content.OpensOtherFiles)
+        {
+            lines.Add("• Links and actions that would open other files or programs are not followed.");
+        }
+
+        if (content.SubmitsForms)
+        {
+            lines.Add("• Its forms do not send anything to a website.");
+        }
+
+        if (content.XfaForm)
+        {
+            lines.Add("• Its XFA form cannot be shown here, so a page may only ask you to wait or to use another app.");
+        }
+
+        if (content.Multimedia)
+        {
+            lines.Add("• Sound, video and 3D content does not play.");
+        }
+
+        if (!content.Complete)
+        {
+            lines.Add("• The document is too large to look through entirely, so it may hold more.");
+        }
+
+        return string.Join("\n", lines);
+    }
+}

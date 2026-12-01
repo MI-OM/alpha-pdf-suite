@@ -388,6 +388,12 @@ internal sealed partial class MainWindow
             _redo.Clear();
             UpdateEditButtons();
             ShowBriefly(done);
+
+            // Pages from another PDF may bring content that does not run here (Q36).
+            if (others is { Count: > 0 } && _activeTab is DocumentTab tab)
+            {
+                _ = LookForActiveContentAsync(tab);
+            }
         }
     }
 

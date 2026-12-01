@@ -370,6 +370,21 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - This link was not followed: “javascript:alert(1)” is not a web or email address this app opens.
 - This link was not followed. It would open another file or run something, which this app does not do.
 
+## 5j. Content that does not run here (as built 2026-12-01, for review; decisions for review, Q36)
+
+**Bar, under the tabs, announced politely to screen readers:** "This document has scripts and 2 attached files. For your safety, they do not run or open here." The list names, as found: scripts; an attached file or N attached files; links to other files or programs; forms that send data; an XFA form; sound, video or 3D content. One thing alone reads "it does not run or open here" unless it is plural.
+
+**Buttons:** Details…, Dismiss (named "Dismiss this notice" for screen readers).
+
+**Details, heading "Content that does not run here",** one line for each kind found:
+- Scripts do not run, so some buttons or form calculations may not work.
+- Its attached file is not opened. / Its 2 attached files are not opened.
+- Links and actions that would open other files or programs are not followed.
+- Its forms do not send anything to a website.
+- Its XFA form cannot be shown here, so a page may only ask you to wait or to use another app.
+- Sound, video and 3D content does not play.
+- The document is too large to look through entirely, so it may hold more.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

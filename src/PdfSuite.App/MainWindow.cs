@@ -47,7 +47,7 @@ internal sealed partial class MainWindow : Window
         Height = 800;
 
         _view = new DocumentView { TileSize = options.TileSize, ReadingElementsEnabled = !options.NoReadingElements };
-        _view.StatusChanged += UpdateStatus;
+        _view.StatusChanged += QueueStatus;
 
         // The toolbar keeps the most-used commands; every command is in the menu bar (Q26).
         var open = new Button { Content = "Open PDF…" };
@@ -131,14 +131,23 @@ internal sealed partial class MainWindow : Window
         _tabsBar = new DocumentTabsBar();
         _tabsBar.Chosen += tab => _ = ShowTabAsync(tab);
         _tabsBar.CloseRequested += tab => _ = CloseTabAsync(tab);
+        _notice.Dismissed += () =>
+        {
+            if (_activeTab is DocumentTab shown)
+            {
+                shown.NoticeDismissed = true;
+            }
+        };
         InstallTabKeys();
         DockPanel.SetDock(toolbar, Dock.Top);
         DockPanel.SetDock(secondRow, Dock.Top);
         DockPanel.SetDock(_tabsBar, Dock.Top);
+        DockPanel.SetDock(_notice, Dock.Top);
         DockPanel.SetDock(_searchPanel, Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(secondRow);
         root.Children.Add(_tabsBar);
+        root.Children.Add(_notice);
         root.Children.Add(_searchPanel);
         var statusRow = new DockPanel();
         DockPanel.SetDock(_status, Dock.Right);
@@ -486,6 +495,7 @@ internal sealed partial class MainWindow : Window
         ClearSearch();
         _searchPanel.Status = string.Empty;
         _view.SetDocument(null);
+        _notice.Show(null, dismissed: false);
         _outline.Show(null);
         _pages.Show(null);
         _ = LoadCommentsAsync(null);
@@ -838,6 +848,23 @@ internal sealed partial class MainWindow : Window
         UpdateStatus();
     }
 
+    // The view reports a change for every tile that arrives; the status is worked out once for each
+    // round of the dispatcher, not for each.
+    private bool _statusQueued;
+
+    private void QueueStatus()
+    {
+        if (!_statusQueued)
+        {
+            _statusQueued = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _statusQueued = false;
+                UpdateStatus();
+            }, DispatcherPriority.Background);
+        }
+    }
+
     private void UpdateStatus()
     {
         DocumentSession? session = _view.Session;
@@ -857,8 +884,16 @@ internal sealed partial class MainWindow : Window
             _ => null,
         };
         _announcement.Text = _message ?? alert ?? string.Empty;
-        _status.Text = session is null
+        string status = session is null
             ? "No document open."
             : $"{_documentName}{(HasUnsavedChanges ? " (edited, not saved)" : string.Empty)}   Page {_view.CurrentPage + 1} of {session.PageSizes.Count}   {_view.Zoom:P0}";
+        if (_status.Text != status)
+        {
+            _status.Text = status;
+
+            // The text is measured again, but its row kept laying it out at its first width, cutting
+            // it off (Avalonia 12.1.4; finding 60). Asking the row to lay out again fixes that.
+            (_status.Parent as Layoutable)?.InvalidateMeasure();
+        }
     }
 }
