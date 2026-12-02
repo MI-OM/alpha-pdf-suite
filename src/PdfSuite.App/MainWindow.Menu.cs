@@ -90,6 +90,7 @@ internal sealed partial class MainWindow
             Item("_Highlight", () => MarkUpAsync(AnnotationKind.Highlight), null, Open),
             Item("_Underline", () => MarkUpAsync(AnnotationKind.Underline), null, Open),
             Item("_Strikethrough", () => MarkUpAsync(AnnotationKind.StrikeOut), null, Open),
+            Item("S_quiggly Underline", () => MarkUpAsync(AnnotationKind.Squiggly), null, Open),
             Item("Add _Note…", AddNoteAsync, null, Open),
             new Separator(),
             Item("Draw _Rectangle", () => ChooseToolAsync(DrawTool.Rectangle), null, Open),
@@ -97,6 +98,7 @@ internal sealed partial class MainWindow
             Item("Draw _Freehand", () => ChooseToolAsync(DrawTool.Freehand), null, Open),
             Item("Add Text _Box…", () => ChooseToolAsync(DrawTool.TextBox), null, Open),
             StampMenu("Add S_tamp", Open),
+            LineWidthMenu("_Line Width", Open),
             Item("F_inish Drawing", FinishDrawingAsync, null, () => _view.Tool != DrawTool.None),
             new Separator(),
             Item("Show _Comments", Run(ShowCommentsTab), null, Open),
@@ -144,6 +146,14 @@ internal sealed partial class MainWindow
         }
 
         var menu = new MenuItem { Header = "Page _Layout", ItemsSource = items };
+        _menuStates.Add((menu, enabled));
+        return menu;
+    }
+
+    // A submenu of the line widths, available when its condition holds.
+    private MenuItem LineWidthMenu(string header, Func<bool> enabled)
+    {
+        var menu = new MenuItem { Header = header, ItemsSource = LineWidthItems() };
         _menuStates.Add((menu, enabled));
         return menu;
     }

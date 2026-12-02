@@ -17,8 +17,13 @@ namespace PdfSuite.App;
 /// </summary>
 internal sealed partial class MainWindow
 {
-    /// <summary>The width of lines drawn, in points.</summary>
-    private const double DrawingLineWidth = 2;
+    /// <summary>The widths offered for lines drawn, in points, with their names (Q45).</summary>
+    private static readonly (string Name, double Points)[] LineWidths = [("Thin (1 pt)", 1), ("Medium (2 pt)", 2), ("Thick (4 pt)", 4), ("Heavy (8 pt)", 8)];
+
+    /// <summary>The width of lines drawn, in points: Medium until another is chosen, for this session.</summary>
+    private double _lineWidth = 2;
+
+    private double DrawingLineWidth => _lineWidth;
 
     private readonly SemaphoreSlim _versionGate = new(1, 1);
     private ToggleButton? _drawButton;
@@ -42,9 +47,10 @@ internal sealed partial class MainWindow
         MenuItem rectangle = Tool("Rectangle", DrawTool.Rectangle), ellipse = Tool("Ellipse", DrawTool.Ellipse), freehand = Tool("Freehand", DrawTool.Freehand);
         MenuItem textBox = Tool("Text Box…", DrawTool.TextBox);
         var stamp = new MenuItem { Header = "Stamp", ItemsSource = StampItems() };
+        var width = new MenuItem { Header = "Line Width", ItemsSource = LineWidthItems() };
         var finish = new MenuItem { Header = "Finish Drawing" };
         finish.Click += async (_, _) => await FinishDrawingAsync();
-        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, textBox, stamp, new Separator(), finish } };
+        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, textBox, stamp, new Separator(), width, new Separator(), finish } };
         menu.Opening += (_, _) =>
         {
             rectangle.IsChecked = _view.Tool == DrawTool.Rectangle;
@@ -63,6 +69,35 @@ internal sealed partial class MainWindow
         _view.ToolChanged += ShowTool;
         _view.Drawn += drawing => _ = AddDrawingAsync(drawing);
         return _drawButton;
+    }
+
+    // A menu of line widths, the one in use checked. Menus for the Draw button and the Annotate menu
+    // each have their own items, so each is kept in step when opened.
+    private readonly List<(MenuItem Item, double Points)> _widthItems = [];
+
+    private List<MenuItem> LineWidthItems()
+    {
+        var items = new List<MenuItem>();
+        foreach (var (name, points) in LineWidths)
+        {
+            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = points == _lineWidth };
+            item.Click += (_, _) => ChooseLineWidth(points, name);
+            _widthItems.Add((item, points));
+            items.Add(item);
+        }
+
+        return items;
+    }
+
+    private void ChooseLineWidth(double points, string name)
+    {
+        _lineWidth = points;
+        foreach (var (item, itemPoints) in _widthItems)
+        {
+            item.IsChecked = itemPoints == points;
+        }
+
+        ShowBriefly($"Lines will be drawn {name.ToLowerInvariant()}.");
     }
 
     /// <summary>A menu item for each stamp; choosing one waits for its place on the page.</summary>

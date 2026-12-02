@@ -182,6 +182,7 @@ internal sealed partial class MainWindow
         {
             AnnotationKind.Highlight => "highlight",
             AnnotationKind.Underline => "underline",
+            AnnotationKind.Squiggly => "underline with a squiggle",
             _ => "strike through",
         };
         if (targets.Count == 0)
@@ -195,12 +196,13 @@ internal sealed partial class MainWindow
         {
             AnnotationKind.Highlight => "Highlighted",
             AnnotationKind.Underline => "Underlined",
+            AnnotationKind.Squiggly => "Underlined",
             _ => "Struck through",
         };
         string where = targets.Count == 1 ? $"page {targets[0].Page + 1}" : $"{targets.Count} pages";
         await ApplyAnnotationsAsync(
             [.. targets.Select(t => (AnnotationEdit)new AddTextMarkup(t.Page, kind, t.Lines, color, Author: _preferences.AuthorName))],
-            $"{done} text on {where}. {Shortcuts.Label("Z")} undoes it.");
+            $"{done} text on {where}{(kind == AnnotationKind.Squiggly ? " with a squiggle" : string.Empty)}. {Shortcuts.Label("Z")} undoes it.");
     }
 
     private async Task AddNoteAsync()
