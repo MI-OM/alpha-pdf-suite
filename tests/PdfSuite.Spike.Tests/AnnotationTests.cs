@@ -281,7 +281,7 @@ public sealed class AnnotationTests
     }
 
     [Fact]
-    public void Recolouring_DrawsAnotherApplicationsHighlight_AndRefusesKindsItCannotDraw()
+    public void Recolouring_DrawsAnotherApplicationsHighlightAndLine_AndRefusesAMissingComment()
     {
         // A highlight as some applications write it: /QuadPoints and /C, no appearance stream,
         // and a rectangle larger than its line. Beside it, a line annotation, which is not drawn here.
@@ -322,7 +322,15 @@ public sealed class AnnotationTests
             Assert.True(edit.IsStream(edit.Get(edit.Get(highlight, "/AP"), "/N")));
         }
 
-        Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 1, AnnotationColor.Red)));
+        // Since Q80 a line is drawn again in its new colour, from its /L.
+        byte[] redLine = Apply(foreign, new SetAnnotationColor(0, 1, AnnotationColor.Red));
+        using (QpdfEdit edit = QpdfEdit.Open(redLine))
+        {
+            QpdfObject drawn = edit.Items(edit.Get(edit.Page(0), "/Annots"))[1];
+            Assert.True(edit.IsStream(edit.Get(edit.Get(drawn, "/AP"), "/N")));
+            Assert.Equal(AnnotationColor.Red.R, edit.NumberValue(edit.Items(edit.Get(drawn, "/C"))[0]), 3);
+        }
+
         Assert.Throws<ArgumentException>(() => Apply(foreign, new SetAnnotationColor(0, 2, AnnotationColor.Red)));
     }
 
