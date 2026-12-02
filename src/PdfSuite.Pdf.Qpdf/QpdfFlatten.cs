@@ -20,7 +20,18 @@ public static class QpdfFlatten
 {
     /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid changing its pages or comments.</exception>
     /// <exception cref="QpdfException">qpdf could not read the document or write the result.</exception>
-    public static FlattenResult FlattenComments(PageSource source)
+    public static FlattenResult FlattenComments(PageSource source) => Flatten(source, forms: false);
+
+    /// <summary>
+    /// Makes form fields part of their pages (Q66): each shown widget's appearance is drawn in, as for
+    /// comments, and every widget but a signature field's is removed, with the form's other fields;
+    /// a form left with no fields goes. The fields should have appearances first (PDFium's form engine
+    /// gives them), or a field without one is removed and draws nothing.
+    /// </summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid changing its pages or form.</exception>
+    public static FlattenResult FlattenFormFields(PageSource source) => Flatten(source, forms: true);
+
+    private static FlattenResult Flatten(PageSource source, bool forms)
     {
         using QpdfEdit edit = QpdfEdit.Open(source.Pdf, source.Password);
         if ((!edit.AllowsOtherChanges || !edit.AllowsAnnotationChanges) && !source.OwnerAccess)
@@ -41,22 +52,32 @@ public static class QpdfFlatten
 
             IReadOnlyList<QpdfObject> items = edit.Items(annots);
             var chosen = new List<(int Index, QpdfObject Form, double[] Placement, double? Opacity)>();
+            var dropped = new HashSet<int>();
             var removedPopups = new HashSet<int>();
             for (int i = 0; i < items.Count; i++)
             {
                 QpdfObject annotation = items[i];
                 if (!edit.IsDictionary(annotation) || edit.NameValue(edit.Get(annotation, "/Subtype")) is not string subtype
-                    || !QpdfAnnotations.IsMarkup(subtype))
+                    || (forms ? subtype != "/Widget" || FieldType(edit, annotation) == "/Sig" : !QpdfAnnotations.IsMarkup(subtype)))
                 {
                     continue;
                 }
 
-                // Invisible (bit 1), Hidden (2) and NoView (6) comments are not drawn, so not flattened.
+                // Invisible (bit 1), Hidden (2) and NoView (6) annotations are not drawn, so not flattened;
+                // a hidden form field is removed with the form all the same.
                 int flags = edit.IsNumber(edit.Get(annotation, "/F")) ? (int)edit.NumberValue(edit.Get(annotation, "/F")) : 0;
                 if ((flags & (1 | 2 | 32)) != 0 || Appearance(edit, annotation) is not QpdfObject form
                     || Placement(edit, annotation, form) is not double[] cm)
                 {
-                    left++;
+                    if (forms)
+                    {
+                        dropped.Add(i);
+                    }
+                    else
+                    {
+                        left++;
+                    }
+
                     continue;
                 }
 
@@ -71,6 +92,11 @@ public static class QpdfFlatten
 
             if (chosen.Count == 0)
             {
+                if (dropped.Count > 0)
+                {
+                    edit.Set(page, "/Annots", Without(edit, items, dropped));
+                }
+
                 continue;
             }
 
@@ -100,6 +126,7 @@ public static class QpdfFlatten
             }
 
             var removed = new HashSet<int>(chosen.Select(c => c.Index));
+            removed.UnionWith(dropped);
             WrapContents(edit, page, drawing.ToString());
             QpdfObject kept = edit.NewArray();
             for (int i = 0; i < items.Count; i++)
@@ -114,7 +141,77 @@ public static class QpdfFlatten
             edit.Set(page, "/Annots", kept);
         }
 
+        if (forms)
+        {
+            KeepOnlySignatureFields(edit);
+        }
+
         return new FlattenResult(edit.Save(), flattened, left);
+    }
+
+    // A field's type, which a widget may take from the field above it (ISO 32000-2 §12.7.4).
+    private static string? FieldType(QpdfEdit edit, QpdfObject node)
+    {
+        for (int depth = 0; depth < 32 && edit.IsDictionary(node); depth++)
+        {
+            if (edit.NameValue(edit.Get(node, "/FT")) is string type)
+            {
+                return type;
+            }
+
+            node = edit.Get(node, "/Parent");
+        }
+
+        return null;
+    }
+
+    private static QpdfObject Without(QpdfEdit edit, IReadOnlyList<QpdfObject> items, HashSet<int> removed)
+    {
+        QpdfObject kept = edit.NewArray();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (!removed.Contains(i))
+            {
+                edit.Append(kept, items[i]);
+            }
+        }
+
+        return kept;
+    }
+
+    // After flattening a form: only signature fields stay in it, and a form with none goes.
+    private static void KeepOnlySignatureFields(QpdfEdit edit)
+    {
+        QpdfObject form = edit.Get(edit.Root, "/AcroForm");
+        if (!edit.IsDictionary(form))
+        {
+            return;
+        }
+
+        QpdfObject fields = edit.Get(form, "/Fields");
+        QpdfObject kept = edit.NewArray();
+        int count = 0;
+        if (edit.IsArray(fields))
+        {
+            foreach (QpdfObject field in edit.Items(fields))
+            {
+                if (FieldType(edit, field) == "/Sig")
+                {
+                    edit.Append(kept, field);
+                    count++;
+                }
+            }
+        }
+
+        if (count == 0)
+        {
+            edit.Remove(edit.Root, "/AcroForm");
+        }
+        else
+        {
+            edit.Set(form, "/Fields", kept);
+            edit.Remove(form, "/NeedAppearances");
+        }
     }
 
     // The normal appearance: the stream itself, or the one its appearance state names.

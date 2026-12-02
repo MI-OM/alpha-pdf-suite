@@ -495,6 +495,8 @@ Buttons Remove (off until something is ticked) and Cancel.
 - “Full name” can't be filled in here.
 - This document's permissions do not allow filling in its form.
 
+**Flatten Form (Q66):** Protect, Flatten Form…; the Form panel's Flatten Form… ("Make the fields and their values part of the pages"). Dialog "Flatten form?": "The form's fields and what is in them become part of the pages. They can no longer be filled in or changed. Signature fields are not changed. Undo takes it back until you close the document." Buttons Flatten and Cancel, Cancel the default. Messages: "Flattened 8 form fields into the pages. Ctrl+Z undoes it." / "There is no form to flatten." / "We couldn't flatten this form." / "This document's permissions do not allow flattening its form."
+
 ## 5t. Redaction (as built 2026-12-02, for review; decisions for review, Q60)
 
 **Where:** Protect tool set: Mark for Redaction ("Mark the selected text, or drag over an area, to redact"), Apply Redactions… ("Remove what is marked for good, and check the file"). Protect menu: Mark for Redaction, Mark Search Results for Redaction, Apply Redactions…, Clear Redaction Marks.

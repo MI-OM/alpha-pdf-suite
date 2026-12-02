@@ -824,12 +824,32 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
 
     // Payload: [docId]. Response: Flattened, [int32 flattened][int32 left as they were] then the new
     // document. Permissions as for page changes, here both modify (bit 4) and comments (bit 6).
+    // Payload: [int32 document][int32 1 for form fields (Q66); comments without it].
     private void FlattenComments(in Message request)
     {
-        int id = new PayloadReader(request.Payload).ReadInt32();
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        bool forms = request.Payload.Length >= 8 && reader.ReadInt32() == 1;
         var document = (PdfiumDocument)_documents[id];
         PdfPermissions permissions = document.GetDocumentInfo().Permissions;
-        FlattenResult result = QpdfFlatten.FlattenComments(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: permissions.Modify && permissions.AnnotateAndFillForms));
+        bool allowed = permissions.Modify && permissions.AnnotateAndFillForms;
+        FlattenResult result;
+        if (forms)
+        {
+            // The form engine gives every field its appearance first, on a copy.
+            byte[] drawn;
+            using (var copy = (PdfiumDocument)_engine.Open(document.Data, _passwords[id]))
+            {
+                drawn = copy.SaveWithFieldAppearances();
+            }
+
+            result = QpdfFlatten.FlattenFormFields(new PageSource(drawn, _passwords[id], OwnerAccess: allowed));
+        }
+        else
+        {
+            result = QpdfFlatten.FlattenComments(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed));
+        }
+
         byte[] payload = new byte[8 + result.Pdf.Length];
         var writer = new PayloadWriter(payload);
         writer.WriteInt32(result.Flattened);

@@ -121,6 +121,7 @@ internal sealed partial class MainWindow : Window
         _view.LinkActivated += (links, fromKeyboard) => _ = FollowLinksAsync(links, fromKeyboard);
         _view.FieldActivated += OnFieldActivated;
         _formPanel.EditRequested += (edit, label) => _ = FillFieldAsync(edit, label);
+        _formPanel.FlattenRequested += () => _ = FlattenFormAsync();
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
         copyItem.Click += async (_, _) => await CopyAsync();
         var selectAllItem = new MenuItem { Header = "Select All", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.A) };

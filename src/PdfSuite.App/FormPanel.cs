@@ -21,6 +21,7 @@ internal sealed class FormPanel : DockPanel
     private readonly TextBlock _intro = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 12, 8) };
     private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
     private readonly Dictionary<(int Page, int Annotation), Control> _controls = [];
+    private readonly Button _flatten;
     private string _structure = string.Empty;
     private bool _updating;
 
@@ -28,6 +29,11 @@ internal sealed class FormPanel : DockPanel
     {
         SetDock(_intro, Dock.Top);
         Children.Add(_intro);
+        _flatten = new Button { Content = "Flatten Form…", Margin = new Thickness(12, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
+        ToolTip.SetTip(_flatten, "Make the fields and their values part of the pages");
+        _flatten.Click += (_, _) => FlattenRequested?.Invoke();
+        SetDock(_flatten, Dock.Top);
+        Children.Add(_flatten);
         Children.Add(_scroll);
         AutomationProperties.SetName(_scroll, "Form fields");
         Show(null);
@@ -36,11 +42,15 @@ internal sealed class FormPanel : DockPanel
     /// <summary>Raised when the reader changes a field: the change, and the field's label for messages.</summary>
     public event Action<FormEdit, string>? EditRequested;
 
+    /// <summary>Raised to flatten the form.</summary>
+    public event Action? FlattenRequested;
+
     /// <summary>Shows a document's form; null while there is no document or it is being read.</summary>
     public void Show(DocumentForm? form)
     {
         string structure = form is null ? string.Empty : string.Join('|', form.Fields.Select(f => $"{f.Page}/{f.Annotation}/{(int)f.Kind}/{f.Name}/{f.Options.Count}/{f.Flags}"));
         _intro.Text = Intro(form);
+        _flatten.IsVisible = form is not null && form.Fields.Any(f => f.Fillable);
         if (form is not null && structure.Length > 0 && structure == _structure)
         {
             Update(form);

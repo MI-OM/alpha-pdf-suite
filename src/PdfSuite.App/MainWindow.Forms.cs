@@ -82,6 +82,56 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Annotate, Flatten Form… and the Form panel's Flatten Form… (Q66): after asking, the fields'
+    /// values become part of the pages, as a new version with Undo.
+    /// </summary>
+    private async Task FlattenFormAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        await SettleAsync();
+        DocumentForm form;
+        try
+        {
+            form = await session.GetFormAsync();
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            ShowBriefly("We couldn't read this document's form.");
+            return;
+        }
+
+        if (!form.Fields.Any(f => f.Kind != FormFieldKind.Signature))
+        {
+            ShowBriefly("There is no form to flatten.");
+            return;
+        }
+
+        if (await ChoiceDialog.AskAsync(this, "Flatten form?",
+                "The form's fields and what is in them become part of the pages. They can no longer be filled in or changed. Signature fields are not changed. Undo takes it back until you close the document.",
+                ["Flatten", "Cancel"], defaultIndex: 1, cancelIndex: 1) != 0)
+        {
+            return;
+        }
+
+        int flattened = 0;
+        await ApplyVersionAsync(
+            async s =>
+            {
+                var result = await s.FlattenFormAsync();
+                flattened = result.Flattened;
+                return result.Pdf;
+            },
+            string.Empty,
+            "We couldn't flatten this form.",
+            ex => ex is DocumentChangeNotAllowedException ? "This document's permissions do not allow flattening its form." : null,
+            describe: () => $"Flattened {Count(flattened, "form field", "form fields")} into the pages. {Shortcuts.Label("Z")} undoes it.");
+    }
+
     /// <summary>Protect, Fill In Form…: shows the Form panel.</summary>
     private Task ShowFormAsync()
     {

@@ -94,6 +94,7 @@ internal sealed partial class MainWindow
 
         MenuItem protect = Top("Pro_tect",
             Item("_Fill In Form…", ShowFormAsync, null, Open),
+            Item("Flatten F_orm…", FlattenFormAsync, null, Open),
             Item("S_ign…", SignAsync, null, Open),
             Item("Si_gnatures…", ShowSignaturesAsync, null, Open),
             new Separator(),

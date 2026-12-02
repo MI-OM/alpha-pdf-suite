@@ -77,6 +77,29 @@ public sealed class FormTests
     }
 
     [Fact]
+    public void FlatteningTheForm_DrawsTheValuesIntoThePages_AndRemovesTheFields()
+    {
+        // Q66: the form engine first gives every field an appearance ("Jane" had none), then qpdf draws them in.
+        byte[] drawn;
+        using (var document = (PdfiumDocument)new PdfiumEngine().Open(FormPdf()))
+        {
+            drawn = document.SaveWithFieldAppearances();
+        }
+
+        FlattenResult result = QpdfFlatten.FlattenFormFields(new PageSource(drawn));
+
+        Assert.True(result.Flattened >= 6, $"Only {result.Flattened} fields were flattened.");
+        Assert.Equal(FormType.None, Read(result.Pdf).Type);
+        using IPdfDocument flat = new PdfiumEngine().Open(result.Pdf);
+        string text = flat.GetPageText(0);
+        Assert.Contains("Jane", text);
+        Assert.Contains("Kenya", text);
+        Assert.DoesNotContain("hidden", text);
+        string content = System.Text.Encoding.Latin1.GetString(QpdfStructure.Rewrite(result.Pdf, inspectable: true));
+        Assert.DoesNotContain("/Subtype /Widget", content);
+    }
+
+    [Fact]
     public void ADocumentWithoutAForm_HasNone()
     {
         Assert.Equal(FormType.None, Read(RawPdf.OnePage("BT /F1 12 Tf 72 700 Td (No form) Tj ET")).Type);

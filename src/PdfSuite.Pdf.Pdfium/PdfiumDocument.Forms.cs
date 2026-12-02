@@ -35,6 +35,30 @@ public sealed unsafe partial class PdfiumDocument
     }
 
     /// <summary>
+    /// The document with every form field given an appearance by the form engine (many forms have
+    /// values but none), as an incremental update; for flattening the form (Q66).
+    /// </summary>
+    public byte[] SaveWithFieldAppearances()
+    {
+        lock (PdfiumLibrary.Sync)
+        {
+            ThrowIfDisposed();
+            if (ViewForm() != 0)
+            {
+                int pages = PdfiumNative.FPDF_GetPageCount(_document);
+                for (int i = 0; i < pages; i++)
+                {
+                    GetLoadedPage(i);
+                }
+            }
+
+            using var output = new MemoryStream();
+            PdfiumSaver.Save(_document, output, PdfiumNative.FPDF_INCREMENTAL);
+            return output.ToArray();
+        }
+    }
+
+    /// <summary>
     /// For printing a copy: merges each page's printable annotations and form fields into its content,
     /// so a printer, which is drawn on without the form, shows the fields' values. Call before any
     /// page of this document is shown or printed; the document is changed in memory only.

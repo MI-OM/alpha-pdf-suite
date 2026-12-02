@@ -1134,10 +1134,16 @@ public sealed class WorkerClient : IDisposable
 
     /// <summary>Makes the document's comments part of its pages; see <c>QpdfFlatten.FlattenComments</c>.</summary>
     /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid it.</exception>
-    public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenCommentsAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
+    public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenCommentsAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default, bool formFields = false)
     {
-        byte[] header = new byte[4];
-        new PayloadWriter(header).WriteInt32(documentId);
+        byte[] header = new byte[formFields ? 8 : 4];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        if (formFields)
+        {
+            writer.WriteInt32(1);
+        }
+
         using Message response = await RequestAsync(MessageKind.FlattenComments, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
         if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
         {

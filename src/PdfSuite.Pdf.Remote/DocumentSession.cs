@@ -184,6 +184,13 @@ public sealed class DocumentSession : IDisposable
     }
 
     /// <summary>A new version with the comments made part of the pages (decisions for review, Q39), and how many were.</summary>
+    /// <summary>This version with its form fields made part of the pages, signature fields aside (Q66).</summary>
+    public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenFormAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.FlattenCommentsAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken, formFields: true).ConfigureAwait(false);
+    }
+
     public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenCommentsAsync(CancellationToken cancellationToken = default)
     {
         var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
