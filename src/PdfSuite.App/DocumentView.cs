@@ -297,6 +297,7 @@ internal sealed partial class DocumentView : Control
         ClearLinks();
         ClearFormFields();
         _redactionMarks = [];
+        _differences = [];
         _session = session;
         _offset = default;
         _commentPlaces = [];
@@ -594,6 +595,7 @@ internal sealed partial class DocumentView : Control
                 highlights += DrawMatches(context, page, pageRect, matches, ref currentMatchVisible);
             }
 
+            DrawDifferences(context, page, pageRect);
             DrawSelection(context, page, pageRect);
             DrawCommentFocus(context, page, pageRect);
             DrawCommentHandles(context, page, pageRect);

@@ -167,6 +167,7 @@ internal sealed partial class MainWindow
                 _redoButton,
                 Ui.Separator(),
                 Command("Copy", FluentIcons.Copy, $"Copy the selected text ({Shortcuts.Label("C")})", CopyAsync),
+                Command("Compare…", FluentIcons.History, "Compare this document with an older version and see what changed", CompareAsync),
                 Command("Recognize Text…", FluentIcons.Textbox, "Find the words in scanned pages, so they can be searched and copied (OCR)", RecognizeTextAsync),
             ],
             [ToolSet.Comment] =

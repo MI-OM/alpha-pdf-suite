@@ -596,6 +596,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** on opening, "This document looks scanned, so its words can't be searched yet. Edit, Recognize Text… reads them." / "Recognizing text: page 7, 3 of 12…" / "Recognized 1026 words on 3 pages, in English (United States). They can now be found, selected and copied. Save to keep them; Ctrl+Z undoes it." / "Every page already has text, so there is nothing to recognize." / "No text was found on those 3 pages." / "Windows has no text recognition languages installed. Add a language with its optical character recognition in Windows Settings, Time & language." / "Recognizing text needs Windows 10 or later." / "We couldn't recognize text in this document."
 
+## 5z4. Compare with Older Version (as built 2026-12-02, for review; decisions for review, Q72)
+
+**Where:** File, Compare with Older Version…; the Home tool set, Compare… ("Compare this document with an older version and see what changed"). The picker's title: "Choose the older version to compare with".
+
+**Window "Compare: contract.pdf":** "3 differences from contract-v1.pdf: 1 added, 0 removed, 2 changed. Added words are tinted green on the page, changed words amber, and a red bar marks where words were removed." (or "No differences in the text from contract-v1.pdf."); a list named "Differences", each "Page 1: “reviews” changed to “review”", "Page 1: added “quarterly”", "Page 4: removed “confidential”" (longer texts end in "…"); buttons Copy List ("Copy the list of differences as text"; then "… The list is copied.") and Close.
+
+**Messages:** "Reading contract-v1.pdf: page 11 of 40…" / "Comparing…" / "3 differences from contract-v1.pdf, marked on the pages and listed in the Compare window." / "No differences in the text from contract-v1.pdf." / "One of the documents has no text to compare. If it is scanned, use Recognize Text on it first." / "contract-v1.pdf and this document are too different to compare word by word." / "This difference is in the version that was compared. Go back to it, or compare again." / "We couldn't compare these documents."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected
