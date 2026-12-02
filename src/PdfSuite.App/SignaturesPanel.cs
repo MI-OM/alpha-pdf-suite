@@ -9,35 +9,49 @@ using PdfSuite.Pdf.Abstractions;
 namespace PdfSuite.App;
 
 /// <summary>
-/// Document, Signatures… (decisions for review, Q42; copy rules §5m): each signature, who it names as
-/// the signer, when, why, and whether the document has changed since. Trust in the signer is not
-/// evaluated, and the dialog says so first.
+/// The Signatures panel (decisions for review, Q42 and Q53; copy rules §5m): each signature, who it
+/// names as the signer, when, why, and whether the document has changed since. Trust in the signer is
+/// not evaluated, and the panel says so first.
 /// </summary>
-internal sealed class SignaturesDialog : Window
+internal sealed class SignaturesPanel : DockPanel
 {
     public const string TrustNotChecked =
         "Signatures are checked only for changes. Whether to trust who signed is not checked here: certificates are not checked against trusted authorities, and revocation and timestamps are not checked.";
 
-    public SignaturesDialog(IReadOnlyList<DocumentSignature> signatures, Func<DocumentSignature, Task>? viewSigned = null)
+    private readonly TextBlock _intro = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 12, 8) };
+    private readonly Button _view;
+    private ListBox _list;
+    private Func<DocumentSignature, Task>? _viewSigned;
+
+    public SignaturesPanel()
     {
-        Title = "Signatures";
-        Width = 560;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
-        var content = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
-        content.Children.Add(new TextBlock { Text = "Signatures", FontSize = 16, FontWeight = FontWeight.SemiBold });
-        content.Children.Add(new TextBlock
+        // The document as a signature signed it, when it has changed since (Q44).
+        _view = new Button { IsEnabled = false, Margin = new Thickness(8, 0, 0, 8) }
+            .WithIcon("View Signed Version", FluentIcons.DocumentPdf, "Open the document as it was when the chosen signature was made, in a new tab");
+        _list = NewList([]);
+        _view.Click += async (_, _) =>
         {
-            Text = signatures.Count == 0 ? "This document has no signatures." : TrustNotChecked,
-            TextWrapping = TextWrapping.Wrap,
-        });
+            if (_viewSigned is not null && _list.SelectedItem is DocumentSignature chosen)
+            {
+                await _viewSigned(chosen);
+            }
+        };
 
+        SetDock(_intro, Dock.Top);
+        SetDock(_view, Dock.Top);
+        Children.Add(_intro);
+        Children.Add(_view);
+        Children.Add(_list);
+        Show(null, null);
+    }
+
+    // A new list for each document: a list given new items kept drawing an old row over the new one
+    // (Avalonia 12.1.4).
+    private ListBox NewList(IReadOnlyList<DocumentSignature> signatures)
+    {
         var list = new ListBox
         {
             ItemsSource = signatures,
-            MaxHeight = 360,
             IsVisible = signatures.Count > 0,
             ItemTemplate = new FuncDataTemplate<DocumentSignature>((s, _) => Entry(s), supportsRecycling: false),
         };
@@ -49,43 +63,29 @@ internal sealed class SignaturesDialog : Window
                 AutomationProperties.SetName(e.Container, string.Join(" ", Lines(s)));
             }
         };
-        content.Children.Add(list);
+        list.SelectionChanged += (_, _) => _view.IsEnabled = _viewSigned is not null && list.SelectedItem is DocumentSignature { SignedLength: > 0, CoversWholeDocument: false };
+        return list;
+    }
 
-        // The document as a signature signed it, when it has changed since (Q44).
-        var view = new Button { Content = "View Signed Version", IsEnabled = false };
-        Avalonia.Controls.ToolTip.SetTip(view, "Open the document as it was when the chosen signature was made, in a new tab");
-        list.SelectionChanged += (_, _) => view.IsEnabled = viewSigned is not null && list.SelectedItem is DocumentSignature { SignedLength: > 0, CoversWholeDocument: false };
-        view.Click += async (_, _) =>
+    /// <summary>Shows a document's signatures, or null while there is no document or they are being read.</summary>
+    public void Show(IReadOnlyList<DocumentSignature>? signatures, Func<DocumentSignature, Task>? viewSigned)
+    {
+        _viewSigned = viewSigned;
+        _intro.Text = signatures switch
         {
-            if (viewSigned is not null && list.SelectedItem is DocumentSignature chosen)
-            {
-                Close();
-                await viewSigned(chosen);
-            }
+            null => "Open a document to see its signatures.",
+            { Count: 0 } => "This document has no signatures.",
+            _ => TrustNotChecked,
         };
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
-        close.Click += (_, _) => Close();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        if (signatures.Count > 0)
+        Children.Remove(_list);
+        _list = NewList(signatures ?? []);
+        Children.Add(_list);
+        _view.IsVisible = signatures is { Count: > 0 };
+        _view.IsEnabled = false;
+        if (signatures is { Count: > 0 })
         {
-            buttons.Children.Add(view);
+            _list.SelectedIndex = 0;
         }
-
-        buttons.Children.Add(close);
-        content.Children.Add(buttons);
-        Content = content;
-        Opened += (_, _) =>
-        {
-            if (signatures.Count > 0)
-            {
-                list.SelectedIndex = 0;
-                list.Focus();
-            }
-            else
-            {
-                close.Focus();
-            }
-        };
     }
 
     /// <summary>"Broken: the signed part of the document has changed since it was signed."</summary>

@@ -1047,6 +1047,13 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 ### fiypdf, phase 5 (first part): F6 regions and the contrast-theme check (2026-12-01)
 - **Built** (decisions for review, Q52): F6 and Shift+F6 between the tabs, command bar, rail, panel, page and find box; Keyboard Shortcuts lists them, and now says "Find" and "find box". `tools/package/contrast-check.ps1` and the informational Package job "Contrast theme (Windows, informational)".
 - **Not checked locally:** F6 needs a key press, which these checks never send; the contrast theme changes a Windows setting, so it runs only on CI's runner. Its first results are recorded with the CI run.
+- **CI at `33f88c7`** (phase 4; CI run 46792658558, Package run 46792658421): both passed.
+
+- **CI at `7014652`** (CI run 46793017640, Package run 46793017650): both passed. The new informational job, Contrast theme, failed usefully: Windows turned on a contrast theme whose window colour is #202020, but none of fiypdf's window was that colour, so fiypdf had not seen the theme: Avalonia's contrast preference did not report one turned on with SPI_SETHIGHCONTRAST. fiypdf now also asks Windows itself (SPI_GETHIGHCONTRAST).
+
+### fiypdf: Attachments and Signatures as panels (2026-12-01)
+- **Built** (decisions for review, Q53): the two panels on the rail, opened by Protect's commands, the menus and the notice, each following the document and version shown.
+- **Evidence (Windows), through UI Automation and screenshots:** on attach.pdf, the notice's Attachments… opened the panel, with its rail button on, the explanation, factur-x.xml ("attached to the document. The invoice's data") and setup.exe, and Save Attachment… enabled; on signed-later.pdf, the Signatures rail button showed the signature as "Intact, but the document was changed after this signature.", with View Signed Version enabled, which opened "signed-later (signed version 1).pdf" and said so. The first try found the panel's list showing two rows on the new tab, the old one drawn over the new; each document now gets a new list, and the panel then listed only "Intact: the document has not changed since it was signed." All tests pass.
 
 ### Line widths and the squiggly underline (2026-12-01)
 - **Draw, Line Width** and **Annotate, Line Width** (decisions for review, Q45): Thin, Medium, Thick and Heavy (1, 2, 4 and 8 points) for rectangles, ellipses and freehand drawings, for the session; **Annotate, Squiggly Underline** marks the selected text or the line being read.

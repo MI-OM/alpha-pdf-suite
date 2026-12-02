@@ -217,6 +217,7 @@ internal sealed partial class MainWindow
     /// </summary>
     private async Task LoadCommentsAsync(DocumentSession? session, PageAnnotation? keep = null)
     {
+        RefreshDocumentPanels(session);
         _commentsLoadedFor = null;
         if (session is null)
         {
@@ -256,6 +257,7 @@ internal sealed partial class MainWindow
             _ = LoadCommentsAsync(session);
         }
 
+        RefreshDocumentPanels(_view.Session);
         UpdateRail();
     }
 }

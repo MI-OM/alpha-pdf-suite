@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Avalonia.Media;
 using PdfSuite.Pdf.Abstractions;
+using PdfSuite.Pdf.Remote;
 
 namespace PdfSuite.App;
 
@@ -325,6 +326,8 @@ internal sealed partial class MainWindow
             ("Pages", FluentIcons.DocumentOnePageMultiple, 0),
             ("Outline", FluentIcons.TextBulletListTree, 1),
             ("Comments", FluentIcons.CommentMultiple, CommentsTab),
+            ("Attachments", FluentIcons.Attach, AttachmentsTab),
+            ("Signatures", FluentIcons.Signature, SignaturesTab),
         ];
         var stack = new StackPanel { Spacing = 4, Margin = new Thickness(4, 8) };
         AutomationProperties.SetName(stack, "Panels");
@@ -393,6 +396,31 @@ internal sealed partial class MainWindow
         OnSidebarChanged();
     }
 
+    /// <summary>Shows a panel, whether or not it was showing.</summary>
+    private void ShowPanel(int index)
+    {
+        _sidebar.SelectedIndex = index;
+        _sidebar.IsVisible = true;
+        OnSidebarChanged();
+    }
+
+    /// <summary>
+    /// Fills the Attachments or Signatures panel for this document, if it is showing and was filled for
+    /// another; called when the panel or the document shown changes (Q53).
+    /// </summary>
+    private void RefreshDocumentPanels(DocumentSession? session)
+    {
+        if (_sidebar.IsVisible && _sidebar.SelectedIndex == AttachmentsTab && _attachmentsFor != session)
+        {
+            _ = LoadAttachmentsPanelAsync(session);
+        }
+
+        if (_sidebar.IsVisible && _sidebar.SelectedIndex == SignaturesTab && _signaturesFor != session)
+        {
+            _ = LoadSignaturesPanelAsync(session);
+        }
+    }
+
     /// <summary>Shows on the rail which panel is open, and names it in the panel's header.</summary>
     private void UpdateRail()
     {
@@ -408,6 +436,8 @@ internal sealed partial class MainWindow
                 0 => "Pages",
                 1 => "Outline",
                 CommentsTab => "Comments",
+                AttachmentsTab => "Attachments",
+                SignaturesTab => "Signatures",
                 _ => string.Empty,
             };
         }

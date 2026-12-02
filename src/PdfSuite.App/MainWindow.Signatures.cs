@@ -10,11 +10,27 @@ namespace PdfSuite.App;
 /// </summary>
 internal sealed partial class MainWindow
 {
-    private async Task ShowSignaturesAsync()
+    private const int SignaturesTab = 4;
+    private readonly SignaturesPanel _signaturesPanel = new();
+    private DocumentSession? _signaturesFor;
+
+    /// <summary>Protect, Signatures…: shows the Signatures panel (Q53).</summary>
+    private Task ShowSignaturesAsync()
     {
-        // Read again for the version shown, so a signed version is cut from these bytes.
-        if (_view.Session is not DocumentSession session)
+        ShowPanel(SignaturesTab);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Reads the signatures of the version shown into the panel, so a signed version is cut from these
+    /// bytes; a later document wins.
+    /// </summary>
+    private async Task LoadSignaturesPanelAsync(DocumentSession? session)
+    {
+        _signaturesFor = session;
+        if (session is null)
         {
+            _signaturesPanel.Show(null, null);
             return;
         }
 
@@ -25,13 +41,21 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
         {
-            ShowBriefly("We couldn't read this document's signatures.");
+            if (_signaturesFor == session)
+            {
+                _signaturesPanel.Show([], null);
+                ShowBriefly("We couldn't read this document's signatures.");
+            }
+
             return;
         }
 
-        byte[] data = session.Data.ToArray();
-        string name = Path.GetFileNameWithoutExtension(_documentName);
-        await new SignaturesDialog(signatures, signature => ViewSignedVersionAsync(data, name, signature)).ShowDialog(this);
+        if (_signaturesFor == session)
+        {
+            byte[] data = session.Data.ToArray();
+            string name = Path.GetFileNameWithoutExtension(_documentName);
+            _signaturesPanel.Show(signatures, signature => ViewSignedVersionAsync(data, name, signature));
+        }
     }
 
     /// <summary>

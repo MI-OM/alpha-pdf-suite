@@ -98,6 +98,8 @@ internal sealed partial class MainWindow : Window
                 new TabItem { Header = "Pages", Content = _pages },
                 new TabItem { Header = "Outline", Content = _outline },
                 new TabItem { Header = "Comments", Content = _comments },
+                new TabItem { Header = "Attachments", Content = _attachmentsPanel },
+                new TabItem { Header = "Signatures", Content = _signaturesPanel },
             },
         };
 

@@ -734,7 +734,7 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 - **The comment colour** is a button named "Comment colour, Standard" (or the colour chosen), whose menu lists the colours, each with a swatch and its name.
 - **At the right:** Find; Previous page; the page box ("Current page", tooltip "Type a page number, then press Enter (Ctrl+G)") and "of 60"; Next page; Zoom out; "Zoom, 100%", whose menu has Fit Width, Fit Page, Actual Size and 50 % to 400 %; Zoom in; Page Layout; Full Screen.
 - **More commands:** the button ("…") holding the commands that do not fit, by name.
-- **Rail:** Pages, Outline, Comments, each "Show or hide …"; the panel's header names it and has "Close panel".
+- **Rail:** Pages, Outline, Comments, Attachments, Signatures, each "Show or hide …"; the panel's header names it and has "Close panel". The Attachments and Signatures panels keep the text of the windows they replace (§5k, §5m); with no document open they say "Open a document to see its attached files." and "Open a document to see its signatures." (Q53)
 - **Tabs:** the + button, "Open a PDF in a new tab (Ctrl+O)".
 - **Find box:** "Find in document" (its placeholder and name), Previous match, Next match, Close, Match case, Whole words, and the match count below.
 

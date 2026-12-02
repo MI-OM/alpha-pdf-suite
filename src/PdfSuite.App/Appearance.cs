@@ -211,7 +211,10 @@ internal static partial class Appearance
     // where the desktop's contrast setting has no colours fiypdf can read.
     private static Palette? ContrastTheme(Application app)
     {
-        if (!OperatingSystem.IsWindows() || app.PlatformSettings?.GetColorValues().ContrastPreference != ColorContrastPreference.High)
+        // Windows itself is asked as well: on a CI runner, Avalonia did not report a contrast theme
+        // turned on with SPI_SETHIGHCONTRAST (decisions for review, Q52).
+        if (!OperatingSystem.IsWindows()
+            || (app.PlatformSettings?.GetColorValues().ContrastPreference != ColorContrastPreference.High && !HighContrastOn()))
         {
             return null;
         }
@@ -219,6 +222,25 @@ internal static partial class Appearance
         const int ColorWindow = 5, ColorWindowText = 8, ColorHighlight = 13, ColorHighlightText = 14;
         return Palette.FromContrastTheme(SystemColour(ColorWindow), SystemColour(ColorWindowText), SystemColour(ColorHighlight), SystemColour(ColorHighlightText));
     }
+
+    // SPI_GETHIGHCONTRAST, and its HCF_HIGHCONTRASTON flag.
+    private static bool HighContrastOn()
+    {
+        var value = new HighContrast { Size = Marshal.SizeOf<HighContrast>() };
+        return SystemParametersInfo(0x0042, value.Size, ref value, 0) && (value.Flags & 1) != 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HighContrast
+    {
+        public int Size;
+        public int Flags;
+        public IntPtr Scheme;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SystemParametersInfo(int action, int param, ref HighContrast value, int flags);
 
     // GetSysColor gives 0x00BBGGRR.
     private static uint SystemColour(int index)

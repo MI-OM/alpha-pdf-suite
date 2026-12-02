@@ -13,10 +13,24 @@ namespace PdfSuite.App;
 /// </summary>
 internal sealed partial class MainWindow
 {
-    private async Task ShowAttachmentsAsync()
+    private const int AttachmentsTab = 3;
+    private readonly AttachmentsPanel _attachmentsPanel = new();
+    private DocumentSession? _attachmentsFor;
+
+    /// <summary>Protect, Attachments…: shows the Attachments panel (Q53).</summary>
+    private Task ShowAttachmentsAsync()
     {
-        if (_view.Session is not DocumentSession session)
+        ShowPanel(AttachmentsTab);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Reads the attached files of the document shown into the panel; a later document wins.</summary>
+    private async Task LoadAttachmentsPanelAsync(DocumentSession? session)
+    {
+        _attachmentsFor = session;
+        if (session is null)
         {
+            _attachmentsPanel.Show(null, null);
             return;
         }
 
@@ -28,11 +42,19 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
         {
-            ShowBriefly("We couldn't read this document's attachments.");
+            if (_attachmentsFor == session)
+            {
+                _attachmentsPanel.Show([], null);
+                ShowBriefly("We couldn't read this document's attachments.");
+            }
+
             return;
         }
 
-        await new AttachmentsDialog(files, (file, owner) => SaveAttachmentAsync(session, file, owner)).ShowDialog(this);
+        if (_attachmentsFor == session)
+        {
+            _attachmentsPanel.Show(files, file => SaveAttachmentAsync(session, file, this));
+        }
     }
 
     private async Task SaveAttachmentAsync(DocumentSession session, AttachedFile file, Window owner)
