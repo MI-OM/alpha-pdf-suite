@@ -574,6 +574,12 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Scroll bars:** named "Vertical" and "Horizontal" for assistive technology.
 
+## 5z1. Delete on the page (as built 2026-12-02, for review; decisions for review, Q69)
+
+**Keys:** with a signature, stamp, shape, drawing, text box or note chosen on the page, Delete or Backspace removes it; Escape, or a press elsewhere on the page, lets go of it.
+
+**Messages:** "Deleted the signature on page 3. Ctrl+Z undoes it." (or "the stamp", "the rectangle", …) / "Signed page 3. Drag the signature to move it, or its handles to resize it; Delete removes it. Ctrl+Z undoes it." / "Added the Approved stamp on page 3; Delete removes it. Ctrl+Z undoes it."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

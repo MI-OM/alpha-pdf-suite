@@ -238,16 +238,18 @@ internal sealed partial class MainWindow
             else if (drawing.Kind == AnnotationKind.Stamp && _pendingSignature is SignatureChoice signature)
             {
                 _pendingSignature = null;
+                _view.ChooseNewest(drawing.Page);
                 await ApplyAnnotationsAsync(
                     [new AddSignature(drawing.Page, drawing.Bounds.Left, drawing.Bounds.Top, AddSignature.DefaultWidth, signature.Strokes, signature.Text, _preferences.AuthorName)],
-                    $"Signed page {drawing.Page + 1}. Drag the signature to move it, or its handles to resize it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
+                    $"Signed page {drawing.Page + 1}. Drag the signature to move it, or its handles to resize it; Delete removes it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
                 return;
             }
             else if (drawing.Kind == AnnotationKind.Stamp)
             {
                 StampKind kind = _stampKind;
+                _view.ChooseNewest(drawing.Page);
                 await ApplyAnnotationsAsync([new AddStamp(drawing.Page, kind, drawing.Bounds.Left, drawing.Bounds.Top, _preferences.AuthorName)],
-                    $"Added the {Stamps.Title(kind)} stamp on page {drawing.Page + 1}. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
+                    $"Added the {Stamps.Title(kind)} stamp on page {drawing.Page + 1}; Delete removes it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
                 return;
             }
             else

@@ -66,6 +66,7 @@ internal sealed partial class MainWindow
             }
         };
         _view.CommentMoved += (comment, dx, dy) => _ = MoveCommentAsync(comment, dx, dy);
+        _view.DeleteChosenRequested += comment => _ = DeleteAnnotationAsync(comment);
         return [_editCommentButton, _deleteCommentButton, _colourCommentButton, _moveCommentButton, _resizeCommentButton];
     }
 
@@ -220,14 +221,16 @@ internal sealed partial class MainWindow
             textBox ? "Updated the text box." : trimmed.Length == 0 ? "Removed the comment's text." : "Updated the comment.");
     }
 
-    private Task DeleteCommentAsync()
-    {
-        if (_comments.Selected is not PageAnnotation chosen)
-        {
-            return Task.CompletedTask;
-        }
+    private Task DeleteCommentAsync() =>
+        _comments.Selected is PageAnnotation chosen ? DeleteAnnotationAsync(chosen) : Task.CompletedTask;
 
-        string what = CommentsPanel.KindName(chosen.Kind).ToLowerInvariant();
+    // Deletes a comment, chosen in the Comments list or on the page, as a new version with Undo.
+    private Task DeleteAnnotationAsync(PageAnnotation chosen)
+    {
+        // A signature placed with Sign is a stamp whose comment says it is a signature.
+        string what = chosen.Kind == AnnotationKind.Stamp && chosen.Contents.StartsWith("Signature", StringComparison.Ordinal)
+            ? "signature"
+            : CommentsPanel.KindName(chosen.Kind).ToLowerInvariant();
         return ApplyAnnotationsAsync([new RemoveAnnotation(chosen.PageIndex, chosen.Index)],
             $"Deleted the {what} on page {chosen.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it.");
     }

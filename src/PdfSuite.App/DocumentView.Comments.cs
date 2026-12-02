@@ -37,6 +37,10 @@ internal sealed partial class DocumentView
     private PageAnnotation? _chosen;
     private (int Page, int Index)? _rechoose;
 
+    // A page whose newest comment to choose once the next version has been read: the one just
+    // placed there, so Delete removes it and its handles show (Q69).
+    private int? _chooseNewest;
+
     [Flags]
     private enum Handle
     {
@@ -52,6 +56,29 @@ internal sealed partial class DocumentView
 
     /// <summary>After the next change to the document, chooses the comment at this page and index again.</summary>
     public void Rechoose(int page, int index) => _rechoose = (page, index);
+
+    /// <summary>After the next change to the document, chooses the newest comment on this page: the one just added.</summary>
+    public void ChooseNewest(int page) => _chooseNewest = page;
+
+    /// <summary>Raised when Delete or Backspace is pressed while a comment on the page is chosen.</summary>
+    public event Action<PageAnnotation>? DeleteChosenRequested;
+
+    /// <summary>The comment chosen on the page or in the Comments list, if any.</summary>
+    public PageAnnotation? Chosen => _chosen;
+
+    // Forgets the chosen comment, so its handles go and Delete no longer reaches it.
+    private bool ClearChoice()
+    {
+        if (_chosen is null)
+        {
+            return false;
+        }
+
+        _chosen = null;
+        _commentFocus = null;
+        InvalidateVisual();
+        return true;
+    }
 
     /// <summary>Goes to a comment chosen in the Comments list and outlines it, with handles if it can be resized.</summary>
     public void ShowComment(PageAnnotation comment)
@@ -86,8 +113,14 @@ internal sealed partial class DocumentView
                     Choose(again);
                     InvalidateVisual();
                 }
+                else if (_chooseNewest is int newestPage && _commentPlaces.Where(c => c.PageIndex == newestPage).MaxBy(c => c.Index) is PageAnnotation newest)
+                {
+                    Choose(newest);
+                    InvalidateVisual();
+                }
 
                 _rechoose = null;
+                _chooseNewest = null;
             }
         }
         catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)

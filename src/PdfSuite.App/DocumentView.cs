@@ -677,14 +677,19 @@ internal sealed partial class DocumentView : Control
         if (PageAt(e.GetPosition(this), clamp: false) is not (int page, Point at))
         {
             ClearSelection();
+            ClearChoice();
             return;
         }
 
         _lastReadLine = null;
+        _chooseNewest = null;
         if (e.ClickCount == 1 && (StartCommentResize(e, page, at) || StartCommentDrag(e, page, at) || PressField(e, page, at)))
         {
             return;
         }
+
+        // A press anywhere else on the page lets go of the chosen comment (Q69).
+        ClearChoice();
 
         if (e.ClickCount == 2)
         {
@@ -1195,6 +1200,12 @@ internal sealed partial class DocumentView : Control
             case Key.C when control: CopyRequested?.Invoke(); break;
             case Key.Escape when CancelCommentDrag(): break;
             case Key.Escape when HasSelection: ClearSelection(); break;
+            case Key.Escape when ClearChoice(): break;
+
+            // Delete or Backspace removes the comment, signature or stamp chosen on the page (Q69).
+            case Key.Delete or Key.Back when e.KeyModifiers == KeyModifiers.None && _commentDrag is null && _commentResize is null && _chosen is PageAnnotation chosen:
+                DeleteChosenRequested?.Invoke(chosen);
+                break;
             case Key.Enter when !control && e.Source is ReadingLine { Links.Count: > 0 } line: ActivateLine(line); break;
             default: e.Handled = false; break;
         }

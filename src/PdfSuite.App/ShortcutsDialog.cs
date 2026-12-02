@@ -54,6 +54,7 @@ internal sealed class ShortcutsDialog : Window
                 ("Previous or next page, when the page fits across", "Left arrow, Right arrow"),
                 ("Top or end of the document", "Home, End"),
                 ("Read line by line with the arrow keys, or scroll again", "F7"),
+                ("Delete the signature, stamp or comment chosen on the page", "Delete or Backspace"),
                 ("When reading line by line: next or previous page, first or last page", $"Page Down, Page Up, {C("Home")}, {C("End")}"),
                 ("Go to a page", C("G")),
             ]),
