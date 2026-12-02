@@ -114,13 +114,20 @@ try {
 
         $same = 0
         $total = 0
+        $colours = @{}
         for ($y = 0; $y -lt $height; $y += 4) {
             for ($x = 0; $x -lt $width; $x += 4) {
                 $c = $bitmap.GetPixel($x, $y)
                 $total++
-                if ((($c.R -shl 16) -bor ($c.G -shl 8) -bor $c.B) -eq $window) { $same++ }
+                $rgb = ($c.R -shl 16) -bor ($c.G -shl 8) -bor $c.B
+                $colours[$rgb] = 1 + [int]$colours[$rgb]
+                if ($rgb -eq $window) { $same++ }
             }
         }
+
+        # What the picture holds, so a failure says whether fiypdf or the capture is at fault.
+        $common = $colours.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 5 | ForEach-Object { '#{0:X6} {1:P0}' -f $_.Key, ($_.Value / [math]::Max(1, $total)) }
+        "Most common colours in the window: $($common -join ', ')."
         if ($Picture) { $bitmap.Save($Picture, [System.Drawing.Imaging.ImageFormat]::Png) }
         $bitmap.Dispose()
 
