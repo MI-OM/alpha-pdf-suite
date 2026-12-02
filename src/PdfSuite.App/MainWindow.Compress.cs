@@ -4,8 +4,10 @@ using PdfSuite.Pdf.Remote;
 namespace PdfSuite.App;
 
 /// <summary>
-/// Compress PDF (decisions for review, Q70; copy rules §5z2): the document made smaller as a new
-/// version, with Undo, saved when the reader saves. Nothing changes when it would not be smaller.
+/// Compress PDF (decisions for review, Q70 and Q76; copy rules §5z2): a smaller copy of the document,
+/// saved under a name the reader chooses ("report (compressed).pdf" at first) and opened in its own
+/// tab, as Acrobat's Reduce File Size does; the document itself stays as it is. Nothing is saved when
+/// the copy would not be smaller.
 /// </summary>
 internal sealed partial class MainWindow
 {
@@ -23,7 +25,7 @@ internal sealed partial class MainWindow
             return;
         }
 
-        ShowMessage("Compressing this document…");
+        ShowMessage("Making a compressed copy…");
         CompressionResult result;
         try
         {
@@ -43,7 +45,7 @@ internal sealed partial class MainWindow
         long after = result.Pdf.LongLength;
         if (after >= before.LongLength)
         {
-            ShowBriefly("This document is already as small as fiypdf can make it with that choice, so nothing was changed.");
+            ShowBriefly("This document is already as small as fiypdf can make it with that choice, so no copy was saved.");
             return;
         }
 
@@ -54,10 +56,20 @@ internal sealed partial class MainWindow
             1 => " One picture was made smaller.",
             int n => $" {n} pictures were made smaller.",
         };
-        await ApplyVersionAsync(
-            _ => Task.FromResult(result.Pdf),
-            $"Compressed from {AttachmentsPanel.SizeText(before.LongLength)} to {AttachmentsPanel.SizeText(after)}, {percent}% smaller.{pictures} Save to keep it; {Shortcuts.Label("Z")} undoes it.",
-            "We couldn't compress this document.",
-            _ => null);
+        string stem = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
+        _lastSavedPath = null;
+        if (await SaveBytesAsync(result.Pdf, $"{(stem.Length > 0 ? stem : "Document")} (compressed).pdf", title: "Save the compressed copy") is not string saved)
+        {
+            ShowBriefly("The compressed copy was not saved. This document is unchanged.");
+            return;
+        }
+
+        string message = $"Saved a compressed copy as {saved}: {AttachmentsPanel.SizeText(before.LongLength)} down to {AttachmentsPanel.SizeText(after)}, {percent}% smaller.{pictures} The original is unchanged.";
+        if (_lastSavedPath is string path)
+        {
+            await OpenFileAsync(path);
+        }
+
+        ShowBriefly(message);
     }
 }

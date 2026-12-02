@@ -51,7 +51,7 @@ internal sealed class CompressDialog : Window
             options.Children.Add(button);
         }
 
-        var compress = new Button { Content = "Compress", IsDefault = true, Classes = { "accent" } };
+        var compress = new Button { Content = "Save Compressed Copy…", IsDefault = true, Classes = { "accent" } };
         compress.Click += (_, _) => Close(buttons.FirstOrDefault(b => b.IsChecked == true)?.Tag as CompressionStrength?);
         var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => Close(null);
@@ -65,7 +65,7 @@ internal sealed class CompressDialog : Window
                 new TextBlock { Text = "Compress PDF", FontSize = 16, FontWeight = FontWeight.SemiBold },
                 new TextBlock
                 {
-                    Text = $"Makes this document ({AttachmentsPanel.SizeText(size)}) smaller. Text, links and comments stay as they are. You can undo it, and nothing changes on disk until you save.",
+                    Text = $"Makes a smaller copy of this document ({AttachmentsPanel.SizeText(size)}), saved under a name you choose. Text, links and comments stay as they are, and this document is not changed.",
                     TextWrapping = TextWrapping.Wrap,
                 },
                 options,
