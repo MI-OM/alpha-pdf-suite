@@ -89,7 +89,14 @@ internal sealed partial class MainWindow
         _drawButton.Click += (_, _) => ShowTool();
         _editButtons.Add(_drawButton);
         _view.ToolChanged += ShowTool;
-        _view.Drawn += drawing => _ = AddDrawingAsync(drawing);
+        _view.ToolChanged += OnToolChangedForRedaction;
+        _view.Drawn += drawing =>
+        {
+            if (!TakeRedactionDrawing(drawing))
+            {
+                _ = AddDrawingAsync(drawing);
+            }
+        };
         return _drawButton;
     }
 

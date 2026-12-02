@@ -17,11 +17,20 @@ To remove it, go to Settings › Apps › Installed apps › fiypdf › Uninstal
 
 ## What it looks like
 
-A Windows 11 design: light and dark themes, or as Windows is set (Edit › Preferences › Appearance), and Mica behind the toolbars on Windows 11. Commands are grouped in tool sets (Home, Comment, Organize, Protect), with every command also in the menus; panels for pages, outline, comments, attachments and signatures open from the rail at the left; Find (Ctrl+F) floats over the page; F6 moves between the parts of the window. Drop a PDF anywhere on the window to open it.
+A Windows 11 design: light and dark themes, or as Windows is set (Edit › Preferences › Appearance), and Mica behind the toolbars on Windows 11. Commands are grouped in tool sets (Home, Comment, Organize, Protect), with every command also in the menus; panels for pages, outline, comments, attachments, signatures and forms open from the rail at the left; Find and Replace (Ctrl+F, Ctrl+H) floats over the page; F6 moves between the parts of the window. Drop a PDF anywhere on the window to open it.
 
 ## What it does
 
-Read and search PDFs, which open fitted to the window; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
+Read and search PDFs, which open fitted to the window; **replace text** (Ctrl+H) in the document's own fonts, the rest of the line moving to fit; **fill in forms** from the Form panel or by clicking fields; **sign** with a signature you draw or type; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; attach files and save or remove attached ones; redact; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print from fiypdf's own Print window, with a preview of each sheet. Every change can be undone until you save a copy. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
+
+## New in this preview
+
+- **Find and Replace** (Edit › Replace…, Ctrl+H): Replace and Replace All, in the document's own fonts where they have the letters; the rest of the line moves to fit, and nothing else on the page moves.
+- **Forms**: fill in text fields, check boxes, radio buttons and lists from the Form panel, or click a field on the page. Form fields are now shown and printed; before, filled-in forms looked empty.
+- **Redaction** (Protect › Mark for Redaction, Apply Redactions…): mark text, areas or search results, then remove what is under them for good; fiypdf checks the file afterwards.
+- **Sign** (Protect › Sign…): draw or type a signature and place it on the page. This is a picture of a signature, not a digital signature.
+- **Print window** with a preview of each sheet, printer, copies, pages, orientation and size.
+- **Attachments**: attach files to a document, and remove them, from the Attachments panel.
 
 ## Report a problem
 

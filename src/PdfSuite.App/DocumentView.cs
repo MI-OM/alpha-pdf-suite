@@ -254,6 +254,7 @@ internal sealed partial class DocumentView : Control
         _characterRequests.Clear();
         ClearLinks();
         ClearFormFields();
+        _redactionMarks = [];
         _session = session;
         _offset = default;
         _commentPlaces = [];
@@ -545,6 +546,7 @@ internal sealed partial class DocumentView : Control
             }
 
             DrawFormFields(context, page, pageRect);
+            DrawRedactionMarks(context, page, pageRect);
             if (_search?.MatchesOn(page) is { Count: > 0 } matches)
             {
                 highlights += DrawMatches(context, page, pageRect, matches, ref currentMatchVisible);

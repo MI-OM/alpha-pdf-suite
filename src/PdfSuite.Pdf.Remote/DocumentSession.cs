@@ -225,6 +225,18 @@ public sealed class DocumentSession : IDisposable
         return await client.AttachAsync(documentId, name, description, data, WorkerClient.StructureTimeout(_data.LongLength + data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// This version redacted (Q60): the marked areas removed and the file checked (spike S5). An
+    /// encrypted version is decrypted with its password first; the redacted document has none.
+    /// </summary>
+    /// <exception cref="RedactionFailedException">The check found something left; nothing is returned.</exception>
+    public async Task<RedactionResult> RedactAsync(IReadOnlyList<RedactionArea> areas, bool encrypted, CancellationToken cancellationToken = default)
+    {
+        var (client, _, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        ReadOnlyMemory<byte> data = encrypted ? await client.DecryptAsync(_data, _password ?? string.Empty, cancellationToken).ConfigureAwait(false) : _data;
+        return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version's form: its type and its fields' widgets (Q59).</summary>
     public async Task<DocumentForm> GetFormAsync(CancellationToken cancellationToken = default)
     {

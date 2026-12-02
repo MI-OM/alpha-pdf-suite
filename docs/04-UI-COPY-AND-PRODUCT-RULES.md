@@ -493,6 +493,24 @@ Buttons Remove (off until something is ticked) and Cancel.
 - “Full name” can't be filled in here.
 - This document's permissions do not allow filling in its form.
 
+## 5t. Redaction (as built 2026-12-02, for review; decisions for review, Q60)
+
+**Where:** Protect tool set: Mark for Redaction ("Mark the selected text, or drag over an area, to redact"), Apply Redactions… ("Remove what is marked for good, and check the file"). Protect menu: Mark for Redaction, Mark Search Results for Redaction, Apply Redactions…, Clear Redaction Marks.
+
+**Dialog, heading "Apply redactions?":** "This removes everything under the 3 marked areas for good: text, pictures and drawings. fiypdf then checks the file to be sure none of it is left." / "Pages with redactions become pictures, so their text can no longer be selected or searched. The redacted document also leaves out bookmarks, attached files, form fields, scripts and the document's details[, and its password]." / "Save a copy to keep it. Until then, Ctrl+Z undoes it." Buttons Apply Redactions and Cancel, Cancel the default.
+
+**Messages:**
+- Drag over what to redact, or click to mark an area 2 by 1 inches. Escape stops marking.
+- Marked 2 areas for redaction on 1 page. Protect, Apply Redactions… removes them for good.
+- Find the text to redact first, then mark the results. / Wait until the search has finished, then mark its results. / The search found nothing to mark.
+- Mark what to redact first: Protect, Mark for Redaction.
+- Cleared the redaction marks.
+- Some redaction marks were on pages that are gone, so they were removed.
+- Redacted 2 areas on 1 page, and checked that nothing under them is left in the file. Save a copy to keep it. Ctrl+Z undoes it.
+- We couldn't redact this document safely: the check found something left under a marked area. Nothing was changed.
+- We couldn't redact this document. Nothing was changed.
+- This document's permissions do not allow changing it.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

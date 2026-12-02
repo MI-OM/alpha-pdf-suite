@@ -185,6 +185,8 @@ internal sealed partial class MainWindow
             [
                 Command("Sign…", FluentIcons.InkingTool, "Draw or type your signature and place it on the page. This is not a digital signature", SignAsync),
                 Command("Signatures…", FluentIcons.Signature, "Check whether each signature is intact", ShowSignaturesAsync),
+                Command("Mark for Redaction", FluentIcons.RectangleLandscapeFilled, "Mark the selected text, or drag over an area, to redact", MarkForRedactionAsync),
+                Command("Apply Redactions…", FluentIcons.CheckmarkCircle, "Remove what is marked for good, and check the file", ApplyRedactionsAsync),
                 Command("Remove Hidden Information…", FluentIcons.EyeOff, "Remove details, attached files, comments or scripts before sharing", RemoveHiddenInformationAsync),
                 Command("Attachments…", FluentIcons.Attach, "List the files attached to this document, and save one", ShowAttachmentsAsync),
                 Command("Edit Details…", FluentIcons.DocumentEdit, "Change the document's title, author, subject and keywords", EditDetailsFromMenuAsync),
@@ -422,6 +424,8 @@ internal sealed partial class MainWindow
         {
             _ = LoadSignaturesPanelAsync(session);
         }
+
+        ShowRedactionMarks(session);
 
         // The form is read for every document shown, panel or not: the page tints its fields (Q59).
         if (_formFor != session)
