@@ -35,15 +35,15 @@ internal sealed class ShortcutsDialog : Window
                 ("Redo", $"{C("Y")} or {C("Shift+Z")}"),
                 ("Copy the selected text, or the line being read", C("C")),
                 ("Select the text of the page in view", C("A")),
-                ("Delete the comment selected in the Comments tab", "Delete"),
+                ("Delete the comment selected in the Comments panel", "Delete"),
                 ("With a drawing tool: add the freehand drawing, or place a rectangle or an ellipse", "Enter"),
                 ("With a drawing tool: finish, keeping a freehand drawing", "Escape"),
             ]),
             ("Finding", [
-                ("Search", C("F")),
+                ("Find", C("F")),
                 ("Next match", "Enter or F3"),
                 ("Previous match", "Shift+Enter or Shift+F3"),
-                ("Close the search bar", "Escape"),
+                ("Close the find box", "Escape"),
             ]),
             ("Moving through the document", [
                 ("Read the next or previous line", "Down arrow, Up arrow"),
@@ -60,8 +60,10 @@ internal sealed class ShortcutsDialog : Window
                 ("Full screen; again, or Escape, to leave", "F11"),
                 ("In full screen: next or previous page", "Right or Left arrow, Space, Page Down or Page Up"),
             ]),
-            ("Menus", [
+            ("Menus and the window", [
                 ("Open the menu bar", OperatingSystem.IsMacOS() ? "The menu bar at the top of the screen" : "Alt, or Alt with a menu's underlined letter"),
+                ("Next or previous part of the window: tabs, command bar, panels, page, find box", "F6, Shift+F6"),
+                ("Next or previous document", "Ctrl+Tab, Ctrl+Shift+Tab"),
             ]),
         ];
 

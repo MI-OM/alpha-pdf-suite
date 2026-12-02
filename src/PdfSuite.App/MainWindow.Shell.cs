@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Avalonia.Media;
 using PdfSuite.Pdf.Abstractions;
 
@@ -19,6 +20,69 @@ internal sealed partial class MainWindow
     private readonly List<(ToggleButton Button, int Index)> _railButtons = [];
     private CommandBar? _commandBar;
     private TextBlock? _panelTitle;
+
+    // The window's regions, in F6 order (Q52): the tabs, the command bar, the rail, the panel, the
+    // document and the find box. Each is skipped while it is hidden.
+    private Control[] _regions = [];
+
+    /// <summary>
+    /// F6 moves to the next region of the window and Shift+F6 to the previous one, as in Windows' own
+    /// apps (docs/fiypdf-plan.md §5; Q52). Focus lands on the region's chosen item: the open tab, the
+    /// tool set, the rail's first button, the panel's first control, the page, or the find box's query.
+    /// </summary>
+    private void InstallRegionKeys(params Control[] regions)
+    {
+        _regions = regions;
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.F6 || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            MoveToRegion(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private void MoveToRegion(int step)
+    {
+        List<Control> shown = [.. _regions.Where(r => r.IsEffectivelyVisible)];
+        if (shown.Count == 0)
+        {
+            return;
+        }
+
+        int current = shown.FindIndex(r => r.IsKeyboardFocusWithin);
+        for (int tried = 0; tried < shown.Count; tried++)
+        {
+            current = current < 0 ? (step > 0 ? 0 : shown.Count - 1) : (current + step + shown.Count) % shown.Count;
+            if (FocusRegion(shown[current]))
+            {
+                return;
+            }
+        }
+    }
+
+    private bool FocusRegion(Control region)
+    {
+        if (region == _view)
+        {
+            return _view.Focus(NavigationMethod.Tab);
+        }
+
+        if (region == _searchPanel)
+        {
+            _searchPanel.FocusQuery();
+            return true;
+        }
+
+        // The selected item where the region has one (the open tab, the tool set), else its first control.
+        IEnumerable<InputElement> candidates = region.GetVisualDescendants().OfType<InputElement>()
+            .Where(e => e.Focusable && e.IsEffectivelyVisible && e.IsEffectivelyEnabled);
+        InputElement? target = candidates.FirstOrDefault(e => e is ISelectable { IsSelected: true }) ?? candidates.FirstOrDefault();
+        return target?.Focus(NavigationMethod.Tab) == true;
+    }
 
     /// <summary>
     /// PDFs dropped anywhere on the window open, each in its own tab (docs/fiypdf-plan.md §3; Q51). Only

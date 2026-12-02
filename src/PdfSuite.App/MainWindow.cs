@@ -197,6 +197,7 @@ internal sealed partial class MainWindow : Window
         _searchPanel.Margin = new Thickness(0, 12, 24, 0);
         workspace.Children.Add(_searchPanel);
         _chrome = [menuBar, commandBar, _tabsBar, _notice, _searchPanel, statusBar, rail, panels];
+        InstallRegionKeys(_tabsBar, commandBar, rail, panels, _view, _searchPanel);
         root.Children.Add(workspace);
         Content = root;
 

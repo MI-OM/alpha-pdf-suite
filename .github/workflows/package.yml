@@ -136,6 +136,37 @@ jobs:
         shell: pwsh
         run: ./tools/package/installer-check.ps1 -Installer (Get-Item packages/fiypdf-setup-*-x64.exe).FullName -Fixture packages/large-2000-pages.pdf
 
+  # docs/fiypdf-plan.md §5 (phase 5): under a Windows contrast theme, fiypdf takes the theme's colours.
+  # It changes a display setting, so it runs only here, on a throwaway runner. Informational until it
+  # has passed a few times (decisions for review, Q52).
+  contrast-theme:
+    name: Contrast theme (Windows, informational)
+    needs: package-windows
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-win-x64
+          path: packages
+
+      - name: Start fiypdf under a contrast theme
+        shell: pwsh
+        run: |
+          Expand-Archive packages/fiypdf-win-x64-portable.zip -DestinationPath "$env:RUNNER_TEMP/portable"
+          ./tools/package/contrast-check.ps1 -Command "$env:RUNNER_TEMP/portable/fiypdf.exe" -Fixture packages/large-2000-pages.pdf -Picture "$env:RUNNER_TEMP/contrast.png"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: contrast-theme-picture
+          path: ${{ runner.temp }}/contrast.png
+          if-no-files-found: ignore
+
   # Decision A6: a preview tag publishes the installer and the portable ZIP as a GitHub pre-release,
   # once both Windows install jobs have passed. Only this job may write to the repository.
   pre-release:

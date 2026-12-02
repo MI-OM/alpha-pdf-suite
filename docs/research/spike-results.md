@@ -1042,6 +1042,11 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 - **Built** (decisions for review, Q51): the start screen of the mock-up, opening dropped PDFs, icon tools in the Pages and Comments panels, accent main actions in dialogs, and Remove Hidden Information's Remove no longer the default button. Two more Fluent icons (Arrow Up and Arrow Down, same commit) for Move Up and Move Down.
 - **Evidence (Windows), through UI Automation and screenshots:** with three documents in the recent list, the start screen showed the mark, "Open a PDF to get started", "Open PDF…" with "Ctrl+O", "or drop a PDF anywhere in this window", the Recent card with each name and folder, and the privacy line; "Remove large-2000-pages.pdf from the list" took it off the saved list and said "Removed large-2000-pages.pdf from the list."; choosing simple-text.pdf there opened it; the Pages panel showed its nine tools as icons. All 307 tests pass.
 - **Not checked:** dropping a file, which needs a mouse drag; the code takes only local paths and opens each with the same code as Open PDF….
+- **CI at `49c1a63`** (phase 3; CI run 46792002263, Package run 46792002258): both passed.
+
+### fiypdf, phase 5 (first part): F6 regions and the contrast-theme check (2026-12-01)
+- **Built** (decisions for review, Q52): F6 and Shift+F6 between the tabs, command bar, rail, panel, page and find box; Keyboard Shortcuts lists them, and now says "Find" and "find box". `tools/package/contrast-check.ps1` and the informational Package job "Contrast theme (Windows, informational)".
+- **Not checked locally:** F6 needs a key press, which these checks never send; the contrast theme changes a Windows setting, so it runs only on CI's runner. Its first results are recorded with the CI run.
 
 ### Line widths and the squiggly underline (2026-12-01)
 - **Draw, Line Width** and **Annotate, Line Width** (decisions for review, Q45): Thin, Medium, Thick and Heavy (1, 2, 4 and 8 points) for rectangles, ellipses and freehand drawings, for the session; **Annotate, Squiggly Underline** marks the selected text or the line being read.
