@@ -244,6 +244,13 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version compressed (Q70).</summary>
+    public async Task<CompressionResult> CompressAsync(CompressionStrength strength, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.CompressAsync(documentId, strength, WorkerClient.CompressTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version with an unsigned signature, ready for the signer's key (Q67).</summary>
     public async Task<PreparedSignature> PrepareSignatureAsync(DigitalSignatureRequest signature, CancellationToken cancellationToken = default)
     {

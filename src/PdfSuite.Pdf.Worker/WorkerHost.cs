@@ -163,6 +163,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.PrepareSignature:
                     PrepareSignature(request);
                     break;
+                case MessageKind.Compress:
+                    Compress(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -793,6 +796,28 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
             _ => throw new ArgumentException("Unknown bookmark change."),
         };
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 document][int32 strength]. Response: Compressed, [int32 pictures made smaller]
+    // [int32 streams packed tighter] then the document. Q70.
+    private void Compress(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        var strength = (CompressionStrength)reader.ReadInt32();
+        if (!Enum.IsDefined(strength))
+        {
+            throw new ArgumentException("Unknown compression strength.");
+        }
+
+        var document = (PdfiumDocument)_documents[id];
+        var source = new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: document.GetDocumentInfo().Permissions.Modify);
+        CompressionResult result = QpdfCompress.Compress(source, strength, new SkiaPictureRecoder());
+        byte[] header = new byte[8];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(result.Pictures);
+        writer.WriteInt32(result.Streams);
+        MessageIO.Write(output, MessageKind.Compressed, request.RequestId, header, result.Pdf);
     }
 
     // Payload: [int32 document][int32 page][int32 shown][4 doubles: the box as shown][name][reason]

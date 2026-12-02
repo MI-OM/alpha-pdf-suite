@@ -148,11 +148,21 @@ public sealed unsafe class QpdfEdit : IDisposable
     }
 
     /// <summary>A stream's data with general-purpose filters (such as Flate) decoded; raw if they cannot be.</summary>
-    public byte[] StreamData(QpdfObject stream)
+    public byte[] StreamData(QpdfObject stream) => StreamData(stream, QpdfNative.qpdf_dl_generalized, out _);
+
+    /// <summary>A stream's data as stored, its filters not undone (but decrypted).</summary>
+    public byte[] RawStreamData(QpdfObject stream) => StreamData(stream, QpdfNative.qpdf_dl_none, out _);
+
+    /// <summary>A stream's data with general-purpose filters decoded, and whether all its filters were.</summary>
+    public byte[] DecodedStreamData(QpdfObject stream, out bool decoded) => StreamData(stream, QpdfNative.qpdf_dl_generalized, out decoded);
+
+    private byte[] StreamData(QpdfObject stream, int level, out bool decoded)
     {
         byte* buffer = null;
         nuint length;
-        QpdfNative.qpdf_oh_get_stream_data(Handle, stream.Handle, QpdfNative.qpdf_dl_generalized, null, &buffer, &length);
+        int filtered = 0;
+        QpdfNative.qpdf_oh_get_stream_data(Handle, stream.Handle, level, &filtered, &buffer, &length);
+        decoded = filtered != 0;
         try
         {
             _file.ThrowIfError();
@@ -175,6 +185,19 @@ public sealed unsafe class QpdfEdit : IDisposable
         fixed (byte* bytes = data)
         {
             QpdfNative.qpdf_oh_replace_stream_data(Handle, stream.Handle, bytes, (nuint)data.Length, none, none);
+        }
+
+        _file.ThrowIfError();
+    }
+
+    /// <summary>Replaces a stream's data with <paramref name="data"/> already encoded by <paramref name="filter"/>, a name; any decode parameters go.</summary>
+    public void ReplaceStreamData(QpdfObject stream, ReadOnlySpan<byte> data, QpdfObject filter)
+    {
+        uint none = QpdfNative.qpdf_oh_new_null(Handle);
+        _file.ThrowIfError();
+        fixed (byte* bytes = data)
+        {
+            QpdfNative.qpdf_oh_replace_stream_data(Handle, stream.Handle, bytes, (nuint)data.Length, filter.Handle, none);
         }
 
         _file.ThrowIfError();
@@ -274,6 +297,15 @@ public sealed unsafe class QpdfEdit : IDisposable
     public int Generation(QpdfObject value) => Checked(QpdfNative.qpdf_oh_get_generation(Handle, value.Handle));
 
     public byte[] Save(bool inspectable = false) => _file.Write(_ => { }, encryptedOutput: _file.IsEncrypted, inspectable);
+
+    /// <summary>Saves with streams compressed and, if <paramref name="objectStreams"/>, objects in compressed object streams (Q70).</summary>
+    public byte[] SaveCompact(bool objectStreams) => _file.Write(
+        handle =>
+        {
+            QpdfNative.qpdf_set_compress_streams(handle, 1);
+            QpdfNative.qpdf_set_object_stream_mode(handle, objectStreams ? QpdfNative.qpdf_o_generate : QpdfNative.qpdf_o_preserve);
+        },
+        encryptedOutput: _file.IsEncrypted);
 
     public void Dispose() => _file.Dispose();
 

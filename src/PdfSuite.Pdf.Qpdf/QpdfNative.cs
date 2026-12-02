@@ -16,11 +16,14 @@ internal static unsafe partial class QpdfNative
     internal const int QPDF_ERRORS = 1 << 1;
 
     // qpdf_stream_decode_level_e.
+    internal const int qpdf_dl_none = 0;
     internal const int qpdf_dl_generalized = 1;
     internal const int qpdf_dl_all = 3;
 
     // qpdf_object_stream_e.
     internal const int qpdf_o_disable = 0;
+    internal const int qpdf_o_preserve = 1;
+    internal const int qpdf_o_generate = 2;
 
     // qpdf_r3_print_e.
     internal const int qpdf_r3p_full = 0;

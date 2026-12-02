@@ -13,6 +13,10 @@
     <PackageVersion Include="bblanchon.PDFium.Linux" Version="158.0.8111" />
     <PackageVersion Include="bblanchon.PDFium.macOS" Version="158.0.8111" />
   </ItemGroup>
+  <ItemGroup Label="Pictures (Compress PDF's JPEG encoder; the same version Avalonia ships)">
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+  </ItemGroup>
   <ItemGroup Label="Testing">
     <!-- xunit.v3 runs on Microsoft.Testing.Platform (enabled in global.json); no VSTest adapter is needed. -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />

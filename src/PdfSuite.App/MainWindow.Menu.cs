@@ -27,6 +27,7 @@ internal sealed partial class MainWindow
             _recentMenu,
             new Separator(),
             Item("_Save a Copy…", async () => await SaveCopyAsync(), new KeyGesture(Key.S, shift), Open),
+            Item("Compress P_DF…", CompressAsync, null, Open),
             Item("_Merge PDFs…", MergeFilesAsync),
             Item("_Export Pages as Images…", ExportImagesAsync, null, Open),
             new Separator(),

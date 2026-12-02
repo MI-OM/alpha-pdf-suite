@@ -47,6 +47,7 @@ public enum MessageKind : byte
     ImagesToPdf = 33,
     EditOutline = 34,
     PrepareSignature = 35,
+    Compress = 36,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -76,6 +77,7 @@ public enum MessageKind : byte
     Replaced = 127,
     Form = 128,
     PreparedSignature = 129,
+    Compressed = 130,
     Error = 199,
 }
 

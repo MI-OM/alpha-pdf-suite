@@ -8,13 +8,39 @@
         "resolved": "10.0.14",
         "contentHash": "YlTamXppEQls6DYWt7RdUuwWDb0lyw/vXCaGeQpLCpsLmfwGuCkOz/vIGgMTV7ECsJcavkCOkxZXv9s8rdAHkQ=="
       },
+      "SkiaSharp": {
+        "type": "Direct",
+        "requested": "[3.119.4, )",
+        "resolved": "3.119.4",
+        "contentHash": "53NOSUZ1Us+91Sm0uCkIivh/k7jOowRErZT2sIWwPFN9mLUvdxnE6rS4sWo4255+Rd2MWUSF+j0NMZHD6Cke+Q==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Win32": "3.119.4",
+          "SkiaSharp.NativeAssets.macOS": "3.119.4"
+        }
+      },
+      "SkiaSharp.NativeAssets.Linux": {
+        "type": "Direct",
+        "requested": "[3.119.4, )",
+        "resolved": "3.119.4",
+        "contentHash": "UAyVzbqNfZsZbKbzj68zXLyUyF/SbTKmzTfOO6qDu++dtIUMMTzPBe8oOuzU/DiewpfKoUUlOSsJmqWc6blxBw=="
+      },
+      "SkiaSharp.NativeAssets.macOS": {
+        "type": "Transitive",
+        "resolved": "3.119.4",
+        "contentHash": "fgBOWEqbY012x7gMfJU4ezgz6dfhJb30Z6YdW35h85Zoe39+a8YNbAAwL29ihPfWoppg5AjvyKNzD1oCvlqWwA=="
+      },
+      "SkiaSharp.NativeAssets.Win32": {
+        "type": "Transitive",
+        "resolved": "3.119.4",
+        "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
+      },
       "pdfsuite.pdf.abstractions": {
         "type": "Project"
       },
       "pdfsuite.pdf.pdfium": {
         "type": "Project",
         "dependencies": {
-          "PdfSuite.Pdf.Abstractions": "[1.0.0, )",
+          "PdfSuite.Pdf.Abstractions": "[0.1.0, )",
           "bblanchon.PDFium.Linux": "[158.0.8111, )",
           "bblanchon.PDFium.Win32": "[158.0.8111, )",
           "bblanchon.PDFium.macOS": "[158.0.8111, )"
@@ -23,20 +49,20 @@
       "pdfsuite.pdf.qpdf": {
         "type": "Project",
         "dependencies": {
-          "PdfSuite.Pdf.Abstractions": "[1.0.0, )"
+          "PdfSuite.Pdf.Abstractions": "[0.1.0, )"
         }
       },
       "pdfsuite.pdf.redaction": {
         "type": "Project",
         "dependencies": {
-          "PdfSuite.Pdf.Pdfium": "[1.0.0, )",
-          "PdfSuite.Pdf.Qpdf": "[1.0.0, )"
+          "PdfSuite.Pdf.Pdfium": "[0.1.0, )",
+          "PdfSuite.Pdf.Qpdf": "[0.1.0, )"
         }
       },
       "pdfsuite.pdf.remote": {
         "type": "Project",
         "dependencies": {
-          "PdfSuite.Pdf.Abstractions": "[1.0.0, )"
+          "PdfSuite.Pdf.Abstractions": "[0.1.0, )"
         }
       },
       "bblanchon.PDFium.Linux": {

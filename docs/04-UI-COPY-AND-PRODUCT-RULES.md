@@ -580,6 +580,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Deleted the signature on page 3. Ctrl+Z undoes it." (or "the stamp", "the rectangle", …) / "Signed page 3. Drag the signature to move it, or its handles to resize it; Delete removes it. Ctrl+Z undoes it." / "Added the Approved stamp on page 3; Delete removes it. Ctrl+Z undoes it."
 
+## 5z2. Compress PDF (as built 2026-12-02, for review; decisions for review, Q70)
+
+**Where:** File, Compress PDF…; the Organize tool set ("Make the file smaller; text, links and comments stay as they are").
+
+**Window "Compress PDF":** "Makes this document (10.9 MB) smaller. Text, links and comments stay as they are. You can undo it, and nothing changes on disk until you save." Choices: "Keep picture quality" ("Packs the file tighter without changing any picture. Saves the least."); "Balanced (recommended)" ("Pictures sharper than 150 pixels an inch are made 150. Good on screen and for most printing."), chosen at first; "Smallest file" ("Pictures down to 96 pixels an inch, and photos compressed further. Good for email; printed pictures look softer."). Buttons Compress and Cancel.
+
+**Messages:** "Compressing this document…" / "Compressed from 10.9 MB to 59.2 KB, 99% smaller. One picture was made smaller. Save to keep it; Ctrl+Z undoes it." (or "12 pictures were made smaller.", or nothing about pictures) / "This document is already as small as fiypdf can make it with that choice, so nothing was changed." / "This document's permissions do not allow changing it." / "We couldn't compress this document."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

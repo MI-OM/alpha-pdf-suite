@@ -20,4 +20,10 @@
     <ProjectReference Include="..\PdfSuite.Pdf.Remote\PdfSuite.Pdf.Remote.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Compress PDF's JPEG encoder (decisions for review, Q70): the Skia the app already ships. -->
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
+  </ItemGroup>
+
 </Project>

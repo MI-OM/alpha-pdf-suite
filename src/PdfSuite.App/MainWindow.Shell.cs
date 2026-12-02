@@ -204,6 +204,7 @@ internal sealed partial class MainWindow
                 Command("Split PDF…", FluentIcons.SplitVertical, "Divide this document into new files", SplitDocumentAsync),
                 Command("Merge PDFs…", FluentIcons.Merge, "Combine PDFs into a new one", MergeFilesAsync, needsDocument: false),
                 Command("Export as Images…", FluentIcons.ImageArrowForward, "Save pages as PNG images", ExportImagesAsync),
+                Command("Compress PDF…", FluentIcons.DocumentPdf, "Make the file smaller; text, links and comments stay as they are", CompressAsync),
             ],
             [ToolSet.Protect] =
             [

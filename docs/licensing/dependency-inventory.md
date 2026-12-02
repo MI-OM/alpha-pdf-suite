@@ -68,7 +68,7 @@ The packages also ship a placeholder icon drawn by `tools/package/common.ps1`. I
 | Avalonia.Win32, .X11, .Native, .FreeDesktop, .FreeDesktop.AtSpi, .Skia, .HarfBuzz, .Remote.Protocol | 12.1.4 | MIT | Avalonia.Desktop | `.FreeDesktop.AtSpi` is the Linux screen-reader backend (spike S2) |
 | Avalonia.BuildServices | 11.3.2 | MIT | Avalonia | **Build-time telemetry; disabled (§3)** |
 | Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | BSD-3-Clause (ANGLE; LICENSE file in package) | Avalonia.Win32 | Native DirectX→GLES layer on Windows |
-| SkiaSharp (+ NativeAssets.Win32/Linux/macOS/WebAssembly) | 3.119.4 | MIT | Avalonia.Skia | Native Skia binaries. WebAssembly assets are unused |
+| SkiaSharp (+ NativeAssets.Win32/Linux/macOS/WebAssembly) | 3.119.4 | MIT | Avalonia.Skia; and, since Q70, the worker directly (SkiaSharp and NativeAssets.Linux, versions in `Directory.Packages.props`) for Compress PDF's resampling and JPEG encoding | Native Skia binaries, the same files the app already ships. WebAssembly assets are unused |
 | HarfBuzzSharp (+ NativeAssets.*) | 8.3.1.3 | MIT | Avalonia.HarfBuzz | Native HarfBuzz binaries |
 | MicroCom.Runtime | 0.11.6 | MIT | Avalonia | — |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Avalonia.FreeDesktop | Linux D-Bus (portals, accessibility) |

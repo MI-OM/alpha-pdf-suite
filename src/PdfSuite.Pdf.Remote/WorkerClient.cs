@@ -960,6 +960,29 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.EditOutline, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document compressed: streams packed tighter and, with a strength that allows it, pictures made smaller (Q70).</summary>
+    public async Task<CompressionResult> CompressAsync(int documentId, CompressionStrength strength, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32((int)strength);
+        using Message response = await RequestAsync(MessageKind.Compress, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Compressed);
+        var reader = new PayloadReader(response.Payload);
+        int pictures = reader.ReadInt32(), streams = reader.ReadInt32();
+        return new CompressionResult(reader.Remaining.ToArray(), pictures, streams);
+    }
+
+    /// <summary>How long compressing may take: a minute, and three seconds a megabyte.</summary>
+    public static TimeSpan CompressTimeout(long length) => TimeSpan.FromSeconds(60 + (3 * (length / (1024 * 1024))));
+
     /// <summary>The document with an unsigned signature in an incremental update, ready to sign (Q67).</summary>
     public async Task<PreparedSignature> PrepareSignatureAsync(int documentId, DigitalSignatureRequest signature, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
