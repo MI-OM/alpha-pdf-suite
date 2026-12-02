@@ -292,6 +292,8 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Comments tab:** lists every comment in page order. Its tools are Edit Comment…, Delete (the Delete key too), Change Colour, a menu of the named colours for a highlight, underline, strikethrough or note, and Move… ("Move the selected comment to another place on its page. You can also drag it on the page"). Message: "Made the highlight on page 3 green. Ctrl+Z undoes it."
 
+**Flattening comments (as built 2026-12-01, for review; decisions for review, Q39):** Annotate, Flatten Comments…; heading "Flatten comments?", body "Comments become part of the pages. They can no longer be edited, moved or deleted, and other apps no longer list them as comments. Links and form fields are not changed. Undo takes it back until you close the document.", buttons Flatten and Cancel, Cancel the default. Messages: "Flattened 3 comments into the pages. Ctrl+Z undoes it." (with "; 2 hidden or without a drawing were left as they were" when so); "There are no comments to flatten."; "This document's permissions do not allow flattening its comments."; "We couldn't flatten this document's comments."
+
 **Moving a comment (as built 2026-12-01, for review; decisions for review, Q38):** drag it on the page, or Move…: heading "Move Comment", "Where its top-left corner is on page 3, in millimetres. It stays on the page." (or inches), fields "From the left edge (mm)" and "From the top edge (mm)", buttons Move and Cancel. Message: "Moved the stamp on page 3. Ctrl+Z undoes it."
 
 **Kinds, as listed:** Highlight, Underline, Strikethrough, Squiggly underline, Note, Text box, Drawing, Rectangle, Ellipse, Line, Shape, Stamp, Insertion mark, Attached file; anything else is "Comment".

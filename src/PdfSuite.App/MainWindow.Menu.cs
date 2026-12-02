@@ -95,7 +95,8 @@ internal sealed partial class MainWindow
             StampMenu("Add S_tamp", Open),
             Item("F_inish Drawing", FinishDrawingAsync, null, () => _view.Tool != DrawTool.None),
             new Separator(),
-            Item("Show _Comments", Run(ShowCommentsTab), null, Open));
+            Item("Show _Comments", Run(ShowCommentsTab), null, Open),
+            Item("Flatten Co_mments…", FlattenCommentsAsync, null, Open));
 
         MenuItem help = Top("_Help",
             Item("_Keyboard Shortcuts", () => new ShortcutsDialog().ShowDialog(this)),

@@ -183,6 +183,13 @@ public sealed class DocumentSession : IDisposable
         return await client.GetActiveContentAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>A new version with the comments made part of the pages (decisions for review, Q39), and how many were.</summary>
+    public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenCommentsAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.FlattenCommentsAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document's attached files (decisions for review, Q37).</summary>
     public async Task<IReadOnlyList<AttachedFile>> GetAttachmentsAsync(CancellationToken cancellationToken = default)
     {

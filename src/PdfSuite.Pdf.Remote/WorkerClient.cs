@@ -876,6 +876,30 @@ public sealed class WorkerClient : IDisposable
         return AnnotationWire.ReadAnnotations(ref reader, pageCount);
     }
 
+    /// <summary>Makes the document's comments part of its pages; see <c>QpdfFlatten.FlattenComments</c>.</summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid it.</exception>
+    public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenCommentsAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.FlattenComments, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Flattened);
+        var reader = new PayloadReader(response.Payload);
+        int flattened = reader.ReadInt32(), left = reader.ReadInt32();
+        if (flattened < 0 || left < 0)
+        {
+            throw new InvalidDataException("The worker sent impossible counts.");
+        }
+
+        return (reader.Remaining.ToArray(), flattened, left);
+    }
+
     /// <summary>The document's attached files; see <c>QpdfAttachments.List</c>. Everything read is checked.</summary>
     public async Task<IReadOnlyList<AttachedFile>> GetAttachmentsAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

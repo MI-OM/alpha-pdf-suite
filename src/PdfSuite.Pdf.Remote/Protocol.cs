@@ -34,6 +34,7 @@ public enum MessageKind : byte
     GetActiveContent = 20,
     GetAttachments = 21,
     GetAttachmentData = 22,
+    FlattenComments = 23,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -56,6 +57,7 @@ public enum MessageKind : byte
     ActiveContent = 120,
     Attachments = 121,
     AttachmentData = 122,
+    Flattened = 123,
     Error = 199,
 }
 

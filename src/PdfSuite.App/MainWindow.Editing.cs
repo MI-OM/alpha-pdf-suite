@@ -402,7 +402,7 @@ internal sealed partial class MainWindow
     /// document, shown in place, with Undo. <paramref name="explain"/> gives the message for a refusal
     /// it recognises; any other failure shows <paramref name="failed"/>.
     /// </summary>
-    private async Task ApplyVersionAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain, bool finishDrawing = true)
+    private async Task ApplyVersionAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain, bool finishDrawing = true, Func<string>? describe = null)
     {
         if (finishDrawing)
         {
@@ -412,7 +412,7 @@ internal sealed partial class MainWindow
         await _versionGate.WaitAsync();
         try
         {
-            await ApplyVersionNowAsync(change, done, failed, explain);
+            await ApplyVersionNowAsync(change, done, failed, explain, describe);
         }
         finally
         {
@@ -420,7 +420,7 @@ internal sealed partial class MainWindow
         }
     }
 
-    private async Task ApplyVersionNowAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain)
+    private async Task ApplyVersionNowAsync(Func<DocumentSession, Task<byte[]>> change, string done, string failed, Func<Exception, string?> explain, Func<string>? describe = null)
     {
         if (_view.Session is not DocumentSession session || _currentData is not byte[] before)
         {
@@ -448,8 +448,63 @@ internal sealed partial class MainWindow
             Push(_undo, before);
             _redo.Clear();
             UpdateEditButtons();
-            ShowBriefly(done);
+            ShowBriefly(describe?.Invoke() ?? done);
         }
+    }
+
+    /// <summary>
+    /// Makes the comments part of the pages (decisions for review, Q39; copy rules §5g), after asking,
+    /// as a new version with Undo.
+    /// </summary>
+    private async Task FlattenCommentsAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        await SettleAsync();
+        IReadOnlyList<PageAnnotation> comments;
+        try
+        {
+            comments = await session.GetAnnotationPlacesAsync();
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            ShowBriefly("We couldn't read this document's comments.");
+            return;
+        }
+
+        if (comments.Count == 0)
+        {
+            ShowBriefly("There are no comments to flatten.");
+            return;
+        }
+
+        if (await ChoiceDialog.AskAsync(this, "Flatten comments?",
+                "Comments become part of the pages. They can no longer be edited, moved or deleted, and other apps no longer list them as comments. Links and form fields are not changed. Undo takes it back until you close the document.",
+                ["Flatten", "Cancel"], defaultIndex: 1, cancelIndex: 1) != 0)
+        {
+            return;
+        }
+
+        int flattened = 0, left = 0;
+        await ApplyVersionAsync(
+            async s =>
+            {
+                var result = await s.FlattenCommentsAsync();
+                (flattened, left) = (result.Flattened, result.Left);
+                return result.Pdf;
+            },
+            string.Empty,
+            "We couldn't flatten this document's comments.",
+            ex => ex is DocumentChangeNotAllowedException ? "This document's permissions do not allow flattening its comments." : null,
+            describe: () =>
+            {
+                string count = flattened == 1 ? "1 comment" : $"{flattened} comments";
+                string kept = left == 0 ? string.Empty : left == 1 ? "; 1 hidden or without a drawing was left as it was" : $"; {left} hidden or without a drawing were left as they were";
+                return $"Flattened {count} into the pages{kept}. {Shortcuts.Label("Z")} undoes it.";
+            });
     }
 
     /// <summary>Asks for the document's new title, author, subject and keywords, and sets them (copy rules §5h).</summary>

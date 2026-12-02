@@ -124,6 +124,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.GetAttachmentData:
                     GetAttachmentData(request);
                     break;
+                case MessageKind.FlattenComments:
+                    FlattenComments(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -560,6 +563,22 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Attachments, request.RequestId, payload);
+    }
+
+    // Payload: [docId]. Response: Flattened, [int32 flattened][int32 left as they were] then the new
+    // document. Permissions as for page changes, here both modify (bit 4) and comments (bit 6).
+    private void FlattenComments(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        PdfPermissions permissions = document.GetDocumentInfo().Permissions;
+        FlattenResult result = QpdfFlatten.FlattenComments(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: permissions.Modify && permissions.AnnotateAndFillForms));
+        byte[] payload = new byte[8 + result.Pdf.Length];
+        var writer = new PayloadWriter(payload);
+        writer.WriteInt32(result.Flattened);
+        writer.WriteInt32(result.Left);
+        writer.WriteBytes(result.Pdf);
+        MessageIO.Write(output, MessageKind.Flattened, request.RequestId, payload);
     }
 
     // Payload: [docId][int32 index]. Response: the attachment's data, decoded, at most AttachedFile.MaxSize.

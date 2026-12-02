@@ -95,6 +95,27 @@ public sealed class IndependentViewerTests
     }
 
     [Fact]
+    public void FlattenedComments_AreDrawnByPoppler_AsTheCommentsWere()
+    {
+        string pdftoppm = Tool("pdftoppm");
+        byte[] annotated = FlattenTests.Annotate(Fixtures.SimpleText());
+        byte[] flattened = QpdfFlatten.FlattenComments(new PageSource(annotated)).Pdf;
+        Image before = Render(pdftoppm, annotated), after = Render(pdftoppm, flattened);
+        Assert.Equal((before.Width, before.Height), (after.Width, after.Height));
+
+        // At most 1 pixel in 500 off by more than a little, as edges may be smoothed differently.
+        int differ = 0;
+        for (int i = 0; i < before.Rgb.Length; i += 3)
+        {
+            int delta = Math.Max(Math.Abs(before.Rgb[i] - after.Rgb[i]), Math.Max(Math.Abs(before.Rgb[i + 1] - after.Rgb[i + 1]), Math.Abs(before.Rgb[i + 2] - after.Rgb[i + 2])));
+            differ += delta > 48 ? 1 : 0;
+        }
+
+        Assert.True(differ <= before.Rgb.Length / 3 / 500, $"{differ} pixels differ.");
+        Assert.Contains(after.Pixels(new PageRect(100, 300, 104, 380)), IsBlue);
+    }
+
+    [Fact]
     public void EditedDetails_AreReadByPoppler_FromTheInformationAndTheXmp()
     {
         string pdfinfo = Tool("pdfinfo");
