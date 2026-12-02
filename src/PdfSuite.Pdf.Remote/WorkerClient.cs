@@ -944,6 +944,42 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.Detach, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document with text replaced, and what was replaced (Q58). <see cref="TextReplaceResult.Pdf"/> is null when nothing was.</summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid it.</exception>
+    public async Task<TextReplaceResult> ReplaceTextAsync(int documentId, TextReplaceRequest replace, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4 + PayloadWriter.SizeOf(replace.Query) + PayloadWriter.SizeOf(replace.Replacement) + 12];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteString(replace.Query);
+        writer.WriteString(replace.Replacement);
+        writer.WriteInt32((replace.MatchCase ? 1 : 0) | (replace.WholeWords ? 2 : 0));
+        writer.WriteInt32(replace.Page ?? -1);
+        writer.WriteInt32(replace.Index ?? -1);
+        using Message response = await RequestAsync(MessageKind.ReplaceText, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Replaced);
+        var reader = new PayloadReader(response.Payload);
+        int replaced = reader.ReadInt32(), standard = reader.ReadInt32(), hidden = reader.ReadInt32(), notReplaced = reader.ReadInt32();
+        if (replaced < 0 || standard < 0 || standard > replaced || hidden < 0 || notReplaced < 0)
+        {
+            throw new InvalidDataException("The worker sent impossible counts.");
+        }
+
+        byte[] pdf = reader.Remaining.ToArray();
+        if ((replaced > 0) != (pdf.Length > 0))
+        {
+            throw new InvalidDataException("The worker's answer does not match its counts.");
+        }
+
+        return new TextReplaceResult(pdf.Length > 0 ? pdf : null, replaced, standard, hidden, notReplaced);
+    }
+
     private async Task<byte[]> ChangeAsync(MessageKind kind, byte[] header, ReadOnlyMemory<byte> body, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using Message response = await RequestAsync(kind, header, body, timeout, cancellationToken).ConfigureAwait(false);

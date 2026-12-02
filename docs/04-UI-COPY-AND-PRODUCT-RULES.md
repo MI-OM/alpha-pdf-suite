@@ -459,6 +459,25 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Removed the document's details and private data, 2 attached files and 1 script or action. Ctrl+Z undoes it." / "This document has no hidden information to remove." / "This document's permissions do not allow removing its hidden information." / "We couldn't remove this document's hidden information."
 
+## 5r. Find and Replace (as built 2026-12-02, for review; decisions for review, Q58)
+
+**Where:** Edit, Replace… (Ctrl+H); the toggle before the query in the find box, named "Show Replace" or "Hide Replace" with the tooltip "Show replace (Ctrl+H)".
+
+**Replace row:** a box named "Replace with", then buttons Replace ("Replace the match shown, then show the next (Enter)") and Replace All ("Replace every match in this document"). Enter in "Replace with" is Replace.
+
+**Messages, in the find box (announced) and the status bar:**
+- Replaced 1 match. Ctrl+Z undoes it.
+- Replaced 3 matches. 1 use a standard font for letters the document's font doesn't have. Ctrl+Z undoes it.
+- Replaced 1 match. It uses a standard font for letters the document's font doesn't have. Ctrl+Z undoes it.
+- …1 match in text that isn't shown, such as a scanned page's recognized text, was left.
+- …2 matches couldn't be replaced, because of how the document sets that text.
+- No matches for “total” to replace.
+- That match is no longer there. Search again.
+- The matches are in text that isn't shown, such as a scanned page's recognized text, so nothing was replaced.
+- We couldn't replace “total” here, because of how the document sets that text. Nothing was changed.
+- This document's permissions do not allow changing its text.
+- Enter the word or phrase to replace. / Open a PDF to replace text in it.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

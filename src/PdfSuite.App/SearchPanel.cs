@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -10,13 +11,17 @@ using Avalonia.Media;
 namespace PdfSuite.App;
 
 /// <summary>
-/// The find bar (docs/04-UI-COPY-AND-PRODUCT-RULES.md §5). It only collects the query and options
-/// and shows a status line; <see cref="MainWindow"/> runs the search.
-/// Enter finds the next match and Shift+Enter the previous one; Escape closes the bar.
+/// The find bar (docs/04-UI-COPY-AND-PRODUCT-RULES.md §5). It only collects the query, the
+/// replacement and options, and shows a status line; <see cref="MainWindow"/> runs the search.
+/// Enter finds the next match and Shift+Enter the previous one; in the replacement, Enter replaces
+/// the match shown. Escape closes the bar. The Replace row opens with its toggle or Ctrl+H (Q58).
 /// </summary>
 internal sealed class SearchPanel : Border
 {
     private readonly TextBox _query;
+    private readonly TextBox _replacement;
+    private readonly ToggleButton _expand;
+    private readonly StackPanel _replaceRow;
     private readonly CheckBox _matchCase;
     private readonly CheckBox _wholeWords;
     private readonly TextBlock _status;
@@ -57,15 +62,36 @@ internal sealed class SearchPanel : Border
         Ui.ShowLabel(close, false);
         close.Click += (_, _) => CloseRequested?.Invoke();
 
+        // Replace (Q58): a toggle before the query opens a second row, as in Office.
+        _expand = new ToggleButton { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        _expand.IsCheckedChanged += (_, _) => UpdateExpand();
+        _replacement = new TextBox { Width = 240, PlaceholderText = "Replace with", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_replacement, "Replace with");
+        var replace = new Button { Content = "Replace", Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(replace, "Replace the match shown, then show the next (Enter)");
+        replace.Click += (_, _) => ReplaceRequested?.Invoke(false);
+        var replaceAll = new Button { Content = "Replace All", Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(replaceAll, "Replace every match in this document");
+        replaceAll.Click += (_, _) => ReplaceRequested?.Invoke(true);
+        _replaceRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 6, 0, 0),
+            IsVisible = false,
+            Children = { new Border { Width = 36 }, _replacement, replace, replaceAll },
+        };
+        UpdateExpand();
+
         // Announced by screen readers when it changes, so match counts are heard without moving focus.
         _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12 };
         _status.UseBrush(TextBlock.ForegroundProperty, Appearance.TextSecondary);
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
         // The query and its buttons, then the options, then the match count.
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { heading, _query, previous, next, close } };
-        var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 6, 0, 0), Children = { _matchCase, _wholeWords } };
-        Child = new StackPanel { Children = { row, options, _status } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { heading, _expand, _query, previous, next, close } };
+        var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(38, 6, 0, 0), Children = { _matchCase, _wholeWords } };
+        _status.Margin = new Thickness(38, 6, 0, 0);
+        Child = new StackPanel { Children = { row, _replaceRow, options, _status } };
     }
 
     /// <summary>Raised to find the next match (true) or the previous one (false).</summary>
@@ -76,6 +102,18 @@ internal sealed class SearchPanel : Border
     public event Action? OptionsChanged;
 
     public event Action? CloseRequested;
+
+    /// <summary>Raised to replace the match shown (false) or every match (true).</summary>
+    public event Action<bool>? ReplaceRequested;
+
+    public string Replacement => _replacement.Text ?? string.Empty;
+
+    /// <summary>Whether the Replace row is open.</summary>
+    public bool ShowReplace
+    {
+        get => _expand.IsChecked == true;
+        set => _expand.IsChecked = value;
+    }
 
     public string Query => _query.Text ?? string.Empty;
 
@@ -96,6 +134,24 @@ internal sealed class SearchPanel : Border
         _query.SelectAll();
     }
 
+    /// <summary>Puts the cursor in the replacement box, with its text selected.</summary>
+    public void FocusReplacement()
+    {
+        _replacement.Focus(NavigationMethod.Tab);
+        _replacement.SelectAll();
+    }
+
+    private void UpdateExpand()
+    {
+        bool open = _expand.IsChecked == true;
+        _expand.WithIcon(open ? "Hide Replace" : "Show Replace", open ? FluentIcons.ChevronDown : FluentIcons.ChevronRight, open ? "Hide replace" : "Show replace (Ctrl+H)", iconSize: 14);
+        Ui.ShowLabel(_expand, false);
+        if (_replaceRow is not null)
+        {
+            _replaceRow.IsVisible = open;
+        }
+    }
+
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
@@ -107,6 +163,11 @@ internal sealed class SearchPanel : Border
         {
             e.Handled = true;
             FindRequested?.Invoke(!e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        }
+        else if (e.Key == Key.Enter && e.Source is Visual target && (target == _replacement || _replacement.IsVisualAncestorOf(target)))
+        {
+            e.Handled = true;
+            ReplaceRequested?.Invoke(false);
         }
     }
 }

@@ -14,6 +14,27 @@ public enum PdfiumObjectKind
     Form = 5,
 }
 
+/// <summary>
+/// A text object a page's own content draws: its font (an index into <see cref="PageTextObjects.FontNames"/>),
+/// whether that font is embedded, its text rendering mode, its font size, and its matrix from text space
+/// to PDF space (A, B, C, D, with the origin X, Y), which includes horizontal scaling.
+/// </summary>
+public readonly record struct PageTextObject(int Font, bool Embedded, int RenderMode, double FontSize, double A, double B, double C, double D, double X, double Y);
+
+/// <summary>
+/// A page's characters as PDFium extracts them (<see cref="PdfiumDocument.GetTextObjects"/>): for each
+/// character in <see cref="Text"/>, the text object it comes from, that object's font, and the
+/// character's origin in PDF space.
+/// </summary>
+public sealed record PageTextObjects(string Text, int[] Owners, int[] Fonts, double[] X, double[] Y, IReadOnlyList<string> FontNames, IReadOnlyList<PageTextObject> Objects)
+{
+    /// <summary>A space or line break PDFium adds between pieces of text.</summary>
+    public const int Generated = -1;
+
+    /// <summary>Text drawn by a form XObject, not by the page's own content.</summary>
+    public const int Nested = -2;
+}
+
 /// <summary>Works out which optional-content layers are off by default, from the document's bytes.</summary>
 public delegate IReadOnlySet<string> HiddenLayerFinder(ReadOnlySpan<byte> pdf);
 
@@ -275,43 +296,16 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
             {
                 int count = PdfiumNative.FPDFText_CountChars(textPage);
                 bool[]? hidden = count > 0 ? FindHiddenCharacters(textPage, count) : null;
-                uint flags = (matchCase ? PdfiumNative.FPDF_MATCHCASE : 0) | (wholeWord ? PdfiumNative.FPDF_MATCHWHOLEWORD : 0);
                 var matches = new List<TextMatch>();
-                nint search;
-                fixed (char* q = query)
+                foreach ((int start, int length) in SearchRanges(textPage, count, hidden, query, matchCase, wholeWord))
                 {
-                    search = PdfiumNative.FPDFText_FindStart(textPage, q, new CULong(flags), 0);
-                }
-
-                if (search == 0)
-                {
-                    return matches;
-                }
-
-                try
-                {
-                    while (PdfiumNative.FPDFText_FindNext(search) != 0)
+                    var text = new char[length + 1];
+                    fixed (char* p = text)
                     {
-                        int start = PdfiumNative.FPDFText_GetSchResultIndex(search);
-                        int length = PdfiumNative.FPDFText_GetSchCount(search);
-                        if (length <= 0 || start < 0 || start + length > count
-                            || (hidden is not null && Array.IndexOf(hidden, true, start, length) >= 0))
-                        {
-                            continue;
-                        }
-
-                        var text = new char[length + 1];
-                        fixed (char* p = text)
-                        {
-                            PdfiumNative.FPDFText_GetText(textPage, start, length, p);
-                        }
-
-                        matches.Add(new TextMatch(new string(text, 0, length), Rectangles(textPage, start, length, geometry)));
+                        PdfiumNative.FPDFText_GetText(textPage, start, length, p);
                     }
-                }
-                finally
-                {
-                    PdfiumNative.FPDFText_FindClose(search);
+
+                    matches.Add(new TextMatch(new string(text, 0, length), Rectangles(textPage, start, length, geometry)));
                 }
 
                 return matches;
@@ -321,6 +315,180 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
                 PdfiumNative.FPDFText_ClosePage(textPage);
             }
         }
+    }
+
+    /// <summary>
+    /// Where the matches <see cref="FindText"/> finds are, as character ranges of the page's text in
+    /// <see cref="GetTextObjects"/>, in the same order (decisions for review, Q58).
+    /// </summary>
+    public IReadOnlyList<(int Start, int Length)> FindTextRanges(int pageIndex, string query, bool matchCase = false, bool wholeWord = false)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(query);
+        lock (PdfiumLibrary.Sync)
+        {
+            nint textPage = PdfiumNative.FPDFText_LoadPage(GetLoadedPage(pageIndex));
+            if (textPage == 0)
+            {
+                throw new InvalidOperationException($"PDFium could not extract text from page {pageIndex}.");
+            }
+
+            try
+            {
+                int count = PdfiumNative.FPDFText_CountChars(textPage);
+                bool[]? hidden = count > 0 ? FindHiddenCharacters(textPage, count) : null;
+                return SearchRanges(textPage, count, hidden, query, matchCase, wholeWord);
+            }
+            finally
+            {
+                PdfiumNative.FPDFText_ClosePage(textPage);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The page's characters as PDFium reads them, each with the text object it comes from: its place
+    /// among the text objects drawn by the page's own content, <see cref="PageTextObjects.Generated"/>
+    /// for a space or line break PDFium adds, or <see cref="PageTextObjects.Nested"/> for text inside a
+    /// form XObject. Text replacement maps these to the content stream's text operators (Q58).
+    /// </summary>
+    public PageTextObjects GetTextObjects(int pageIndex)
+    {
+        lock (PdfiumLibrary.Sync)
+        {
+            nint page = GetLoadedPage(pageIndex);
+            var ordinals = new Dictionary<nint, int>();
+            var objects = new List<PageTextObject>();
+            var fonts = new List<string>();
+            var fontIndex = new Dictionary<nint, int>();
+            int total = PdfiumNative.FPDFPage_CountObjects(page);
+            for (int i = 0; i < total; i++)
+            {
+                nint item = PdfiumNative.FPDFPage_GetObject(page, i);
+                if (item == 0 || PdfiumNative.FPDFPageObj_GetType(item) != (int)PdfiumObjectKind.Text)
+                {
+                    continue;
+                }
+
+                FS_MATRIX matrix;
+                if (PdfiumNative.FPDFPageObj_GetMatrix(item, &matrix) == 0)
+                {
+                    matrix = default;
+                }
+
+                float size = 0;
+                if (PdfiumNative.FPDFTextObj_GetFontSize(item, &size) == 0)
+                {
+                    size = 0;
+                }
+
+                ordinals[item] = objects.Count;
+                nint font = PdfiumNative.FPDFTextObj_GetFont(item);
+                bool embedded = font != 0 && PdfiumNative.FPDFFont_GetIsEmbedded(font) == 1;
+                objects.Add(new PageTextObject(
+                    FontOf(font, fonts, fontIndex), embedded, PdfiumNative.FPDFTextObj_GetTextRenderMode(item), size,
+                    matrix.A, matrix.B, matrix.C, matrix.D, matrix.E, matrix.F));
+            }
+
+            nint textPage = PdfiumNative.FPDFText_LoadPage(page);
+            if (textPage == 0)
+            {
+                throw new InvalidOperationException($"PDFium could not extract text from page {pageIndex}.");
+            }
+
+            try
+            {
+                int count = Math.Max(PdfiumNative.FPDFText_CountChars(textPage), 0);
+                var text = new char[count];
+                int[] owners = new int[count], charFonts = new int[count];
+                double[] xs = new double[count], ys = new double[count];
+                for (int i = 0; i < count; i++)
+                {
+                    double x = 0, y = 0;
+                    PdfiumNative.FPDFText_GetCharOrigin(textPage, i, &x, &y);
+                    (xs[i], ys[i]) = (x, y);
+                    uint unicode = PdfiumNative.FPDFText_GetUnicode(textPage, i);
+                    text[i] = unicode <= char.MaxValue ? (char)unicode : '\uFFFD';
+                    nint owner = PdfiumNative.FPDFText_GetTextObject(textPage, i);
+                    owners[i] = owner == 0 ? PageTextObjects.Generated : ordinals.TryGetValue(owner, out int ordinal) ? ordinal : PageTextObjects.Nested;
+                    charFonts[i] = owner == 0 ? -1 : FontOf(PdfiumNative.FPDFTextObj_GetFont(owner), fonts, fontIndex);
+                }
+
+                return new PageTextObjects(new string(text), owners, charFonts, xs, ys, fonts, objects);
+            }
+            finally
+            {
+                PdfiumNative.FPDFText_ClosePage(textPage);
+            }
+        }
+    }
+
+    private static int FontOf(nint font, List<string> names, Dictionary<nint, int> known)
+    {
+        if (font == 0)
+        {
+            return -1;
+        }
+
+        if (!known.TryGetValue(font, out int index))
+        {
+            var buffer = new byte[256];
+            string name;
+            fixed (byte* bytes = buffer)
+            {
+                nuint length = PdfiumNative.FPDFFont_GetBaseFontName(font, bytes, (nuint)buffer.Length);
+                name = length is > 1 and <= 256 ? System.Text.Encoding.UTF8.GetString(buffer, 0, (int)length - 1) : string.Empty;
+            }
+
+            index = names.IndexOf(name);
+            if (index < 0)
+            {
+                index = names.Count;
+                names.Add(name);
+            }
+
+            known[font] = index;
+        }
+
+        return index;
+    }
+
+    // PDFium's matches, without any that touch text in a hidden layer (finding 32).
+    private static List<(int Start, int Length)> SearchRanges(nint textPage, int count, bool[]? hidden, string query, bool matchCase, bool wholeWord)
+    {
+        uint flags = (matchCase ? PdfiumNative.FPDF_MATCHCASE : 0) | (wholeWord ? PdfiumNative.FPDF_MATCHWHOLEWORD : 0);
+        var ranges = new List<(int Start, int Length)>();
+        nint search;
+        fixed (char* q = query)
+        {
+            search = PdfiumNative.FPDFText_FindStart(textPage, q, new CULong(flags), 0);
+        }
+
+        if (search == 0)
+        {
+            return ranges;
+        }
+
+        try
+        {
+            while (PdfiumNative.FPDFText_FindNext(search) != 0)
+            {
+                int start = PdfiumNative.FPDFText_GetSchResultIndex(search);
+                int length = PdfiumNative.FPDFText_GetSchCount(search);
+                if (length <= 0 || start < 0 || start + length > count
+                    || (hidden is not null && Array.IndexOf(hidden, true, start, length) >= 0))
+                {
+                    continue;
+                }
+
+                ranges.Add((start, length));
+            }
+        }
+        finally
+        {
+            PdfiumNative.FPDFText_FindClose(search);
+        }
+
+        return ranges;
     }
 
     public PageCharacters GetCharacters(int pageIndex)

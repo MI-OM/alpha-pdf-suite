@@ -51,6 +51,7 @@ internal sealed partial class MainWindow
             Item("Select _All", () => _view.SelectAllOnPageAsync(), Shortcuts.Gesture(Key.A), Open),
             new Separator(),
             Item("_Find…", Run(OpenSearch), Shortcuts.Gesture(Key.F), Open),
+            Item("R_eplace…", Run(OpenReplace), Shortcuts.Gesture(Key.H), Open),
             new Separator(),
             Item("Pre_ferences…", ShowPreferencesAsync));
 

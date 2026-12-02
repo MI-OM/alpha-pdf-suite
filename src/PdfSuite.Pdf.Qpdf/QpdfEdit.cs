@@ -57,7 +57,9 @@ public sealed unsafe class QpdfEdit : IDisposable
 
     public int IntValue(QpdfObject value) => Checked(QpdfNative.qpdf_oh_get_int_value_as_int(Handle, value.Handle));
 
-    public bool IsNumber(QpdfObject value) => QpdfNative.qpdf_oh_is_number(Handle, value.Handle) != 0;
+    // The type checks take an empty handle (default) as no object, without asking qpdf, which would
+    // otherwise record an error for an unknown handle and report it on the next call.
+    public bool IsNumber(QpdfObject value) => value.Handle != 0 && QpdfNative.qpdf_oh_is_number(Handle, value.Handle) != 0;
 
     public double NumberValue(QpdfObject value)
     {
@@ -69,7 +71,7 @@ public sealed unsafe class QpdfEdit : IDisposable
     /// <summary>A name's text with its slash ("/Highlight"), or null if the value is not a name.</summary>
     public string? NameValue(QpdfObject value)
     {
-        if (QpdfNative.qpdf_oh_is_name(Handle, value.Handle) == 0)
+        if (value.Handle == 0 || QpdfNative.qpdf_oh_is_name(Handle, value.Handle) == 0)
         {
             return null;
         }
@@ -79,21 +81,21 @@ public sealed unsafe class QpdfEdit : IDisposable
         return Marshal.PtrToStringUTF8(name);
     }
 
-    public bool IsDictionary(QpdfObject value) => QpdfNative.qpdf_oh_is_dictionary(Handle, value.Handle) != 0;
+    public bool IsDictionary(QpdfObject value) => value.Handle != 0 && QpdfNative.qpdf_oh_is_dictionary(Handle, value.Handle) != 0;
 
-    public bool IsArray(QpdfObject value) => QpdfNative.qpdf_oh_is_array(Handle, value.Handle) != 0;
+    public bool IsArray(QpdfObject value) => value.Handle != 0 && QpdfNative.qpdf_oh_is_array(Handle, value.Handle) != 0;
 
-    public bool IsStream(QpdfObject value) => QpdfNative.qpdf_oh_is_stream(Handle, value.Handle) != 0;
+    public bool IsStream(QpdfObject value) => value.Handle != 0 && QpdfNative.qpdf_oh_is_stream(Handle, value.Handle) != 0;
 
-    public bool IsString(QpdfObject value) => QpdfNative.qpdf_oh_is_string(Handle, value.Handle) != 0;
+    public bool IsString(QpdfObject value) => value.Handle != 0 && QpdfNative.qpdf_oh_is_string(Handle, value.Handle) != 0;
 
-    public bool IsNull(QpdfObject value) => QpdfNative.qpdf_oh_is_null(Handle, value.Handle) != 0;
+    public bool IsNull(QpdfObject value) => value.Handle == 0 || QpdfNative.qpdf_oh_is_null(Handle, value.Handle) != 0;
 
     /// <summary>Whether this is a reference to an object of its own rather than a value held in place.</summary>
-    public bool IsIndirect(QpdfObject value) => QpdfNative.qpdf_oh_is_indirect(Handle, value.Handle) != 0;
+    public bool IsIndirect(QpdfObject value) => value.Handle != 0 && QpdfNative.qpdf_oh_is_indirect(Handle, value.Handle) != 0;
 
     /// <summary>Whether <paramref name="value"/> is the name <paramref name="name"/> (written with its slash, "/Page").</summary>
-    public bool IsName(QpdfObject value, string name) => QpdfNative.qpdf_oh_is_name_and_equals(Handle, value.Handle, name) != 0;
+    public bool IsName(QpdfObject value, string name) => value.Handle != 0 && QpdfNative.qpdf_oh_is_name_and_equals(Handle, value.Handle, name) != 0;
 
     /// <summary>The object number of an indirect object; 0 for a direct value.</summary>
     public int ObjectId(QpdfObject value) => Checked(QpdfNative.qpdf_oh_get_object_id(Handle, value.Handle));

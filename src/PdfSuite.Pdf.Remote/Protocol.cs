@@ -40,6 +40,7 @@ public enum MessageKind : byte
     RemoveHiddenInformation = 26,
     Attach = 27,
     Detach = 28,
+    ReplaceText = 29,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -66,6 +67,7 @@ public enum MessageKind : byte
     Signatures = 124,
     HiddenInformation = 125,
     Sanitized = 126,
+    Replaced = 127,
     Error = 199,
 }
 

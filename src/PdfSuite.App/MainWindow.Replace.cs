@@ -1,0 +1,142 @@
+using PdfSuite.Pdf.Abstractions;
+using PdfSuite.Pdf.Remote;
+
+namespace PdfSuite.App;
+
+/// <summary>Replace and Replace All in the find box (decisions for review, Q58; copy rules §5r).</summary>
+internal sealed partial class MainWindow
+{
+    /// <summary>Opens the find box with its Replace row, the cursor where the next thing to type goes.</summary>
+    private void OpenReplace()
+    {
+        OpenSearch();
+        _searchPanel.ShowReplace = true;
+        if (!string.IsNullOrWhiteSpace(_searchPanel.Query))
+        {
+            _searchPanel.FocusReplacement();
+        }
+    }
+
+    /// <summary>
+    /// Replaces the match shown, then shows the next one; with no match shown, it first finds one, so
+    /// nothing is replaced unseen. Replace All replaces every match. Each is a new version with Undo.
+    /// </summary>
+    private async Task ReplaceAsync(bool all)
+    {
+        string query = _searchPanel.Query;
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            _searchPanel.Status = "Enter the word or phrase to replace.";
+            _searchPanel.FocusQuery();
+            return;
+        }
+
+        if (_view.Session is null)
+        {
+            _searchPanel.Status = "Open a PDF to replace text in it.";
+            return;
+        }
+
+        string replacement = _searchPanel.Replacement;
+        bool matchCase = _searchPanel.MatchCase, wholeWords = _searchPanel.WholeWords;
+        SearchHit? hit = null;
+        if (!all)
+        {
+            if (_search is null || (query, matchCase, wholeWords) != _searchKey || _view.CurrentHit is not SearchHit shown)
+            {
+                await FindAsync(forward: true);
+                return;
+            }
+
+            hit = shown;
+        }
+
+        var request = new TextReplaceRequest(query, replacement, matchCase, wholeWords, hit?.Page, hit?.Index);
+        TextReplaceResult? result = null;
+        await ApplyVersionAsync(
+            async session =>
+            {
+                result = await session.ReplaceTextAsync(request);
+                return result.Pdf ?? throw new NothingReplacedException(NothingReplaced(result, query, all));
+            },
+            string.Empty,
+            all ? "We couldn't replace the matches." : "We couldn't replace this match.",
+            ex => ex switch
+            {
+                NothingReplacedException nothing => nothing.Message,
+                DocumentChangeNotAllowedException => "This document's permissions do not allow changing its text.",
+                _ => null,
+            },
+            describe: () => Replaced(result!, all));
+
+        if (result is null)
+        {
+            return;
+        }
+
+        _searchPanel.Status = result.Pdf is null ? NothingReplaced(result, query, all) : Replaced(result, all);
+        if (!all && result.Replaced > 0 && hit is SearchHit done)
+        {
+            // On to the match after it: past any the replacement itself holds, so "cat" to "cats" moves on.
+            int inside = Occurrences(replacement, query, matchCase);
+            await FindAsync(forward: true, from: new SearchHit(done.Page, done.Index - 1 + inside, new TextMatch(string.Empty, [])));
+        }
+    }
+
+    private static string Replaced(TextReplaceResult result, bool all)
+    {
+        var text = new List<string> { all ? $"Replaced {Count(result.Replaced, "match", "matches")}." : "Replaced 1 match." };
+        if (result.WithStandardFont > 0)
+        {
+            text.Add(all && result.Replaced > 1
+                ? $"{result.WithStandardFont:N0} use a standard font for letters the document's font doesn't have."
+                : "It uses a standard font for letters the document's font doesn't have.");
+        }
+
+        if (result.InHiddenText > 0)
+        {
+            text.Add($"{Count(result.InHiddenText, "match", "matches")} in text that isn't shown, such as a scanned page's recognized text, {(result.InHiddenText == 1 ? "was" : "were")} left.");
+        }
+
+        if (result.NotReplaced > 0)
+        {
+            text.Add($"{Count(result.NotReplaced, "match", "matches")} couldn't be replaced, because of how the document sets that text.");
+        }
+
+        text.Add($"{Shortcuts.Label("Z")} undoes it.");
+        return string.Join(' ', text);
+    }
+
+    private static string NothingReplaced(TextReplaceResult result, string query, bool all)
+    {
+        if (result.Found == 0)
+        {
+            return all ? $"No matches for “{query}” to replace." : "That match is no longer there. Search again.";
+        }
+
+        if (result.NotReplaced == 0)
+        {
+            return "The matches are in text that isn't shown, such as a scanned page's recognized text, so nothing was replaced.";
+        }
+
+        return result.Found == 1
+            ? $"We couldn't replace “{query}” here, because of how the document sets that text. Nothing was changed."
+            : $"We couldn't replace these matches, because of how the document sets that text. Nothing was changed.";
+    }
+
+    // How often the query occurs in the replacement, as Find would match it (whole words aside).
+    private static int Occurrences(string text, string query, bool matchCase)
+    {
+        int count = 0;
+        StringComparison comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        for (int at = text.IndexOf(query, comparison); at >= 0; at = text.IndexOf(query, at + query.Length, comparison))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>Nothing was replaced; the message says why.</summary>
+    private sealed class NothingReplacedException(string message) : Exception(message);
+}

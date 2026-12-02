@@ -38,6 +38,33 @@ public sealed class FuzzTests
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"20,000 cases took {clock.Elapsed.TotalSeconds:0.0} s; the lexer should be linear.");
     }
 
+    // Find and Replace parses page content and ToUnicode maps with ContentParser (Q58). Any input ends
+    // in operations whose spans are in order and inside the input, in time linear in its length.
+    [Fact]
+    public void ContentParser_AnyInput_GivesOrderedSpans()
+    {
+        var random = new Random(Seed);
+        byte[] alphabet = "()<>[]{}/\\%BIDETJjfmdc'\" \n\r\t0123456789.-+qQ"u8.ToArray();
+        var clock = Stopwatch.StartNew();
+        for (int n = 0; n < 20_000; n++)
+        {
+            byte[] input = new byte[random.Next(0, 512)];
+            for (int i = 0; i < input.Length; i++)
+            {
+                input[i] = random.Next(4) == 0 ? (byte)random.Next(256) : alphabet[random.Next(alphabet.Length)];
+            }
+
+            int end = 0;
+            foreach (Operation operation in ContentParser.Parse(input))
+            {
+                Assert.True(operation.Start >= end && operation.End >= operation.Start && operation.End <= input.Length, $"Case {n}: {operation.Operator} at {operation.Start}-{operation.End}.");
+                end = operation.End;
+            }
+        }
+
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"20,000 cases took {clock.Elapsed.TotalSeconds:0.0} s; the parser should be linear.");
+    }
+
     // Random bytes written as a literal string (with escapes) and as a hex string come back exactly.
     [Fact]
     public void ContentStrings_RoundTripsEncodedStrings()
@@ -133,6 +160,19 @@ public sealed class FuzzTests
                         opened.Id, 0, 0.25, new PixelRegion(0, 0, Math.Clamp(width, 1, 512), Math.Clamp(height, 1, 512)), Ct);
                     await client.GetTextLinesAsync(opened.Id, 0, Ct);
                 }
+
+                // Replace All must end in a result or a clean error, and what it writes must open (Q58).
+                TextReplaceResult replaced = await client.ReplaceTextAsync(opened.Id, new TextReplaceRequest("e", "a", MatchCase: false, WholeWords: false), TimeSpan.FromSeconds(60), Ct);
+                count(replaced.Pdf is null ? "nothing replaced" : "replaced");
+                if (replaced.Pdf is not null)
+                {
+                    RemoteDocument again = await client.OpenAsync(replaced.Pdf, password: null, Ct);
+                    await client.CloseDocumentAsync(again.Id);
+                }
+            }
+            catch (DocumentChangeNotAllowedException)
+            {
+                count("replace not allowed");
             }
             catch (WorkerException ex)
             {

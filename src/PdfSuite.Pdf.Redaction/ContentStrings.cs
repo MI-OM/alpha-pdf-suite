@@ -52,7 +52,7 @@ internal static class ContentStrings
     }
 
     // A literal string: balanced parentheses, with backslash escapes. Returns the index after ')'.
-    private static int ReadLiteral(ReadOnlySpan<byte> content, int i, List<byte> output)
+    internal static int ReadLiteral(ReadOnlySpan<byte> content, int i, List<byte> output)
     {
         int depth = 1;
         while (i < content.Length)
@@ -117,7 +117,7 @@ internal static class ContentStrings
     }
 
     // A hex string; whitespace is ignored and a final odd digit is followed by an implied 0.
-    private static int ReadHex(ReadOnlySpan<byte> content, int i, List<byte> output)
+    internal static int ReadHex(ReadOnlySpan<byte> content, int i, List<byte> output)
     {
         int high = -1;
         while (i < content.Length && content[i] != '>')
@@ -149,7 +149,7 @@ internal static class ContentStrings
 
     // Inline image: BI <dictionary> ID <binary data> EI. The data has no length, so it ends at the
     // first "EI" that stands as a token of its own.
-    private static int SkipInlineImage(ReadOnlySpan<byte> content, int i)
+    internal static int SkipInlineImage(ReadOnlySpan<byte> content, int i)
     {
         while (i < content.Length && !IsToken(content, i, "ID"u8))
         {
@@ -172,9 +172,9 @@ internal static class ContentStrings
         && (i == 0 || IsWhitespace(content[i - 1]))
         && (i + token.Length == content.Length || IsWhitespace(content[i + token.Length]));
 
-    private static bool IsWhitespace(byte b) => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or (byte)'\f' or 0;
+    internal static bool IsWhitespace(byte b) => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or (byte)'\f' or 0;
 
-    private static int HexValue(byte b) => b switch
+    internal static int HexValue(byte b) => b switch
     {
         >= (byte)'0' and <= (byte)'9' => b - '0',
         >= (byte)'a' and <= (byte)'f' => b - 'a' + 10,

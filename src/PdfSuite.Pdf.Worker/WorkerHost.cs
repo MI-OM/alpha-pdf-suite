@@ -142,6 +142,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.Detach:
                     Detach(request);
                     break;
+                case MessageKind.ReplaceText:
+                    ReplaceText(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -628,6 +631,29 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         bool allowed = document.GetDocumentInfo().Permissions.Modify;
         byte[] result = QpdfAttachments.Detach(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), index);
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 document][query][replacement][int32 flags: 1 match case, 2 whole words][int32 page
+    // or -1][int32 match on that page or -1]. Response: Replaced, the four counts, then the new document
+    // (empty when nothing was replaced). Permissions as for other changes: modify (bit 4). Q58.
+    private void ReplaceText(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        string query = reader.ReadString() ?? string.Empty;
+        string replacement = reader.ReadString() ?? string.Empty;
+        int flags = reader.ReadInt32(), page = reader.ReadInt32(), index = reader.ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        bool allowed = document.GetDocumentInfo().Permissions.Modify;
+        var replace = new TextReplaceRequest(query, replacement, (flags & 1) != 0, (flags & 2) != 0, page >= 0 ? page : null, index >= 0 ? index : null);
+        TextReplaceResult result = TextReplacer.Replace(document, new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), replace);
+        byte[] counts = new byte[16];
+        var writer = new PayloadWriter(counts);
+        writer.WriteInt32(result.Replaced);
+        writer.WriteInt32(result.WithStandardFont);
+        writer.WriteInt32(result.InHiddenText);
+        writer.WriteInt32(result.NotReplaced);
+        MessageIO.Write(output, MessageKind.Replaced, request.RequestId, [.. counts, .. result.Pdf ?? []]);
     }
 
     private static byte[] Counts(HiddenFindings found)

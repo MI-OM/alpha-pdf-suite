@@ -225,6 +225,13 @@ public sealed class DocumentSession : IDisposable
         return await client.AttachAsync(documentId, name, description, data, WorkerClient.StructureTimeout(_data.LongLength + data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version of the document with text replaced, and what was replaced (Q58).</summary>
+    public async Task<TextReplaceResult> ReplaceTextAsync(TextReplaceRequest replace, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.ReplaceTextAsync(documentId, replace, WorkerClient.StructureTimeout(_data.LongLength) * 2, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version of the document without one of its attached files (Q57).</summary>
     public async Task<byte[]> DetachAsync(int index, CancellationToken cancellationToken = default)
     {

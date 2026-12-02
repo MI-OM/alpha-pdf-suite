@@ -124,6 +124,7 @@ internal sealed partial class MainWindow : Window
         _searchPanel.QueryChanged += OnSearchQueryChanged;
         _searchPanel.OptionsChanged += OnSearchOptionsChanged;
         _searchPanel.CloseRequested += () => _ = CloseSearchAsync();
+        _searchPanel.ReplaceRequested += all => _ = ReplaceAsync(all);
 
         var root = new DockPanel();
         Menu menuBar = BuildMenuBar();
@@ -406,6 +407,10 @@ internal sealed partial class MainWindow : Window
                 e.Handled = true;
                 OpenSearch();
                 break;
+            case Avalonia.Input.Key.H when modifiers == Shortcuts.Command:
+                e.Handled = true;
+                OpenReplace();
+                break;
             case Avalonia.Input.Key.W when modifiers == Shortcuts.Command:
                 e.Handled = true;
                 _ = CloseDocumentAsync();
@@ -680,9 +685,10 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>
     /// Moves to the next or previous match. A new query or option starts a new search, from the page
-    /// in view, and moves to its first match from there.
+    /// in view, and moves to its first match from there. <paramref name="from"/> stands in for the
+    /// match shown, as after a replacement.
     /// </summary>
-    private async Task FindAsync(bool forward)
+    private async Task FindAsync(bool forward, SearchHit? from = null)
     {
         string query = _searchPanel.Query;
         if (string.IsNullOrWhiteSpace(query))
@@ -713,7 +719,7 @@ internal sealed partial class MainWindow : Window
         SearchHit? hit;
         try
         {
-            hit = await search.FindAsync(_view.CurrentHit, _view.CurrentPage, forward, cts.Token);
+            hit = await search.FindAsync(from ?? _view.CurrentHit, _view.CurrentPage, forward, cts.Token);
         }
         catch (OperationCanceledException)
         {

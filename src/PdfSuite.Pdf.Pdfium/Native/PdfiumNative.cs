@@ -410,6 +410,10 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     internal static partial int FPDFFont_GetIsEmbedded(nint font);
 
+    // FPDF_TEXTRENDERMODE: 0 fill ... 3 invisible ... 7 clip; -1 for an unknown mode.
+    [LibraryImport(Library)]
+    internal static partial int FPDFTextObj_GetTextRenderMode(nint textObject);
+
     // Returns the name's length including the terminating NUL; writes only if the buffer is long enough.
     [LibraryImport(Library)]
     internal static partial nuint FPDFFont_GetBaseFontName(nint font, byte* buffer, nuint length);
