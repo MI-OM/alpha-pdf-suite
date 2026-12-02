@@ -402,6 +402,32 @@ public static class QpdfAnnotations
         _ => [1, 0, 0, 1, 0, 0],
     };
 
+    // An image XObject of RGB samples with a soft mask of its opacity; qpdf compresses both when it
+    // writes the file (Q77).
+    private static QpdfObject PictureObject(QpdfEdit edit, PlacedPicture picture)
+    {
+        QpdfObject mask = edit.MakeIndirect(edit.NewStream(picture.Alpha));
+        QpdfObject maskDictionary = edit.StreamDictionary(mask);
+        edit.Set(maskDictionary, "/Type", edit.NewName("/XObject"));
+        edit.Set(maskDictionary, "/Subtype", edit.NewName("/Image"));
+        edit.Set(maskDictionary, "/Width", edit.NewInteger(picture.Width));
+        edit.Set(maskDictionary, "/Height", edit.NewInteger(picture.Height));
+        edit.Set(maskDictionary, "/ColorSpace", edit.NewName("/DeviceGray"));
+        edit.Set(maskDictionary, "/BitsPerComponent", edit.NewInteger(8));
+
+        QpdfObject image = edit.MakeIndirect(edit.NewStream(picture.Rgb));
+        QpdfObject dictionary = edit.StreamDictionary(image);
+        edit.Set(dictionary, "/Type", edit.NewName("/XObject"));
+        edit.Set(dictionary, "/Subtype", edit.NewName("/Image"));
+        edit.Set(dictionary, "/Width", edit.NewInteger(picture.Width));
+        edit.Set(dictionary, "/Height", edit.NewInteger(picture.Height));
+        edit.Set(dictionary, "/ColorSpace", edit.NewName("/DeviceRGB"));
+        edit.Set(dictionary, "/BitsPerComponent", edit.NewInteger(8));
+        edit.Set(dictionary, "/SMask", mask);
+        edit.Set(dictionary, "/Interpolate", edit.NewBoolean(true));
+        return image;
+    }
+
     // A redaction mark (Q75): /Redact over the area, black once applied (/IC), not printed, with an
     // appearance that stays inside its rectangle, so applying the mark's black fill covers it all.
     private static QpdfObject RedactionMark(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddRedactionMark mark, string date)
@@ -1003,7 +1029,24 @@ public static class QpdfAnnotations
             .Where(s => s.Length > 0)];
         var content = new StringBuilder();
         QpdfObject? resources = null;
-        if (strokes.Length > 0)
+        if (signature.Picture is PlacedPicture picture)
+        {
+            // A picture of the signature (Q77): its own proportions, drawn through its soft mask.
+            if (!picture.IsValid)
+            {
+                throw new ArgumentException("A signature's picture does not hold together.", nameof(signature));
+            }
+
+            height = Math.Min(shown.Height, width * picture.Height / picture.Width);
+            width = height * picture.Width / picture.Height;
+            content.Append($"q {Number(width)} 0 0 {Number(height)} 0 0 cm /SigPicture Do Q\n");
+            QpdfObject pictures = edit.NewDictionary();
+            edit.Set(pictures, "/SigPicture", PictureObject(edit, picture));
+            QpdfObject pictureResources = edit.NewDictionary();
+            edit.Set(pictureResources, "/XObject", pictures);
+            resources = pictureResources;
+        }
+        else if (strokes.Length > 0)
         {
             if (strokes.Sum(s => s.Length) > AddInk.MaxPoints)
             {
@@ -1063,7 +1106,7 @@ public static class QpdfAnnotations
 
         double x = Math.Clamp(signature.X, 0, Math.Max(0, shown.Width - width)), y = Math.Clamp(signature.Y, 0, Math.Max(0, shown.Height - height));
         var bounds = geometry.ToPage(new PageRect(x, y, x + width, y + height));
-        string comment = text.Length > 0 && strokes.Length == 0 ? $"Signature: {text}" : "Signature";
+        string comment = text.Length > 0 && strokes.Length == 0 && signature.Picture is null ? $"Signature: {text}" : "Signature";
         QpdfObject annotation = Annotation(edit, page, "/Stamp", bounds, AddSignature.Ink, comment, signature.Author, date);
         edit.Set(annotation, "/Name", edit.NewName("/Signature"));
         SetAppearance(edit, annotation, (0, 0, width, height), content.ToString(), resources, RotationMatrix(geometry));

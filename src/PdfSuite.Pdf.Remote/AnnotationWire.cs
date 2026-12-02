@@ -25,7 +25,8 @@ public static class AnnotationWire
         AddStamp s => 4 + 16 + PayloadWriter.SizeOf(s.Author),
         MoveAnnotation => 4 + 16,
         ResizeAnnotation => 4 + 32,
-        AddSignature g => 24 + PayloadWriter.SizeOf(g.Text) + PayloadWriter.SizeOf(g.Author) + 4 + g.Strokes.Sum(s => 4 + (16 * s.Count)),
+        AddSignature g => 24 + PayloadWriter.SizeOf(g.Text) + PayloadWriter.SizeOf(g.Author) + 4 + g.Strokes.Sum(s => 4 + (16 * s.Count))
+            + 4 + (g.Picture is PlacedPicture p ? 8 + p.Rgb.Length + p.Alpha.Length : 0),
         AddRedactionMark r => 32 + PayloadWriter.SizeOf(r.Author),
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
@@ -134,6 +135,15 @@ public static class AnnotationWire
                     writer.WriteString(g.Text);
                     writer.WriteString(g.Author);
                     WriteStrokes(ref writer, g.Strokes);
+                    writer.WriteInt32(g.Picture is null ? 0 : 1);
+                    if (g.Picture is PlacedPicture picture)
+                    {
+                        writer.WriteInt32(picture.Width);
+                        writer.WriteInt32(picture.Height);
+                        writer.WriteBytes(picture.Rgb);
+                        writer.WriteBytes(picture.Alpha);
+                    }
+
                     break;
                 case AddRedactionMark mark:
                     writer.WriteInt32(AddRedactionMarkTag);
@@ -268,7 +278,22 @@ public static class AnnotationWire
                     double signX = reader.ReadDouble(), signY = reader.ReadDouble(), signWidth = reader.ReadDouble();
                     string signText = reader.ReadString() ?? string.Empty;
                     string signAuthor = reader.ReadString() ?? string.Empty;
-                    edits.Add(new AddSignature(page, signX, signY, signWidth, ReadStrokes(ref reader), signText, signAuthor));
+                    IReadOnlyList<IReadOnlyList<PagePoint>> signStrokes = ReadStrokes(ref reader);
+                    PlacedPicture? signPicture = null;
+                    if (reader.ReadInt32() != 0)
+                    {
+                        int pictureWidth = reader.ReadInt32(), pictureHeight = reader.ReadInt32();
+                        if (pictureWidth is <= 0 or > PlacedPicture.MaxSide || pictureHeight is <= 0 or > PlacedPicture.MaxSide)
+                        {
+                            throw new InvalidDataException("A signature's picture is too large.");
+                        }
+
+                        int pixels = pictureWidth * pictureHeight;
+                        byte[] rgb = reader.ReadBytes(pixels * 3).ToArray();
+                        signPicture = new PlacedPicture(pictureWidth, pictureHeight, rgb, reader.ReadBytes(pixels).ToArray());
+                    }
+
+                    edits.Add(new AddSignature(page, signX, signY, signWidth, signStrokes, signText, signAuthor, signPicture));
                     break;
                 case AddRedactionMarkTag:
                     PageRect marked = ReadRect(ref reader);

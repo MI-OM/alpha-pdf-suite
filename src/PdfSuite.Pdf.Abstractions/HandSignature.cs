@@ -16,7 +16,8 @@ public sealed record AddSignature(
     double Width,
     IReadOnlyList<IReadOnlyList<PagePoint>> Strokes,
     string Text,
-    string Author = "") : AnnotationEdit(PageIndex)
+    string Author = "",
+    PlacedPicture? Picture = null) : AnnotationEdit(PageIndex)
 {
     public const double DefaultWidth = 180;
     public const double MinWidth = 24;
@@ -24,4 +25,17 @@ public sealed record AddSignature(
 
     /// <summary>The ink: a dark blue, as a pen's (13.9:1 on white).</summary>
     public static AnnotationColor Ink { get; } = new(0.05, 0.1, 0.35);
+}
+
+/// <summary>
+/// A picture to place on a page (decisions for review, Q77): its size in pixels, its RGB samples row
+/// after row, and its opacity, one byte a pixel (255 opaque), which becomes the picture's soft mask.
+/// </summary>
+public sealed record PlacedPicture(int Width, int Height, byte[] Rgb, byte[] Alpha)
+{
+    /// <summary>The longest side kept, in pixels: sharp at 300 pixels an inch over more than 6 inches.</summary>
+    public const int MaxSide = 2000;
+
+    public bool IsValid => Width is > 0 and <= MaxSide && Height is > 0 and <= MaxSide
+        && Rgb.LongLength == (long)Width * Height * 3 && Alpha.LongLength == (long)Width * Height;
 }

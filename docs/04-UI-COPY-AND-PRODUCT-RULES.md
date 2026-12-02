@@ -612,6 +612,10 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Making a PDF of letter.docx with Microsoft Word…" / "Made a PDF of letter.docx with Microsoft Word. Save a copy to keep it." / "To open letter.docx, fiypdf uses Microsoft Office or LibreOffice, and neither is installed. Save it as PDF from the program that made it, then open that." / "letter.docx has a password. Open it in Microsoft Word, remove the password or save it as PDF there." / "Microsoft Word took too long to make a PDF of letter.docx." / "Microsoft Word could not make a PDF of letter.docx."
 
+## 5z6. Sign with a picture (as built 2026-12-02, for review; decisions for review, Q77)
+
+**Window "Sign":** "Draw or type your signature, or use a picture of it, then click where it goes on the page. This adds a picture of your signature; it is not a digital signature." Ways: Draw, Type, Image. Image: Choose Image… ("A photo or scan of your signature on white paper, or a PNG that is see-through around it"; picker titled "Choose a picture of your signature"), the picture as it will be placed (named "Your signature, as it will be placed"), "Make the white paper see-through" ("For a photo or scan: the paper around your signature is not placed on the page"), and a status: "Choose a photo or scan of your signature." / "Your signature, with the paper around it made see-through." / "Your signature, as the picture shows it." / "Your remembered signature." / "We couldn't read that picture. Choose a PNG, JPEG, BMP, GIF, WebP or TIFF file."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

@@ -240,7 +240,7 @@ internal sealed partial class MainWindow
                 _pendingSignature = null;
                 _view.ChooseNewest(drawing.Page);
                 await ApplyAnnotationsAsync(
-                    [new AddSignature(drawing.Page, drawing.Bounds.Left, drawing.Bounds.Top, AddSignature.DefaultWidth, signature.Strokes, signature.Text, _preferences.AuthorName)],
+                    [new AddSignature(drawing.Page, drawing.Bounds.Left, drawing.Bounds.Top, AddSignature.DefaultWidth, signature.Strokes, signature.Text, _preferences.AuthorName, signature.Picture)],
                     $"Signed page {drawing.Page + 1}. Drag the signature to move it, or its handles to resize it; Delete removes it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
                 return;
             }
