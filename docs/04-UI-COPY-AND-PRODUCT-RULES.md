@@ -544,6 +544,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Each result:** "Page 1" over the line's text; for screen readers "Page 1: Dear Customer, thank you for your order. The total amount due".
 
+## 5x. Bookmarks (as built 2026-12-02, for review; decisions for review, Q65)
+
+**Where:** the Outline panel's tools: Add Bookmark… ("Add a bookmark to the page in view, after the chosen one"), Rename… ("Rename the chosen bookmark"), Delete ("Delete the chosen bookmark and those under it"); Pages, Add Bookmark….
+
+**Windows:** "Add Bookmark" (label "Title", starting "Page 3", hint "The bookmark goes to page 3, the page in view. It is added after the chosen bookmark, or at the end.", buttons Add and Cancel); "Rename Bookmark" (hint "The bookmark keeps its page.", buttons Rename and Cancel). "A bookmark's title can be up to 500 characters."
+
+**Messages:** "Added the bookmark “Introduction” for page 1. Ctrl+Z undoes it." / "Renamed the bookmark to “Overview”. Ctrl+Z undoes it." / "Deleted the bookmark “Chapter 1” and the 2 bookmarks under it. Ctrl+Z undoes it." / "We couldn't add the bookmark." / "This document's permissions do not allow changing it."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

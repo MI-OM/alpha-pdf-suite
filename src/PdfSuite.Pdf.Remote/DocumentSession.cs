@@ -237,6 +237,27 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version with a bookmark added after another (or at the end), to a page (Q65).</summary>
+    public async Task<byte[]> AddBookmarkAsync(string title, int page, int? after, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.EditOutlineAsync(documentId, 1, after, page, title, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version with a bookmark renamed (Q65).</summary>
+    public async Task<byte[]> RenameBookmarkAsync(int bookmark, string title, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.EditOutlineAsync(documentId, 2, bookmark, 0, title, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version without a bookmark and those under it (Q65).</summary>
+    public async Task<byte[]> DeleteBookmarkAsync(int bookmark, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.EditOutlineAsync(documentId, 3, bookmark, 0, string.Empty, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version with a header and footer on every page (Q62).</summary>
     public async Task<byte[]> AddHeaderFooterAsync(HeaderFooter spec, CancellationToken cancellationToken = default)
     {

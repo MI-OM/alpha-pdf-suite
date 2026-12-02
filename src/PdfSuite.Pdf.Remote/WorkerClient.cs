@@ -944,6 +944,22 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.Detach, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The document with a bookmark added (1), renamed (2) or deleted (3), the bookmark numbered as
+    /// <see cref="GetOutlineAsync"/> lists them, depth first (Q65).
+    /// </summary>
+    public async Task<byte[]> EditOutlineAsync(int documentId, int operation, int? bookmark, int page, string title, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[16 + PayloadWriter.SizeOf(title)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(operation);
+        writer.WriteInt32(bookmark ?? -1);
+        writer.WriteInt32(page);
+        writer.WriteString(title);
+        return await ChangeAsync(MessageKind.EditOutline, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>A PDF of one page for each image (Q63).</summary>
     public async Task<byte[]> ImagesToPdfAsync(IReadOnlyList<ImageInput> images, CancellationToken cancellationToken = default)
     {

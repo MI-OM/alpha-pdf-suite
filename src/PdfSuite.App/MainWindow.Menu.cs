@@ -82,6 +82,7 @@ internal sealed partial class MainWindow
             Item("D_uplicate Pages", DuplicatePagesAsync, null, Open),
             Item("_Delete Page", DeletePagesAsync, null, Open),
             new Separator(),
+            Item("Add Boo_kmark…", () => AddBookmarkAsync(after: null), null, Open),
             Item("Add Page _Numbers…", () => AddHeaderFooterAsync(pageNumbers: true), null, Open),
             Item("_Header && Footer…", () => AddHeaderFooterAsync(pageNumbers: false), null, Open),
             Item("_Watermark…", AddWatermarkAsync, null, Open),
@@ -89,7 +90,7 @@ internal sealed partial class MainWindow
             Item("_Extract Pages…", ExtractPagesAsync, null, Open),
             Item("_Split PDF…", SplitDocumentAsync, null, Open),
             Item("_Merge PDFs…", MergeFilesAsync),
-            Item("Create PDF from _Images…", CreatePdfFromImagesAsync));
+            Item("Create PDF from Ima_ges…", CreatePdfFromImagesAsync));
 
         MenuItem protect = Top("Pro_tect",
             Item("_Fill In Form…", ShowFormAsync, null, Open),

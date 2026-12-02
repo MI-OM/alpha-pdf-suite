@@ -45,6 +45,7 @@ public enum MessageKind : byte
     FillForm = 31,
     AddPageMarks = 32,
     ImagesToPdf = 33,
+    EditOutline = 34,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 

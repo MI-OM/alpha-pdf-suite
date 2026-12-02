@@ -114,6 +114,9 @@ internal sealed partial class MainWindow : Window
             }
         };
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
+        _outline.AddRequested += after => _ = AddBookmarkAsync(after);
+        _outline.RenameRequested += (bookmark, title) => _ = RenameBookmarkAsync(bookmark, title);
+        _outline.DeleteRequested += (bookmark, item) => _ = DeleteBookmarkAsync(bookmark, item);
         _view.CopyRequested += () => _ = CopyAsync();
         _view.LinkActivated += (links, fromKeyboard) => _ = FollowLinksAsync(links, fromKeyboard);
         _view.FieldActivated += OnFieldActivated;

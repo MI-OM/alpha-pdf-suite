@@ -66,6 +66,55 @@ public sealed class OutlineTests : IDisposable
         Assert.Empty(document.GetOutline());
     }
 
+    [Fact]
+    public void BookmarksAreAdded_Renamed_AndDeleted_AsPdfiumThenReadsThem()
+    {
+        // Q65: a document without an outline gets one; entries are named by their place in a depth-first walk.
+        byte[] first = QpdfOutline.Add(new PageSource(Fixtures.SimpleText()), "Introduction", 0, after: null);
+        byte[] second = QpdfOutline.Add(new PageSource(first), "Results", 2, after: null);
+        byte[] between = QpdfOutline.Add(new PageSource(second), "Method", 1, after: 0);
+        Assert.Equal([("Introduction", 0), ("Method", 1), ("Results", 2)], Read(between).Select(i => (i.Title, i.PageIndex ?? -1)));
+
+        byte[] renamed = QpdfOutline.Rename(new PageSource(between), 1, "Methods");
+        Assert.Equal(["Introduction", "Methods", "Results"], Read(renamed).Select(i => i.Title));
+
+        byte[] deleted = QpdfOutline.Delete(new PageSource(renamed), 0);
+        Assert.Equal(["Methods", "Results"], Read(deleted).Select(i => i.Title));
+        byte[] empty = QpdfOutline.Delete(new PageSource(QpdfOutline.Delete(new PageSource(deleted), 1)), 0);
+        Assert.Empty(Read(empty));
+        Assert.Throws<ArgumentException>(() => QpdfOutline.Rename(new PageSource(empty), 0, "Nothing"));
+        Assert.Throws<ArgumentException>(() => QpdfOutline.Add(new PageSource(empty), "  ", 0, after: null));
+    }
+
+    [Fact]
+    public void DeletingAnEntry_TakesItsChildren_AndTheCountsStayRight()
+    {
+        byte[] data = WithOutline(Fixtures.SimpleText(), edit =>
+        {
+            QpdfObject section = Entry(edit, "Section 1.1", Destination(edit, edit.Page(1), "/Fit"));
+            QpdfObject chapter1 = Entry(edit, "Chapter 1", Destination(edit, edit.Page(0), "/Fit"));
+            Link(edit, chapter1, section);
+            edit.Set(chapter1, "/Count", edit.NewInteger(1));
+            QpdfObject chapter2 = Entry(edit, "Chapter 2", Destination(edit, edit.Page(2), "/Fit"));
+            return [chapter1, chapter2];
+        });
+
+        // Ordinals: 0 Chapter 1, 1 Section 1.1, 2 Chapter 2. A bookmark after the section is its sibling.
+        byte[] added = QpdfOutline.Add(new PageSource(data), "Section 1.2", 2, after: 1);
+        IReadOnlyList<OutlineItem> outline = Read(added);
+        Assert.Equal(["Section 1.1", "Section 1.2"], outline[0].Children.Select(c => c.Title));
+        Assert.Contains("/Count 2", System.Text.Encoding.Latin1.GetString(QpdfStructure.Rewrite(added, inspectable: true)));
+
+        byte[] deleted = QpdfOutline.Delete(new PageSource(added), 0);
+        Assert.Equal(["Chapter 2"], Read(deleted).Select(i => i.Title));
+    }
+
+    private static IReadOnlyList<OutlineItem> Read(byte[] pdf)
+    {
+        using IPdfDocument document = new PdfiumEngine().Open(pdf);
+        return document.GetOutline();
+    }
+
     // A damaged or hostile outline can loop. Reading it must still finish.
     [Fact]
     public async Task AnOutlineThatLoops_IsReadOnce_AndDoesNotHang()

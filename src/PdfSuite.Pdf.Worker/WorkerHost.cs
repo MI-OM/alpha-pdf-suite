@@ -157,6 +157,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.ImagesToPdf:
                     ImagesToPdf(request);
                     break;
+                case MessageKind.EditOutline:
+                    EditOutline(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -767,6 +770,26 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, QpdfImages.Build(images));
+    }
+
+    // Payload: [int32 document][int32 1 add, 2 rename, 3 delete][int32 bookmark, or -1][int32 page]
+    // [title]. Bookmarks are numbered in the order GetOutline lists them, depth first. Response:
+    // Transformed. Permissions: modify (bit 4). Q65.
+    private void EditOutline(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), operation = reader.ReadInt32(), ordinal = reader.ReadInt32(), page = reader.ReadInt32();
+        string title = reader.ReadString() ?? string.Empty;
+        var document = (PdfiumDocument)_documents[id];
+        var source = new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: document.GetDocumentInfo().Permissions.Modify);
+        byte[] result = operation switch
+        {
+            1 => QpdfOutline.Add(source, title, page, ordinal >= 0 ? ordinal : null),
+            2 => QpdfOutline.Rename(source, ordinal, title),
+            3 => QpdfOutline.Delete(source, ordinal),
+            _ => throw new ArgumentException("Unknown bookmark change."),
+        };
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
     }
 
     private static byte[] Counts(HiddenFindings found)

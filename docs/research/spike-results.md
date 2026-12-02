@@ -1051,6 +1051,10 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 
 - **CI at `7014652`** (CI run 46793017640, Package run 46793017650): both passed. The new informational job, Contrast theme, failed usefully: Windows turned on a contrast theme whose window colour is #202020, but none of fiypdf's window was that colour, so fiypdf had not seen the theme: Avalonia's contrast preference did not report one turned on with SPI_SETHIGHCONTRAST. fiypdf now also asks Windows itself (SPI_GETHIGHCONTRAST).
 
+### Editing bookmarks (2026-12-02)
+- **Built** (decisions for review, Q65): `QpdfOutline` (add, rename, delete; links and counts set again), the worker's EditOutline request, and the Outline panel's tools.
+- **Evidence (Windows):** 2 new tests. On a document with no outline, adding "Introduction" (page 1) and "Results" (page 3), then "Method" (page 2) after the first, reads back from PDFium in that order with those pages; renaming the second gives "Methods"; deleting entries one by one leaves none, and renaming one that is not there is refused, as is an empty title. In a nested outline, a bookmark added after "Section 1.1" becomes its sibling under "Chapter 1", whose /Count becomes 2; deleting "Chapter 1" takes its sections with it. Through UI Automation on the 3-page fixture: Pages, Add Bookmark… with "Introduction" said "Added the bookmark “Introduction” for page 1."; the Outline panel listed it; Rename… to "Overview" and then Delete each said so, and the panel said "This document has no outline.". All 363 tests pass.
+
 ### Search Results panel (2026-12-02)
 - **Built** (decisions for review, Q64): `SearchResultsPanel`, List All in the find box, Edit, Search Results, and the rail button.
 - **Evidence (Windows), through UI Automation** on the browser-made invoice: finding "the" and List All said "4 matches for “the”."; the list held 4 entries, the first "Page 1: Dear Customer, thank you for your order. The total amount due", the third "Page 1: number when paying. Our bank details are on the second page"; selecting the third outlined that match on the page and the find box said "Match 3 of 4.". All 361 tests pass.
