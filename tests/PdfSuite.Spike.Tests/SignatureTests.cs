@@ -52,6 +52,14 @@ public sealed class SignatureTests
         byte[] updated = [.. signed, .. "\n% added after signing\n"u8];
         DocumentSignature later = Assert.Single(Check(updated));
         Assert.Equal((SignatureIntegrity.Intact, false), (later.Integrity, later.CoversWholeDocument));
+
+        // The signed version is the file's first bytes up to the end of the signed range (Q44): the
+        // document as signed, whose signature covers all of it.
+        Assert.Equal(signed.LongLength, later.SignedLength);
+        byte[] version = updated[..(int)later.SignedLength];
+        Assert.Equal(signed, version);
+        DocumentSignature whole = Assert.Single(Check(version));
+        Assert.Equal((SignatureIntegrity.Intact, true), (whole.Integrity, whole.CoversWholeDocument));
     }
 
     [Fact]

@@ -12,12 +12,46 @@ internal sealed partial class MainWindow
 {
     private async Task ShowSignaturesAsync()
     {
-        if (_view.Session is null || await SignaturesOfShownAsync() is not IReadOnlyList<DocumentSignature> signatures)
+        // Read again for the version shown, so a signed version is cut from these bytes.
+        if (_view.Session is not DocumentSession session)
         {
             return;
         }
 
-        await new SignaturesDialog(signatures).ShowDialog(this);
+        IReadOnlyList<DocumentSignature> signatures;
+        try
+        {
+            signatures = await session.GetSignaturesAsync();
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            ShowBriefly("We couldn't read this document's signatures.");
+            return;
+        }
+
+        byte[] data = session.Data.ToArray();
+        string name = Path.GetFileNameWithoutExtension(_documentName);
+        await new SignaturesDialog(signatures, signature => ViewSignedVersionAsync(data, name, signature)).ShowDialog(this);
+    }
+
+    /// <summary>
+    /// Opens the document as it was when a signature was made (decisions for review, Q44): the file's
+    /// first bytes, up to the end of the signed range, which are the revision that was signed. It opens
+    /// in a new tab, not saved anywhere.
+    /// </summary>
+    private async Task ViewSignedVersionAsync(byte[] data, string name, DocumentSignature signature)
+    {
+        if (signature.SignedLength <= 0 || signature.SignedLength > data.LongLength)
+        {
+            return;
+        }
+
+        string title = $"{name} (signed version {signature.Index + 1}).pdf";
+        if (await OpenAsync(data[..(int)signature.SignedLength], title, path: null))
+        {
+            string who = signature.Signer.Length > 0 ? $" by {signature.Signer}" : string.Empty;
+            ShowBriefly($"Opened the document as it was when signed{who}. It is not saved anywhere.");
+        }
     }
 
     // The shown document's signatures, read once for its tab.

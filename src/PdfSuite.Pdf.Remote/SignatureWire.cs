@@ -13,10 +13,11 @@ public static class SignatureWire
 
     public static int SizeOf(IReadOnlyList<DocumentSignature> signatures) => 4 + signatures.Sum(s =>
         4 + Size(s.Signer) + Size(s.Issuer) + Size(Date(s.SignedAt)) + Size(s.Reason) + Size(s.Format) + 4 + Size(s.Problem) + 8
-        + Size(Date(s.CertificateFrom)) + Size(Date(s.CertificateTo)));
+        + Size(Date(s.CertificateFrom)) + Size(Date(s.CertificateTo)) + 8);
 
     // [int32 n] then per signature [index][signer][issuer][signed at][reason][format][int32 integrity][problem]
-    // [int32 flags: 1 covers the whole document, 2 has a timestamp][certificate from][certificate to].
+    // [int32 flags: 1 covers the whole document, 2 has a timestamp][int32 0][certificate from][certificate to]
+    // [int64 signed length].
     public static void Write(ref PayloadWriter writer, IReadOnlyList<DocumentSignature> signatures)
     {
         writer.WriteInt32(signatures.Count);
@@ -34,6 +35,7 @@ public static class SignatureWire
             writer.WriteInt32(0);
             writer.WriteString(Date(s.CertificateFrom));
             writer.WriteString(Date(s.CertificateTo));
+            writer.WriteInt64(s.SignedLength);
         }
     }
 
@@ -57,13 +59,14 @@ public static class SignatureWire
             int flags = reader.ReadInt32();
             reader.ReadInt32();
             DateTimeOffset? from = ParseDate(reader.ReadString()), to = ParseDate(reader.ReadString());
-            if (index != i || !Enum.IsDefined((SignatureIntegrity)integrity))
+            long signedLength = reader.ReadInt64();
+            if (index != i || !Enum.IsDefined((SignatureIntegrity)integrity) || signedLength < 0)
             {
                 throw new InvalidDataException("The worker sent a signature that is not possible.");
             }
 
             signatures.Add(new DocumentSignature(index, signer, issuer, signedAt, reason, format, (SignatureIntegrity)integrity, problem,
-                (flags & 1) != 0, (flags & 2) != 0, from, to));
+                (flags & 1) != 0, (flags & 2) != 0, from, to, signedLength));
         }
 
         return signatures;

@@ -428,6 +428,8 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - Broken: the signature does not match the document and its certificate.
 - Not checked: its format (adbe.x509.rsa_sha1) is not one this app checks. (or: its byte range is not valid; its signature data could not be read; it does not include the signer's certificate; it uses a digest algorithm, or a signature algorithm, this app does not check)
 
+**View Signed Version** (Q44), in the dialog, for a signature the document changed after: opens a tab "contract (signed version 1).pdf", with "Opened the document as it was when signed by Test Signer. It is not saved anywhere."
+
 **Before the first change to a signed document,** heading "Change a signed document?": "This document has a signature. Any change makes a new version in which it no longer matches, so apps will show it as broken. The file you opened is not changed." Buttons Change It and Cancel, Cancel the default. Asked once for each open document.
 
 ## 5n. Remove Hidden Information (as built 2026-12-01, for review; decisions for review, Q43)

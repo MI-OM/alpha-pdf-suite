@@ -24,7 +24,9 @@ public enum SignatureIntegrity
 }
 
 /// <summary>
-/// A signature as this app reports it (decisions for review, Q42). Only integrity is checked: whether
+/// A signature as this app reports it (decisions for review, Q42). <paramref name="SignedLength"/> is
+/// how many of the file's first bytes the signature covers: that prefix is the document as it was
+/// signed (Q44), or 0 when the byte range is not valid. Only integrity is checked: whether
 /// the signed bytes are unchanged and the signature verifies with the certificate it carries. Trust in
 /// the signer (the certificate chain), revocation and timestamps are not evaluated, and are reported so.
 /// </summary>
@@ -40,7 +42,8 @@ public sealed record DocumentSignature(
     bool CoversWholeDocument,
     bool HasTimestamp,
     DateTimeOffset? CertificateFrom,
-    DateTimeOffset? CertificateTo)
+    DateTimeOffset? CertificateTo,
+    long SignedLength = 0)
 {
     /// <summary>Signatures read at most.</summary>
     public const int MaxListed = 100;
@@ -69,7 +72,8 @@ public static class PdfSignatures
             return result with { Problem = "its byte range is not valid" };
         }
 
-        result = result with { CoversWholeDocument = raw.ByteRange[2] + raw.ByteRange[3] == file.Length };
+        // The signed revision is the file up to the end of the signed range.
+        result = result with { CoversWholeDocument = raw.ByteRange[2] + raw.ByteRange[3] == file.Length, SignedLength = raw.ByteRange[2] + raw.ByteRange[3] };
         if (raw.SubFilter is not ("adbe.pkcs7.detached" or "ETSI.CAdES.detached" or "adbe.pkcs7.sha1"))
         {
             return result with { Problem = $"its format ({Shorten(raw.SubFilter)}) is not one this app checks" };

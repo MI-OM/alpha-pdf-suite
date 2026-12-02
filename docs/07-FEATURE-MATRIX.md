@@ -130,7 +130,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Capability | Release | Status | Notes |
 |---|---|---|---|
 | List signatures; check byte-range integrity | v1 | Prototyped | Document, Signatures…: each signature's signer, time, reason and state; the byte range checked, the digest against the signed attributes, and RSA or ECDSA against the certificate, in the worker; tested with signatures made by OpenSSL (Q42) |
-| Report revisions added after signing | v1 | Partly prototyped | "Intact, but the document was changed after this signature" when bytes follow the signed range; what the later revisions changed is not shown yet (Q42) |
+| Report revisions added after signing | v1 | Partly prototyped | "Intact, but the document was changed after this signature" when bytes follow the signed range; View Signed Version opens the revision that was signed in a new tab, to compare (Q44). A list of what later revisions changed is not shown yet (Q42) |
 | Show signer certificate details | v1 | Partly prototyped | The signer and issuer names and the validity dates; the full certificate is not shown yet (Q42) |
 | Show trust, revocation and timestamp as "Not evaluated" | v1 | Prototyped | The Signatures dialog says first that trust, revocation and timestamps are not checked, and a timestamp is reported as not checked (Q42) |
 | Validate chain, revocation, timestamps; DocMDP and FieldMDP analysis | v2 | Not started | — |

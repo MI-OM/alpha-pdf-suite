@@ -18,7 +18,7 @@ internal sealed class SignaturesDialog : Window
     public const string TrustNotChecked =
         "Signatures are checked only for changes. Whether to trust who signed is not checked here: certificates are not checked against trusted authorities, and revocation and timestamps are not checked.";
 
-    public SignaturesDialog(IReadOnlyList<DocumentSignature> signatures)
+    public SignaturesDialog(IReadOnlyList<DocumentSignature> signatures, Func<DocumentSignature, Task>? viewSigned = null)
     {
         Title = "Signatures";
         Width = 560;
@@ -51,9 +51,28 @@ internal sealed class SignaturesDialog : Window
         };
         content.Children.Add(list);
 
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        // The document as a signature signed it, when it has changed since (Q44).
+        var view = new Button { Content = "View Signed Version", IsEnabled = false };
+        Avalonia.Controls.ToolTip.SetTip(view, "Open the document as it was when the chosen signature was made, in a new tab");
+        list.SelectionChanged += (_, _) => view.IsEnabled = viewSigned is not null && list.SelectedItem is DocumentSignature { SignedLength: > 0, CoversWholeDocument: false };
+        view.Click += async (_, _) =>
+        {
+            if (viewSigned is not null && list.SelectedItem is DocumentSignature chosen)
+            {
+                Close();
+                await viewSigned(chosen);
+            }
+        };
+        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
         close.Click += (_, _) => Close();
-        content.Children.Add(close);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        if (signatures.Count > 0)
+        {
+            buttons.Children.Add(view);
+        }
+
+        buttons.Children.Add(close);
+        content.Children.Add(buttons);
         Content = content;
         Opened += (_, _) =>
         {
