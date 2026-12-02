@@ -1,10 +1,14 @@
-# PDF Suite (working name)
+# fiypdf
 
 A free, open-source, cross-platform desktop PDF application for Windows, macOS, and Linux. It aims to be trustworthy first: verified redaction, honest signature status, offline by default, and an accessible reader. See `docs/01-PRD-AND-ARCHITECTURE.md`.
 
 > **Status: technical spike, finished; decisions pending.** Nothing here is a usable application yet. The go/no-go spike in `docs/06-SPIKE-PLAN.md` has run. Its results and go/no-go outcomes are in `docs/research/spike-results.md`, and the decisions it proposes are in `docs/adr/`, waiting for review.
 >
-> "Alpha PDF Suite" is a temporary working name and will be replaced before any release.
+> The product is named **fiypdf**, always in lowercase (decisions for review, Q46). The C# projects keep their `PdfSuite` names.
+
+## Install a preview (Windows)
+
+Preview builds are published as GitHub pre-releases. Download `fiypdf-setup-<version>-x64.exe` and run it: it installs for you only, with no administrator prompt. It is not signed yet, so Windows shows "Windows protected your PC"; choose More info, then Run anyway. `fiypdf-win-x64-portable.zip` runs without installing. Every push to `main` also builds both, as artifacts of the Package workflow. See `docs/fiypdf-plan.md`, section 4.
 
 ## Build and test
 
@@ -56,16 +60,19 @@ Options: `--tile 256|512`, `--software`, `--out results.json`. Results go to `ar
 
 ```bash
 pwsh tools/package/publish.ps1 -Rid win-x64
-pwsh tools/package/package-windows.ps1 -Layout artifacts/package/win-x64-aot/app -Output artifacts/package/pdf-suite-win-x64.msix
-pwsh tools/package/package-macos.ps1 -Layout artifacts/package/osx-arm64-aot/app -Output artifacts/package/pdf-suite-osx-arm64.dmg
+pwsh tools/package/package-windows.ps1 -Layout artifacts/package/win-x64-aot/app -Output artifacts/package/fiypdf-win-x64.msix
+pwsh tools/package/package-installer.ps1 -Layout artifacts/package/win-x64-aot/app -OutputDirectory artifacts/package
+pwsh tools/package/package-macos.ps1 -Layout artifacts/package/osx-arm64-aot/app -Output artifacts/package/fiypdf-osx-arm64.dmg
 pwsh tools/package/package-linux.ps1 -Layout artifacts/package/linux-x64-aot/app -OutputDirectory artifacts/package
 ```
 
 - **Toolchain:** NativeAOT needs the platform's C and C++ toolchain: Visual Studio's C++ build tools on Windows, Xcode's command-line tools on macOS, and `clang` and `zlib1g-dev` on Linux.
 - **Comparison build:** `publish.ps1 -Mode r2r` makes a self-contained ReadyToRun build, which is only used to compare size and startup.
-- **Signing:** the MSIX is signed with a throwaway test certificate. The DMG is signed ad hoc and not notarised. So neither installs as a trusted app on an ordinary machine.
+- **Installer:** `package-installer.ps1` builds `fiypdf-setup-<version>-x64.exe` with Inno Setup 6 (`tools/package/fiypdf.iss`), for the current user, with no administrator prompt (Q47).
+- **Icons:** `assets/brand` holds the fiypdf mark, drawn by `tools/brand/make-icons.ps1` (Q48).
+- **Signing:** the installer is not signed. The MSIX is signed with a throwaway test certificate. The DMG is signed ad hoc and not notarised. So neither installs as a trusted app on an ordinary machine.
 - **Smoke test:** `--smoke-test` (with `--out results.json`) opens the file, waits for the first page, and asks the worker for qpdf's version. It exits with 0 only if both work. `tools/package/smoke-test.ps1` (Windows) and `smoke-test.sh` (macOS, Linux) run it several times and report startup times.
-- **CI:** the Package workflow builds all of this, then installs each package on a fresh runner and launches it.
+- **CI:** the Package workflow builds all of this, then installs each package on a fresh runner and launches it. The installer is also installed over itself and uninstalled (`tools/package/installer-check.ps1`), and a tag such as `v0.1.0-preview.1` publishes a pre-release.
 
 ## Layout
 

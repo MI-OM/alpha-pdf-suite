@@ -52,7 +52,7 @@ $rule = '=' * 78
 $text = New-Object System.Text.StringBuilder
 [void]$text.Append(@"
 THIRD-PARTY NOTICES
-Alpha PDF Suite (working name), Windows package
+fiypdf, Windows package
 
 This application is licensed under the Apache License 2.0 (LICENSE.txt). It includes the
 third-party software listed below, each under its own licence, whose notices follow.

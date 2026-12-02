@@ -10,6 +10,8 @@ on:
   push:
     branches: [main]
     paths-ignore: ['docs/**', '**/*.md']
+    # A preview tag, such as v0.1.0-preview.1, also publishes a GitHub pre-release (decision A6).
+    tags: ['v*-preview.*']
   workflow_dispatch:
   # Weekly. Only publishes restore the runtime and NativeAOT packages, so this is where their
   # advisories surface: CVE-2026-111497 was found only by a publish (spike results, finding 50).
@@ -69,37 +71,37 @@ jobs:
       - name: Trust the test certificate and install
         shell: pwsh
         run: |
-          certutil -addstore TrustedPeople packages/pdf-suite-win-x64.cer
+          certutil -addstore TrustedPeople packages/fiypdf-win-x64.cer
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Add-AppxPackage -Path packages/pdf-suite-win-x64.msix
-          $package = Get-AppxPackage PdfSuite.Spike
+          Add-AppxPackage -Path packages/fiypdf-win-x64.msix
+          $package = Get-AppxPackage fiypdf.Preview
           $package | Format-List Name, Version, Architecture, SignatureKind, Status, InstallLocation
           $bytes = (Get-ChildItem $package.InstallLocation -Recurse -File | Measure-Object Length -Sum).Sum
           "::notice title=MSIX installed::{0:N1} MB on disk" -f ($bytes / 1MB)
 
       - name: Launch the installed app
         shell: pwsh
-        run: ./tools/package/smoke-test.ps1 -Label 'MSIX installed' -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture packages/large-2000-pages.pdf
+        run: ./tools/package/smoke-test.ps1 -Label 'MSIX installed' -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\fiypdf.exe" -Fixture packages/large-2000-pages.pdf
 
       # PRD §9 on every push (Windows release plan, item 9): reading makes no network request. The Linux
       # check under strace now runs weekly with the Linux packages (Q25).
       - name: No network use while reading (Windows)
         shell: pwsh
-        run: ./tools/package/network-check.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture packages/large-2000-pages.pdf
+        run: ./tools/package/network-check.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\fiypdf.exe" -Fixture packages/large-2000-pages.pdf
 
       # Windows release plan, item 8: the portable ZIP runs from wherever it is unpacked, with nothing installed.
       - name: Launch from the portable ZIP
         shell: pwsh
         run: |
-          Expand-Archive packages/pdf-suite-win-x64-portable.zip -DestinationPath "$env:RUNNER_TEMP/portable"
-          ./tools/package/smoke-test.ps1 -Label 'portable ZIP' -Command "$env:RUNNER_TEMP/portable/PdfSuite.App.exe" -Fixture packages/large-2000-pages.pdf
+          Expand-Archive packages/fiypdf-win-x64-portable.zip -DestinationPath "$env:RUNNER_TEMP/portable"
+          ./tools/package/smoke-test.ps1 -Label 'portable ZIP' -Command "$env:RUNNER_TEMP/portable/fiypdf.exe" -Fixture packages/large-2000-pages.pdf
 
       # Windows release plan, item 6. The registration must be there, and opening a PDF through it, as
       # "Open with" does, must start the app with that PDF.
       - name: Registered as a PDF handler
         shell: pwsh
         run: |
-          $package = Get-AppxPackage PdfSuite.Spike
+          $package = Get-AppxPackage fiypdf.Preview
           $types = (Get-AppxPackageManifest $package).Package.Applications.Application.Extensions.Extension |
             Where-Object Category -eq 'windows.fileTypeAssociation' |
             ForEach-Object { $_.FileTypeAssociation.SupportedFileTypes.FileType.'#text' }
@@ -110,9 +112,63 @@ jobs:
       - name: Uninstall
         shell: pwsh
         run: |
-          Get-AppxPackage PdfSuite.Spike | Remove-AppxPackage
-          if (Get-AppxPackage PdfSuite.Spike) { throw 'The package is still installed.' }
-          if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe") { throw 'The execution alias is still there.' }
+          Get-AppxPackage fiypdf.Preview | Remove-AppxPackage
+          if (Get-AppxPackage fiypdf.Preview) { throw 'The package is still installed.' }
+          if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\fiypdf.exe") { throw 'The execution alias is still there.' }
+
+  # docs/fiypdf-plan.md, section 4: install, launch, "Open with", install again, and uninstall, as a
+  # tester would, on a fresh runner (decisions for review, Q47).
+  install-installer:
+    name: Install and launch (installer, Windows)
+    needs: package-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-win-x64
+          path: packages
+
+      - name: Install, check, launch and uninstall
+        shell: pwsh
+        run: ./tools/package/installer-check.ps1 -Installer (Get-Item packages/fiypdf-setup-*-x64.exe).FullName -Fixture packages/large-2000-pages.pdf
+
+  # Decision A6: a preview tag publishes the installer and the portable ZIP as a GitHub pre-release,
+  # once both Windows install jobs have passed. Only this job may write to the repository.
+  pre-release:
+    name: Pre-release (preview tags only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package-windows, install-installer, install-msix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-win-x64
+          path: packages
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          version="${TAG#v}"
+          title="fiypdf ${version%%-*} preview ${version##*.}"
+          cd packages
+          setup=$(ls fiypdf-setup-*-x64.exe)
+          sha256sum "$setup" fiypdf-win-x64-portable.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease --verify-tag --title "$title"             --notes-file ../tools/package/preview-release-notes.md "$setup" fiypdf-win-x64-portable.zip SHA256SUMS.txt
+          echo "::notice title=Pre-release::$title published with $setup"
 
   # Windows release plan, item 12: the Store runs the Windows App Certification Kit on every
   # submission. Its findings are reported here, not yet required, while the package still has a test
@@ -136,12 +192,12 @@ jobs:
       - name: Trust the test certificate
         shell: pwsh
         run: |
-          certutil -addstore TrustedPeople packages/pdf-suite-win-x64.cer
+          certutil -addstore TrustedPeople packages/fiypdf-win-x64.cer
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the Windows App Certification Kit
         shell: pwsh
-        run: ./tools/package/certification-kit.ps1 -Package packages/pdf-suite-win-x64.msix
+        run: ./tools/package/certification-kit.ps1 -Package packages/fiypdf-win-x64.msix
 
   install-dmg:
     name: Install and launch (DMG, macOS)
@@ -159,24 +215,24 @@ jobs:
 
       - name: Install from the DMG
         run: |
-          hdiutil attach packages/pdf-suite-osx-arm64.dmg -nobrowse -mountpoint /tmp/pdf-suite-dmg
-          cp -R "/tmp/pdf-suite-dmg/PDF Suite.app" /Applications/
-          hdiutil detach /tmp/pdf-suite-dmg
-          codesign --verify --deep --strict --verbose=2 "/Applications/PDF Suite.app"
-          codesign --display --verbose=2 "/Applications/PDF Suite.app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature|TeamIdentifier|Runtime)'
-          echo "::notice title=DMG installed::$(du -sh "/Applications/PDF Suite.app" | cut -f1) on disk"
+          hdiutil attach packages/fiypdf-osx-arm64.dmg -nobrowse -mountpoint /tmp/fiypdf-dmg
+          cp -R "/tmp/fiypdf-dmg/fiypdf.app" /Applications/
+          hdiutil detach /tmp/fiypdf-dmg
+          codesign --verify --deep --strict --verbose=2 "/Applications/fiypdf.app"
+          codesign --display --verbose=2 "/Applications/fiypdf.app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature|TeamIdentifier|Runtime)'
+          echo "::notice title=DMG installed::$(du -sh "/Applications/fiypdf.app" | cut -f1) on disk"
 
       # A browser download is quarantined, and Gatekeeper then assesses the app like this.
       - name: Gatekeeper assessment (informational)
         run: |
-          if result=$(spctl --assess --type execute --verbose=4 "/Applications/PDF Suite.app" 2>&1); then
+          if result=$(spctl --assess --type execute --verbose=4 "/Applications/fiypdf.app" 2>&1); then
             echo "::notice title=Gatekeeper::accepted: $result"
           else
             echo "::notice title=Gatekeeper::rejected: $result"
           fi
 
       - name: Launch the installed app
-        run: sh tools/package/smoke-test.sh "DMG installed" packages/large-2000-pages.pdf 3 "/Applications/PDF Suite.app/Contents/MacOS/PdfSuite.App"
+        run: sh tools/package/smoke-test.sh "DMG installed" packages/large-2000-pages.pdf 3 "/Applications/fiypdf.app/Contents/MacOS/fiypdf"
 
   # A bare image of every release whose ICU the package accepts (package-linux.ps1): apt must
   # install everything the package declares, and the app must start on that release's glibc and
@@ -221,19 +277,19 @@ jobs:
             sleep 30
           done
           log="$RUNNER_TEMP/apt.txt"
-          if ! apt-get install -y --no-install-recommends ./packages/pdf-suite-linux-x64.deb > "$log" 2>&1; then
+          if ! apt-get install -y --no-install-recommends ./packages/fiypdf-linux-x64.deb > "$log" 2>&1; then
             cat "$log"
             echo "::error title=.deb on ${{ matrix.image }}::apt refused the package: $( (grep -m1 'Depends:' "$log" || tail -n 1 "$log") | sed 's/^ *//')"
             exit 1
           fi
           cat "$log"
-          dpkg -s pdf-suite-spike | grep -E '^(Version|Installed-Size|Depends):'
+          dpkg -s fiypdf | grep -E '^(Version|Installed-Size|Depends):'
           versions() { dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' "$@" | awk '$3 == "installed" { printf "%s %s; ", $1, $2 }'; }
-          echo "::notice title=.deb on ${{ matrix.image }}::installed, $(du -sh /opt/pdf-suite | cut -f1) on disk. $(versions libc6 libstdc++6 'libicu[0-9]*')"
+          echo "::notice title=.deb on ${{ matrix.image }}::installed, $(du -sh /opt/fiypdf | cut -f1) on disk. $(versions libc6 libstdc++6 'libicu[0-9]*')"
           apt-get install -y --no-install-recommends xvfb xauth
 
       - name: Launch the installed app
-        run: sh tools/package/smoke-test.sh ".deb on ${{ matrix.image }}" packages/large-2000-pages.pdf 3 pdf-suite
+        run: sh tools/package/smoke-test.sh ".deb on ${{ matrix.image }}" packages/large-2000-pages.pdf 3 fiypdf
 
       # PRD §9: reading makes no network request. The app runs under strace and must open no IPv4
       # or IPv6 socket; local sockets (X11, D-Bus) are fine. The control shows the trace would
@@ -244,7 +300,7 @@ jobs:
         run: |
           apt-get install -y --no-install-recommends strace
           trace="$RUNNER_TEMP/network.txt"
-          sh tools/package/smoke-test.sh ".deb under strace" packages/large-2000-pages.pdf 1 strace -f -qq -e trace=socket,connect -o "$trace" pdf-suite
+          sh tools/package/smoke-test.sh ".deb under strace" packages/large-2000-pages.pdf 1 strace -f -qq -e trace=socket,connect -o "$trace" fiypdf
           echo "Socket families: $(grep -o 'socket(AF_[A-Z0-9]*' "$trace" | sort | uniq -c | tr -s ' \n' ' ')"
           if grep 'AF_INET' "$trace"; then
             echo "::error title=Network::The app opened an IP socket while reading."
@@ -257,9 +313,9 @@ jobs:
 
       - name: Remove
         run: |
-          apt-get remove -y pdf-suite-spike
-          test ! -e /opt/pdf-suite/PdfSuite.App
-          test ! -e /usr/bin/pdf-suite
+          apt-get remove -y fiypdf
+          test ! -e /opt/fiypdf/fiypdf
+          test ! -e /usr/bin/fiypdf
 
   install-appimage:
     name: Launch (AppImage, Ubuntu)
@@ -282,9 +338,9 @@ jobs:
       # the run is repeated with the runtime's extract-and-run mode, and each outcome is recorded.
       - name: Launch the AppImage
         run: |
-          chmod +x packages/pdf-suite-linux-x64.AppImage
+          chmod +x packages/fiypdf-linux-x64.AppImage
           echo "fusermount: $(command -v fusermount3 || command -v fusermount || echo none); /dev/fuse: $(ls -l /dev/fuse 2>&1)"
-          if ! sh tools/package/smoke-test.sh "AppImage (FUSE)" packages/large-2000-pages.pdf 3 "$PWD/packages/pdf-suite-linux-x64.AppImage"; then
+          if ! sh tools/package/smoke-test.sh "AppImage (FUSE)" packages/large-2000-pages.pdf 3 "$PWD/packages/fiypdf-linux-x64.AppImage"; then
             echo "::warning title=AppImage::Running with FUSE failed; trying APPIMAGE_EXTRACT_AND_RUN=1"
-            APPIMAGE_EXTRACT_AND_RUN=1 sh tools/package/smoke-test.sh "AppImage (extract and run)" packages/large-2000-pages.pdf 3 "$PWD/packages/pdf-suite-linux-x64.AppImage"
+            APPIMAGE_EXTRACT_AND_RUN=1 sh tools/package/smoke-test.sh "AppImage (extract and run)" packages/large-2000-pages.pdf 3 "$PWD/packages/fiypdf-linux-x64.AppImage"
           fi

@@ -1,4 +1,4 @@
-# AI Agent Playbook — Open-Source PDF Suite
+# AI Agent Playbook — fiypdf
 
 ## 1. Global instructions for every agent
 

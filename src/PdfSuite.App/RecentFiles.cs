@@ -22,14 +22,27 @@ internal sealed class RecentFiles
         Load();
     }
 
+    private static readonly Lazy<string> s_defaultDirectory = new(FindDefaultDirectory);
+
     /// <summary>
-    /// The application data folder, or PDF_SUITE_SETTINGS_DIR if set, which tests use to keep a
-    /// person's own list untouched.
+    /// The fiypdf folder in the application data folder, or FIYPDF_SETTINGS_DIR if set, which tests
+    /// use to keep a person's own list untouched. The first time, settings kept under the app's
+    /// earlier name are moved there (decisions for review, Q46).
     /// </summary>
-    public static string DefaultDirectory() =>
-        Environment.GetEnvironmentVariable("PDF_SUITE_SETTINGS_DIR") is { Length: > 0 } directory
-            ? directory
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PDF Suite (spike)");
+    public static string DefaultDirectory() => s_defaultDirectory.Value;
+
+    private static string FindDefaultDirectory()
+    {
+        if (Environment.GetEnvironmentVariable("FIYPDF_SETTINGS_DIR") is { Length: > 0 } directory)
+        {
+            return directory;
+        }
+
+        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        string folder = Path.Combine(appData, Product.Name);
+        PdfSuite.Pdf.Abstractions.SettingsFolder.MoveFromOldFolder(Path.Combine(appData, Product.OldSettingsFolderName), folder);
+        return folder;
+    }
 
     public IReadOnlyList<string> Paths => _paths;
 

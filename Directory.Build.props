@@ -19,12 +19,12 @@
     <NuGetAuditMode>all</NuGetAuditMode>
 
     <!--
-      What Windows shows in an executable's Properties, Details (windows release plan, item 7). The
-      product name is the working name until the maintainer chooses one; the version matches the MSIX.
+      What Windows shows in an executable's Properties, Details (windows release plan, item 7), with
+      the product's name, fiypdf (decisions for review, Q46). The version matches the MSIX and the installer.
     -->
-    <Product>Alpha PDF Suite (working name)</Product>
-    <Company>The Alpha PDF Suite authors</Company>
-    <Copyright>Copyright 2026 The Alpha PDF Suite authors. Apache License 2.0.</Copyright>
+    <Product>fiypdf</Product>
+    <Company>The fiypdf authors</Company>
+    <Copyright>Copyright 2026 The fiypdf authors. Apache License 2.0.</Copyright>
     <Version>0.1.0</Version>
     <!-- Not the commit hash: the version string must stay the same however the source was checked out. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

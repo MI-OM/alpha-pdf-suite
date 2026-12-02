@@ -23,7 +23,7 @@ public sealed record WorkerOptions(string WorkerPath)
     public Action<string>? Log { get; init; }
 
     public static string DefaultWorkerPath() =>
-        Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "PdfSuite.Pdf.Worker.exe" : "PdfSuite.Pdf.Worker");
+        Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "fiypdf-engine.exe" : "fiypdf-engine");
 }
 
 public sealed record RemoteDocument(int Id, IReadOnlyList<PageSize> PageSizes);

@@ -58,7 +58,7 @@ New-Item -ItemType Directory -Force $symbols | Out-Null
 Get-ChildItem $app | Where-Object { $_.Extension -in '.pdb', '.dbg', '.dSYM' } | Move-Item -Destination $symbols
 
 $exe = if ($Rid -like 'win-*') { '.exe' } else { '' }
-$required = @("PdfSuite.App$exe", "PdfSuite.Pdf.Worker$exe")
+$required = @("$($PackageInfo.Command)$exe", "$($PackageInfo.Engine)$exe")
 $required += switch -Wildcard ($Rid) {
     'win-*'   { 'pdfium.dll', 'qpdf*.dll' }
     'linux-*' { 'libpdfium.so', 'libqpdf.so*' }

@@ -2,8 +2,13 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- The program is fiypdf.exe; the code keeps its PdfSuite names (decisions for review, Q46). -->
+    <AssemblyName>fiypdf</AssemblyName>
+    <RootNamespace>PdfSuite.App</RootNamespace>
     <!-- Windows shows this as the file description, for example in Task Manager. -->
-    <AssemblyTitle>Alpha PDF Suite (working name)</AssemblyTitle>
+    <AssemblyTitle>fiypdf</AssemblyTitle>
+    <!-- The program's icon in Explorer, shortcuts and the installer; tools/brand/make-icons.ps1 draws it. -->
+    <ApplicationIcon>..\..\assets\brand\fiypdf.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--
@@ -19,6 +24,8 @@
     <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\NOTICE" Link="NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The window's icon, for its title bar and taskbar button (Product.Icon). -->
+    <EmbeddedResource Include="..\..\assets\brand\fiypdf.ico" LogicalName="fiypdf.ico" />
   </ItemGroup>
 
   <!-- The commit a CI build came from, for About; a local build says so instead. -->

@@ -15,7 +15,7 @@
   CI runner (Windows release plan, item 9). Works in Windows PowerShell 5.1 and PowerShell 7.
 
 .EXAMPLE
-  pwsh tools/package/network-check.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture packages/large-2000-pages.pdf
+  pwsh tools/package/network-check.ps1 -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\fiypdf.exe" -Fixture packages/large-2000-pages.pdf
 #>
 param(
     [Parameter(Mandatory)] [string] $Command,
@@ -51,7 +51,7 @@ $records = foreach ($entry in $events) {
 }
 
 $control = @($records | Where-Object { $_.ProcessId -eq $PID })
-$app = @($records | Where-Object { $_.Application -match 'pdfsuite\.(app|pdf\.worker)\.exe$' })
+$app = @($records | Where-Object { $_.Application -match '\\fiypdf(-engine)?\.exe$' })
 "Connections audited since the start: $(@($records).Count). This script's: $($control.Count). The app's and its worker's: $($app.Count)."
 
 if ($control.Count -eq 0) {

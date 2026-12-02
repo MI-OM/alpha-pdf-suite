@@ -12,7 +12,7 @@
   Requires Windows PowerShell 5.1 (it uses the .NET Framework UI Automation client).
 
 .EXAMPLE
-  powershell -File tools\spike\s2-uia-check.ps1 -App src\PdfSuite.App\bin\Debug\net10.0\PdfSuite.App.exe -Pdf fixtures\generated\image-only-middle-page.pdf
+  powershell -File tools\spike\s2-uia-check.ps1 -App src\PdfSuite.App\bin\Debug\net10.0\fiypdf.exe -Pdf fixtures\generated\image-only-middle-page.pdf
 #>
 param(
     [Parameter(Mandatory)] [string] $App,

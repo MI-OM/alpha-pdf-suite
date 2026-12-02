@@ -2,7 +2,7 @@
 
 > **DRAFT for the maintainer to review before publishing.** The response times below are proposals, not yet commitments. Private vulnerability reporting must be enabled in the repository settings before this policy works as written.
 
-PDF Suite (a working name) opens documents from untrusted sources. A PDF can try to exploit a parser, exhaust memory, hide content, or mislead the reader. Security problems are treated as release blockers (PRD §8).
+fiypdf opens documents from untrusted sources. A PDF can try to exploit a parser, exhaust memory, hide content, or mislead the reader. Security problems are treated as release blockers (PRD §8).
 
 ## Supported versions
 

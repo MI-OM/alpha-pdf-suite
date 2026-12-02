@@ -18,7 +18,7 @@ runs=$3
 shift 3
 case $fixture in /*) ;; *) fixture="$PWD/$fixture" ;; esac
 
-outputs="${TMPDIR:-/tmp}/pdf-suite-smoke-$$"
+outputs="${TMPDIR:-/tmp}/fiypdf-smoke-$$"
 mkdir -p "$outputs"
 
 launcher=""

@@ -11,7 +11,7 @@
   Works in Windows PowerShell 5.1 and PowerShell 7.
 
 .EXAMPLE
-  powershell tools/package/smoke-test.ps1 -Label 'MSIX' -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\pdf-suite.exe" -Fixture fixtures/generated/large-2000-pages.pdf
+  powershell tools/package/smoke-test.ps1 -Label 'MSIX' -Command "$env:LOCALAPPDATA\Microsoft\WindowsApps\fiypdf.exe" -Fixture fixtures/generated/large-2000-pages.pdf
 #>
 param(
     [Parameter(Mandatory)] [string] $Label,
@@ -24,7 +24,7 @@ param(
 . (Join-Path $PSScriptRoot 'common.ps1')
 $fixturePath = (Resolve-Path $Fixture).Path
 if (Test-Path $Command) { $Command = (Resolve-Path $Command).Path }
-$outputs = Join-Path ([System.IO.Path]::GetTempPath()) "pdf-suite-smoke-$PID"
+$outputs = Join-Path ([System.IO.Path]::GetTempPath()) "fiypdf-smoke-$PID"
 New-Item -ItemType Directory -Force $outputs | Out-Null
 
 $failed = 0

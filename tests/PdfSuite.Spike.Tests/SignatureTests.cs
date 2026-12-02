@@ -12,7 +12,7 @@ namespace PdfSuite.Spike.Tests;
 /// Checking signatures (decisions for review, Q42). The documents are signed by OpenSSL, which shares
 /// no code with this project's checker: a signature field is written with qpdf, its byte range filled
 /// in, the bytes around the signature signed with `openssl cms`, and the result put in its place, as
-/// signing applications do. CI requires OpenSSL (PDF_SUITE_REQUIRE_OPENSSL); elsewhere the tests are
+/// signing applications do. CI requires OpenSSL (FIYPDF_REQUIRE_OPENSSL); elsewhere the tests are
 /// skipped without it.
 /// </summary>
 public sealed class SignatureTests
@@ -100,13 +100,13 @@ public sealed class SignatureTests
     internal static byte[] Sign(byte[] source, string key, bool attributes, string subFilter = "adbe.pkcs7.detached")
     {
         string openssl = OpenSsl();
-        string directory = Path.Combine(Path.GetTempPath(), "pdf-suite-sign-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(Path.GetTempPath(), "fiypdf-sign-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
             string cert = Path.Combine(directory, "cert.pem"), privateKey = Path.Combine(directory, "key.pem");
             string[] keyType = key == "ec" ? ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"] : ["-newkey", "rsa:2048"];
-            Run(openssl, ["req", "-x509", .. keyType, "-keyout", privateKey, "-out", cert, "-nodes", "-days", "30", "-subj", "/CN=Test Signer/O=Alpha PDF Tests"]);
+            Run(openssl, ["req", "-x509", .. keyType, "-keyout", privateKey, "-out", cert, "-nodes", "-days", "30", "-subj", "/CN=Test Signer/O=fiypdf tests"]);
 
             byte[] prepared = Prepare(source, subFilter);
             int open = IndexOf(prepared, "/Contents <"u8) + "/Contents ".Length;
@@ -199,9 +199,9 @@ public sealed class SignatureTests
             found = null;
         }
 
-        if (found is null && Environment.GetEnvironmentVariable("PDF_SUITE_REQUIRE_OPENSSL") == "1")
+        if (found is null && Environment.GetEnvironmentVariable("FIYPDF_REQUIRE_OPENSSL") == "1")
         {
-            Assert.Fail("OpenSSL is required here (PDF_SUITE_REQUIRE_OPENSSL=1) but was not found.");
+            Assert.Fail("OpenSSL is required here (FIYPDF_REQUIRE_OPENSSL=1) but was not found.");
         }
 
         Assert.SkipUnless(found is not null, "Needs OpenSSL on PATH.");

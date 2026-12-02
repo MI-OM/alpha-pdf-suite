@@ -1,8 +1,8 @@
 # fiypdf: new name, modern look and an installer
 
-Status: **proposed, waiting for the maintainer's approval** (2026-12-01). Nothing in this plan has
-been built. Once approved, each choice below becomes an entry in
-[decisions-for-review.md](decisions-for-review.md), as earlier choices did.
+Status: **approved by the maintainer on 2026-12-01** ("Approve all": A1 to A8). Phase 1 is built:
+the name, the icon and the installer ([decisions-for-review.md](decisions-for-review.md), Q46 to
+Q48). Phases 2 to 5 follow.
 
 The plan has three parts:
 
@@ -246,7 +246,10 @@ CI already builds, for every push:
   registration. It keeps the settings folder (preferences and recent files), as most Windows apps
   do; the uninstaller says where it is.
 - **Upgrade in place.** Installing a newer build over an older one replaces it and keeps settings.
-- **Shows** the licence (Apache 2.0) and the third-party notices file the build already generates.
+- **Licence:** the licence (Apache 2.0) and the third-party notices are installed beside fiypdf and
+  opened from Help › About. As built, the installer does not show them as a page: the Apache
+  licence sets no conditions on running the program, so a page to read or accept adds a step with
+  no purpose (Q47).
 - **Version** 0.1.0, "preview" in Settings › Apps, with the publisher from A5.
 - **Size:** about the portable ZIP's size; the installer compresses it further.
 

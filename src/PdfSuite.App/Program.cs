@@ -6,7 +6,7 @@ using Avalonia.Themes.Fluent;
 namespace PdfSuite.App;
 
 /// <summary>
-/// Command line: PdfSuite.App [file.pdf] [--benchmark | --smoke-test] [--software] [--tile 256|512]
+/// Command line: fiypdf [file.pdf] [--benchmark | --smoke-test] [--software] [--tile 256|512]
 /// [--kill-worker] [--out results.json]. --benchmark runs the S1 measurements on the file and exits.
 /// --smoke-test opens the file, waits for the first page and exits with code 0 only if it rendered.
 /// </summary>

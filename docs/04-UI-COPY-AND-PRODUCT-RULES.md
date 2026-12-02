@@ -1,10 +1,12 @@
-# Open-Source PDF Suite — UI Copy and Product Rules
+# fiypdf — UI Copy and Product Rules
 
 ## 1. Brand and identity
 
-Working product name: **Alpha PDF Suite**
+Product name: **fiypdf**, always in lowercase, even at the start of a sentence (chosen 2026-12-01; decisions for review, Q46). Before a public release, the maintainer checks trademark databases and domain availability for it. "Alpha PDF Suite" was the working name until then; an unrelated commercial product named "AlphaPDF" exists, which is why it was replaced.
 
-This is a temporary descriptive name, not a confirmed final brand. Before choosing a permanent name, check trademark databases, domain availability, package identifiers, and potential confusion with existing software. An unrelated commercial PDF product named "AlphaPDF" (alphapdf.com) already exists, so this name must be replaced before any public release.
+- **Window title:** the document's name, then the product: "contract.pdf – fiypdf". With no document open: "fiypdf".
+- **Mark:** the teal tile with a folded corner and a lowercase f (`assets/brand/fiypdf-mark.svg`; Q48).
+- **Installer** (Q47): "fiypdf" in the Start menu, with the comment "Read, mark up and organise PDF documents"; "fiypdf (preview)" in Settings, Apps; the PDF class is named "PDF document". After uninstalling with a window: "fiypdf has been removed. Your settings and list of recent documents are kept in C:\Users\…\AppData\Roaming\fiypdf. Delete that folder to remove them too." Inno Setup's own English pages say the rest.
 
 ### Short description
 
@@ -724,7 +726,7 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 
 ## 15. About screen
 
-**Product name:** Open-Source PDF Suite
+**Product name:** fiypdf, with "Version 0.1.0 (preview), build 1a2b3c4" below it.
 
 **Description:** A free, open-source, cross-platform application for working with PDF documents.
 

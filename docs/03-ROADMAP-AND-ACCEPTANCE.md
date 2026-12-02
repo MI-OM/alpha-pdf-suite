@@ -1,4 +1,4 @@
-# Open-Source PDF Suite — Roadmap and Milestones
+# fiypdf — Roadmap and Milestones
 
 **Planning horizon:** About 12 months to the v1 stable release. This depends on team capacity (not yet decided), the spike results, and scope. It is a planning estimate, not a delivery promise.
 

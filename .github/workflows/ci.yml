@@ -78,10 +78,10 @@ jobs:
         run: dotnet test --solution PdfSuite.slnx -c Release --no-build
         env:
           # Where Poppler was installed, its checks must run rather than skip.
-          PDF_SUITE_REQUIRE_POPPLER: ${{ runner.os == 'Linux' && '1' || '' }}
+          FIYPDF_REQUIRE_POPPLER: ${{ runner.os == 'Linux' && '1' || '' }}
           # OpenSSL signs the signature tests' documents: on Ubuntu's PATH, and in Git for Windows on
           # the Windows runner. macOS has LibreSSL instead, and the tests skip there.
-          PDF_SUITE_REQUIRE_OPENSSL: ${{ runner.os != 'macOS' && '1' || '' }}
+          FIYPDF_REQUIRE_OPENSSL: ${{ runner.os != 'macOS' && '1' || '' }}
 
       - name: Generate fixtures
         run: dotnet run --project tools/PdfSuite.FixtureGenerator -c Release --no-build

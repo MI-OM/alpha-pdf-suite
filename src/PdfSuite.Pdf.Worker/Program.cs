@@ -30,7 +30,7 @@ switch (args)
         return SelfTest(path);
 
     default:
-        Console.Error.WriteLine("Usage: PdfSuite.Pdf.Worker --serve [--test-commands] [--memory-limit <bytes>] | --self-test <file.pdf>");
+        Console.Error.WriteLine("Usage: fiypdf-engine --serve [--test-commands] [--memory-limit <bytes>] | --self-test <file.pdf>");
         return 2;
 }
 

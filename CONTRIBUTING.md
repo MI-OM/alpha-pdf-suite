@@ -2,7 +2,7 @@
 
 > **Outside contributions open once the maintainer publishes the conduct contact** (`CODE_OF_CONDUCT.md`). The licence (Apache-2.0) and the sign-off rule are settled (2026-11-11).
 
-Thank you for your interest in PDF Suite (a working name). It aims to be a PDF application people can trust: redaction that is verified, signature status that is honest, offline by default, and an accessible reader. Contributions are judged against that aim first, and feature count second (`docs/01-PRD-AND-ARCHITECTURE.md`, §1).
+Thank you for your interest in fiypdf. It aims to be a PDF application people can trust: redaction that is verified, signature status that is honest, offline by default, and an accessible reader. Contributions are judged against that aim first, and feature count second (`docs/01-PRD-AND-ARCHITECTURE.md`, §1).
 
 ## Before you start
 

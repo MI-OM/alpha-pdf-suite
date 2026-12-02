@@ -45,8 +45,8 @@ internal sealed class AboutDialog : Window
             : "local build";
 
         var content = new StackPanel { Margin = new Thickness(20) };
-        content.Children.Add(new TextBlock { Text = "Alpha PDF Suite (working name)", FontSize = 18, FontWeight = FontWeight.SemiBold });
-        content.Children.Add(Line($"Version {version}, {build}"));
+        content.Children.Add(new TextBlock { Text = Product.Name, FontSize = 18, FontWeight = FontWeight.SemiBold });
+        content.Children.Add(Line($"Version {version} (preview), {build}"));
         content.Children.Add(Line("A free, open-source application for working with PDF documents. It does not use the network or collect any data."));
         content.Children.Add(Line("Licensed under the Apache License 2.0. It includes PDFium, qpdf, Avalonia, SkiaSharp, HarfBuzz and .NET, each under its own licence."));
 

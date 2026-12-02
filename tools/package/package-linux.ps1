@@ -9,7 +9,7 @@
   MIT, plus statically linked musl, libfuse (LGPL-2.1), squashfuse, zstd and zlib
   (docs/licensing/dependency-inventory.md).
 
-  .deb: installs to /opt/pdf-suite with a pdf-suite command and a desktop entry. The package
+  .deb: installs to /opt/fiypdf with a fiypdf command and a desktop entry. The package
   declares the libraries the app loads at run time, so apt installs them on a minimal system, and
   the glibc version its files need, so apt refuses it on a system too old to run it.
   PowerShell 7 on Linux, with dpkg-deb.
@@ -70,7 +70,7 @@ function Set-Modes([string] $Root) {
     Invoke-Native find @($Root, '-type', 'd', '-exec', 'chmod', '0755', '{}', '+')
     Invoke-Native find @($Root, '-type', 'f', '-exec', 'chmod', '0644', '{}', '+')
     foreach ($file in Get-ChildItem $Root -Recurse -File) {
-        if ($file.Name -in 'PdfSuite.App', 'PdfSuite.Pdf.Worker', 'AppRun', $command) { Invoke-Native chmod @('0755', $file.FullName) }
+        if ($file.Name -in $PackageInfo.Engine, 'AppRun', $command) { Invoke-Native chmod @('0755', $file.FullName) }
     }
 }
 
@@ -80,11 +80,11 @@ $appLib = Join-Path $appDir "usr/lib/$command"
 New-Item -ItemType Directory -Force $appLib | Out-Null
 Copy-Item -Recurse (Join-Path $Layout '*') $appLib
 [System.IO.File]::WriteAllText((Join-Path $appDir "$command.desktop"), $desktopEntry)
-Write-PlaceholderIcon 256 (Join-Path $appDir "$command.png")
+Copy-BrandIcon 256 (Join-Path $appDir "$command.png")
 [System.IO.File]::WriteAllText((Join-Path $appDir 'AppRun'), @"
 #!/bin/sh
 here="`$(dirname "`$(readlink -f "`$0")")"
-exec "`$here/usr/lib/$command/PdfSuite.App" "`$@"
+exec "`$here/usr/lib/$command/$command" "`$@"
 "@)
 Set-Modes $appDir
 
@@ -108,9 +108,9 @@ $opt = Join-Path $root "opt/$command"
 New-Item -ItemType Directory -Force $opt, (Join-Path $root 'usr/bin'), (Join-Path $root 'usr/share/applications'), (Join-Path $root 'DEBIAN') | Out-Null
 Copy-Item -Recurse (Join-Path $Layout '*') $opt
 # A wrapper, not a symbolic link, so the app finds the worker and libraries next to its real path.
-[System.IO.File]::WriteAllText((Join-Path $root "usr/bin/$command"), "#!/bin/sh`nexec /opt/$command/PdfSuite.App `"`$@`"`n")
+[System.IO.File]::WriteAllText((Join-Path $root "usr/bin/$command"), "#!/bin/sh`nexec /opt/$command/$command `"`$@`"`n")
 [System.IO.File]::WriteAllText((Join-Path $root "usr/share/applications/$command.desktop"), $desktopEntry)
-Write-PlaceholderIcon 256 (Join-Path $root "usr/share/icons/hicolor/256x256/apps/$command.png")
+Copy-BrandIcon 256 (Join-Path $root "usr/share/icons/hicolor/256x256/apps/$command.png")
 Set-Modes $root
 
 # The newest glibc the files need becomes the libc6 version the package depends on, so apt refuses
@@ -135,16 +135,16 @@ if (-not $glibc) { throw "No file in $Layout needs a glibc version, so the libc6
 # fontconfig and FreeType (Skia), libstdc++, libgcc and zlib (qpdf), and GMP (qpdf's GnuTLS and Nettle).
 $installedKb = [math]::Ceiling((Get-FolderSize $root).Bytes / 1KB)
 $control = @"
-Package: $command-spike
+Package: $command
 Version: $Version
 Architecture: amd64
-Maintainer: PDF Suite spike <maintainers@pdfsuite.invalid>
+Maintainer: fiypdf <maintainers@fiypdf.invalid>
 Installed-Size: $installedKb
 Depends: libc6 (>= $($glibc.Version)), libgcc-s1, libstdc++6, zlib1g, libgmp10, libfreetype6, libicu78 | libicu76 | libicu74 | libicu72 | libicu70, libx11-6, libice6, libsm6, libfontconfig1
 Section: text
 Priority: optional
-Description: PDF Suite technical spike build
- A test build of PDF Suite from its technical spike. Not a usable application.
+Description: fiypdf preview build
+ A preview of fiypdf, for reading, marking up and organising PDF documents.
 "@
 [System.IO.File]::WriteAllText((Join-Path $root 'DEBIAN/control'), $control + "`n")
 

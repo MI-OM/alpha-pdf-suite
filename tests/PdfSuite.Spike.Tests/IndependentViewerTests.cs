@@ -12,7 +12,7 @@ namespace PdfSuite.Spike.Tests;
 /// independent viewer" (Milestone 2) and "Metadata edits ... are visible in an independent viewer"
 /// (Milestone 3). Poppler shares no code with PDFium or qpdf, so its pdftoppm and pdfinfo read the
 /// files this project writes as another application would.
-/// - CI installs Poppler on Ubuntu and sets PDF_SUITE_REQUIRE_POPPLER, so there a missing Poppler
+/// - CI installs Poppler on Ubuntu and sets FIYPDF_REQUIRE_POPPLER, so there a missing Poppler
 ///   fails the test instead of skipping it. Elsewhere it is skipped without Poppler.
 /// </summary>
 public sealed class IndependentViewerTests
@@ -161,9 +161,9 @@ public sealed class IndependentViewerTests
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(directory => Path.Combine(directory, file))
             .FirstOrDefault(File.Exists);
-        if (found is null && Environment.GetEnvironmentVariable("PDF_SUITE_REQUIRE_POPPLER") == "1")
+        if (found is null && Environment.GetEnvironmentVariable("FIYPDF_REQUIRE_POPPLER") == "1")
         {
-            Assert.Fail($"Poppler's {name} is required here (PDF_SUITE_REQUIRE_POPPLER=1) but is not on PATH.");
+            Assert.Fail($"Poppler's {name} is required here (FIYPDF_REQUIRE_POPPLER=1) but is not on PATH.");
         }
 
         Assert.SkipUnless(found is not null, $"Needs Poppler's {name} on PATH.");
@@ -188,7 +188,7 @@ public sealed class IndependentViewerTests
 
     private static string Temp(byte[] pdf)
     {
-        string directory = Path.Combine(Path.GetTempPath(), "pdf-suite-poppler-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(Path.GetTempPath(), "fiypdf-poppler-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "document.pdf");
         File.WriteAllBytes(path, pdf);

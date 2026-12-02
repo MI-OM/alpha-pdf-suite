@@ -8,7 +8,7 @@ namespace PdfSuite.Spike.Tests;
 /// </summary>
 public sealed class SafeFileTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("pdf-suite-safe-file-").FullName;
+    private readonly string _folder = Directory.CreateTempSubdirectory("fiypdf-safe-file-").FullName;
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 

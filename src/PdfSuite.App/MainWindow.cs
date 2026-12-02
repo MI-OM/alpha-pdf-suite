@@ -42,7 +42,8 @@ internal sealed partial class MainWindow : Window
     public MainWindow(AppOptions options)
     {
         _options = options;
-        Title = "PDF Suite (spike)";
+        Title = Product.Name;
+        Icon = Product.Icon;
         Width = 1000;
         Height = 800;
 
@@ -898,6 +899,14 @@ internal sealed partial class MainWindow : Window
             _ => null,
         };
         _announcement.Text = _message ?? alert ?? string.Empty;
+
+        // The document's name first, so it shows in the taskbar (docs/fiypdf-plan.md, section 2).
+        string title = session is null ? Product.Name : $"{_documentName} – {Product.Name}";
+        if (Title != title)
+        {
+            Title = title;
+        }
+
         string status = session is null
             ? "No document open."
             : $"{_documentName}{(HasUnsavedChanges ? " (edited, not saved)" : string.Empty)}   {PagesInView(session)}   {_view.Zoom:P0}";

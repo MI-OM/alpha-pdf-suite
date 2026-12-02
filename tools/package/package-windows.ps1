@@ -3,7 +3,7 @@
   Builds a signed MSIX from a published folder (spike S6).
 
 .DESCRIPTION
-  Writes the package manifest and placeholder logos, packs the folder with makeappx, and signs
+  Writes the package manifest and the fiypdf logos, packs the folder with makeappx, and signs
   the package with a test certificate.
 
   The test certificate is created in memory on every run and is never added to a certificate
@@ -13,7 +13,7 @@
   Works in Windows PowerShell 5.1 and PowerShell 7, on Windows with the Windows SDK.
 
 .EXAMPLE
-  powershell tools/package/package-windows.ps1 -Layout artifacts/package/win-x64-aot/app -Output artifacts/package/pdf-suite-win-x64.msix
+  powershell tools/package/package-windows.ps1 -Layout artifacts/package/win-x64-aot/app -Output artifacts/package/fiypdf-win-x64.msix
 #>
 param(
     [Parameter(Mandatory)] [string] $Layout,
@@ -38,9 +38,9 @@ if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
 New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
 Copy-Item -Recurse $Layout $staging
 
-Write-PlaceholderIcon 44 (Join-Path $staging 'Assets\Square44x44Logo.png')
-Write-PlaceholderIcon 150 (Join-Path $staging 'Assets\Square150x150Logo.png')
-Write-PlaceholderIcon 50 (Join-Path $staging 'Assets\StoreLogo.png')
+Copy-BrandIcon 44 (Join-Path $staging 'Assets\Square44x44Logo.png')
+Copy-BrandIcon 150 (Join-Path $staging 'Assets\Square150x150Logo.png')
+Copy-BrandIcon 50 (Join-Path $staging 'Assets\StoreLogo.png')
 
 # A full-trust desktop app. The execution alias lets the CI install job start the installed app
 # with arguments, under its package identity, as a user would from a terminal.
@@ -52,10 +52,10 @@ $manifest = @"
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap uap3 desktop rescap">
-  <Identity Name="PdfSuite.Spike" Publisher="$($PackageInfo.Publisher)" Version="$Version" ProcessorArchitecture="$Architecture" />
+  <Identity Name="$($PackageInfo.PackageName)" Publisher="$($PackageInfo.Publisher)" Version="$Version" ProcessorArchitecture="$Architecture" />
   <Properties>
     <DisplayName>$($PackageInfo.DisplayName)</DisplayName>
-    <PublisherDisplayName>PDF Suite spike</PublisherDisplayName>
+    <PublisherDisplayName>$($PackageInfo.PublisherDisplayName)</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -65,7 +65,7 @@ $manifest = @"
     <Resource Language="en-us" />
   </Resources>
   <Applications>
-    <Application Id="App" Executable="PdfSuite.App.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="App" Executable="$($PackageInfo.Command).exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="$($PackageInfo.DisplayName)" Description="$($PackageInfo.Description)"
                           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
@@ -79,7 +79,7 @@ $manifest = @"
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
-        <uap3:Extension Category="windows.appExecutionAlias" Executable="PdfSuite.App.exe" EntryPoint="Windows.FullTrustApplication">
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="$($PackageInfo.Command).exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="$($PackageInfo.Command).exe" />
           </uap3:AppExecutionAlias>

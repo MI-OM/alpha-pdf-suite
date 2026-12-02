@@ -12,13 +12,19 @@
 
   It worked on the CI runner at e598319, so a failure is now an error.
 
+  With -ProgId instead, it opens the file through that class, as the installer registers it
+  (docs/fiypdf-plan.md, section 4), after checking the class is listed for the file type.
+
 .EXAMPLE
-  pwsh tools/package/activate-for-file.ps1 -AppUserModelId 'PdfSuite.Spike_abc123!App' -File C:\docs\a.pdf
+  pwsh tools/package/activate-for-file.ps1 -AppUserModelId 'fiypdf.Preview_abc123!App' -File C:\docs\a.pdf
+  pwsh tools/package/activate-for-file.ps1 -ProgId 'fiypdf.pdf' -File C:\docs\a.pdf
 #>
 param(
-    [Parameter(Mandatory)] [string] $AppUserModelId,
+    [Parameter(Mandatory, ParameterSetName = 'Package')] [string] $AppUserModelId,
+    [Parameter(Mandatory, ParameterSetName = 'Class')] [string] $ProgId,
     [Parameter(Mandatory)] [string] $File,
-    [string] $Extension = '.pdf'
+    [string] $Extension = '.pdf',
+    [string] $ProcessName = 'fiypdf'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -75,19 +81,26 @@ public static class ShellOpen
 try {
     # The package's class for this file type: listed for the type, and naming this app.
     $progIds = (Get-Item "Registry::HKEY_CURRENT_USER\Software\Classes\$Extension\OpenWithProgids" -ErrorAction SilentlyContinue).Property
-    $progId = $progIds | Where-Object {
-        (Get-ItemProperty "Registry::HKEY_CURRENT_USER\Software\Classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $AppUserModelId
-    } | Select-Object -First 1
+    if ($PSCmdlet.ParameterSetName -eq 'Class') {
+        $progId = $progIds | Where-Object { $_ -eq $ProgId } | Select-Object -First 1
+        $wanted = $ProgId
+    }
+    else {
+        $progId = $progIds | Where-Object {
+            (Get-ItemProperty "Registry::HKEY_CURRENT_USER\Software\Classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $AppUserModelId
+        } | Select-Object -First 1
+        $wanted = $AppUserModelId
+    }
     if (-not $progId) {
-        "::error title=Opened through the PDF handler::No class for $Extension names $AppUserModelId under OpenWithProgids ($($progIds -join ', '))."
+        "::error title=Opened through the PDF handler::No class for $Extension names $wanted under OpenWithProgids ($($progIds -join ', '))."
         exit 1
     }
 
-    $before = @(Get-Process PdfSuite.App -ErrorAction SilentlyContinue | ForEach-Object Id)
+    $before = @(Get-Process $ProcessName -ErrorAction SilentlyContinue | ForEach-Object Id)
     [ShellOpen]::OpenWithClass((Resolve-Path $File).Path, $progId)
     Start-Sleep -Seconds 8
     $leaf = Split-Path $File -Leaf
-    $started = @(Get-CimInstance Win32_Process -Filter "Name = 'PdfSuite.App.exe'" | Where-Object { $before -notcontains $_.ProcessId })
+    $started = @(Get-CimInstance Win32_Process -Filter "Name = '$ProcessName.exe'" | Where-Object { $before -notcontains $_.ProcessId })
     $match = $started | Where-Object { $_.CommandLine -like "*$leaf*" } | Select-Object -First 1
     if ($match) {
         "::notice title=Opened through the PDF handler::Through $progId, the app started with $leaf as its argument."

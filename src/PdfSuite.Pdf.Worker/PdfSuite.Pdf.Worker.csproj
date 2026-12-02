@@ -2,8 +2,12 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- fiypdf-engine.exe, so Task Manager shows where the process comes from (decisions for review, Q46). -->
+    <AssemblyName>fiypdf-engine</AssemblyName>
+    <RootNamespace>PdfSuite.Pdf.Worker</RootNamespace>
     <!-- Windows shows this as the file description, for example in Task Manager. -->
-    <AssemblyTitle>Alpha PDF Suite document engine</AssemblyTitle>
+    <AssemblyTitle>fiypdf document engine</AssemblyTitle>
+    <ApplicationIcon>..\..\assets\brand\fiypdf.ico</ApplicationIcon>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

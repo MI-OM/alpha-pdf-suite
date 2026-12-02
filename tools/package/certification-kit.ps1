@@ -12,7 +12,7 @@
   Needs an administrator, and the package's certificate trusted, as on the CI runner.
 
 .EXAMPLE
-  pwsh tools/package/certification-kit.ps1 -Package packages/pdf-suite-win-x64.msix
+  pwsh tools/package/certification-kit.ps1 -Package packages/fiypdf-win-x64.msix
 #>
 param(
     [Parameter(Mandatory)] [string] $Package,
