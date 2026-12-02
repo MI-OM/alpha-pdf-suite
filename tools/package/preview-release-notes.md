@@ -26,6 +26,8 @@ Read and search PDFs, which open fitted to the window; **replace text** (Ctrl+H)
 ## New in this preview
 
 - **Edit Text** (Edit › Edit Text…, Ctrl+E, or right-click): change the selected text in place.
+- **Page numbers, headers, footers and watermarks** (Pages menu).
+- **Images**: make a PDF of photos or scans (Pages › Create PDF from Images…, or just open an image); drop PDFs or images on the Pages panel to insert them.
 - **Find and Replace** (Edit › Replace…, Ctrl+H): Replace and Replace All, in the document's own fonts where they have the letters; the rest of the line moves to fit, and nothing else on the page moves.
 - **Forms**: fill in text fields, check boxes, radio buttons and lists from the Form panel, or click a field on the page. Form fields are now shown and printed; before, filled-in forms looked empty.
 - **Redaction** (Protect › Mark for Redaction, Apply Redactions…): mark text, areas or search results, then remove what is under them for good; fiypdf checks the file afterwards.

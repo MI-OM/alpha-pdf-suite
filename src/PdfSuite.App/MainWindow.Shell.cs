@@ -98,7 +98,28 @@ internal sealed partial class MainWindow
         });
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
-            foreach (string path in LocalFiles(e))
+            List<string> paths = LocalFiles(e);
+
+            // On the Pages panel, files go into the document (Q63).
+            if (_view.Session is not null && _sidebar.IsVisible && _sidebar.SelectedIndex == 0
+                && e.Source is Visual source && (source == _pages || _pages.IsVisualAncestorOf(source)))
+            {
+                if (await ReadPathsAsync(paths) is { } read)
+                {
+                    await InsertFilesAsync(read);
+                }
+
+                return;
+            }
+
+            // Images dropped anywhere else become a new PDF; PDFs open.
+            List<string> images = [.. paths.Where(ImageLoader.IsImageName)];
+            if (images.Count > 0 && await ReadPathsAsync(images) is { } pictures)
+            {
+                await OpenImagesAsPdfAsync(pictures);
+            }
+
+            foreach (string path in paths.Where(p => !ImageLoader.IsImageName(p)))
             {
                 await OpenFileAsync(path);
             }

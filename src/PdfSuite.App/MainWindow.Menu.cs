@@ -87,7 +87,8 @@ internal sealed partial class MainWindow
             new Separator(),
             Item("_Extract Pages…", ExtractPagesAsync, null, Open),
             Item("_Split PDF…", SplitDocumentAsync, null, Open),
-            Item("_Merge PDFs…", MergeFilesAsync));
+            Item("_Merge PDFs…", MergeFilesAsync),
+            Item("Create PDF from _Images…", CreatePdfFromImagesAsync));
 
         MenuItem protect = Top("Pro_tect",
             Item("_Fill In Form…", ShowFormAsync, null, Open),

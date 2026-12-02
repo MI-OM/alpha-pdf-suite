@@ -240,30 +240,57 @@ internal sealed partial class MainWindow
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Insert pages from",
-            AllowMultiple = false,
-            FileTypeFilter = [PdfFiles],
+            AllowMultiple = true,
+            FileTypeFilter = [PdfAndImageFiles, PdfFiles, ImageLoader.ImageFiles],
         });
-        if (files.Count == 0)
+        if (files.Count > 0 && await ReadFilesAsync(files) is { } read)
+        {
+            await InsertFilesAsync(read);
+        }
+    }
+
+    private static readonly FilePickerFileType PdfAndImageFiles = new("PDFs and images")
+    {
+        Patterns = ["*.pdf", .. ImageLoader.ImageFiles.Patterns!],
+        MimeTypes = ["application/pdf", .. ImageLoader.ImageFiles.MimeTypes!],
+        AppleUniformTypeIdentifiers = ["com.adobe.pdf", "public.image"],
+    };
+
+    /// <summary>
+    /// Inserts after the selected pages (or the page in view) either one PDF's pages or one page for
+    /// each image (Q63); from Insert Pages… or files dropped on the Pages panel.
+    /// </summary>
+    private async Task InsertFilesAsync(IReadOnlyList<(string Name, byte[] Data)> files)
+    {
+        if (_view.Session is null || files.Count == 0)
         {
             return;
         }
 
-        byte[] other;
-        try
+        bool images = files.All(f => ImageLoader.IsImageName(f.Name));
+        if (!images && files.Count > 1)
         {
-            await using Stream stream = await files[0].OpenReadAsync();
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            other = buffer.ToArray();
+            ShowBriefly("Insert one PDF at a time, or one or more images.");
+            return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+        string what = images ? (files.Count == 1 ? files[0].Name : $"{files.Count} images") : files[0].Name;
+        byte[]? other = images ? await ImagesToPdfAsync(files) : files[0].Data;
+        if (other is not null)
         {
-            ShowBriefly("We couldn't open this PDF. The file may be damaged, unsupported, or inaccessible.");
+            await InsertDocumentAsync(other, files[0].Name, what);
+        }
+    }
+
+    private async Task InsertDocumentAsync(byte[] other, string name, string what)
+    {
+        if (_view.Session is not DocumentSession session)
+        {
             return;
         }
 
         // Its page count, and its password if it needs one: a short-lived session finds out, as opening it would.
-        var (found, problem) = await ProbeAsync(other, files[0].Name);
+        var (found, problem) = await ProbeAsync(other, name);
         if (found is not var (otherCount, otherPassword))
         {
             if (problem is not null)
@@ -283,7 +310,7 @@ internal sealed partial class MainWindow
             .. Enumerable.Range(after + 1, count - after - 1).Select(i => new PageSpec(0, i)),
         ];
         await EditAsync(pages, [.. Enumerable.Range(after + 1, otherCount)],
-            $"Inserted {otherCount} {(otherCount == 1 ? "page" : "pages")} from {files[0].Name}.",
+            $"Inserted {otherCount} {(otherCount == 1 ? "page" : "pages")} from {what}.",
             [new PageSource(other, otherPassword)]);
     }
 

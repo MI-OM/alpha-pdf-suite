@@ -944,6 +944,35 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.Detach, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>A PDF of one page for each image (Q63).</summary>
+    public async Task<byte[]> ImagesToPdfAsync(IReadOnlyList<ImageInput> images, CancellationToken cancellationToken = default)
+    {
+        // [int32 n] then each image's fixed fields followed by its bytes.
+        long total = images.Sum(i => (long)i.Data.Length);
+        byte[] payload = new byte[4 + (images.Count * 28) + total];
+        new PayloadWriter(payload).WriteInt32(images.Count);
+        int at = 4;
+        foreach (ImageInput image in images)
+        {
+            var fields = new PayloadWriter(payload.AsSpan(at, 28));
+            fields.WriteInt32((int)image.Encoding);
+            fields.WriteInt32(image.Width);
+            fields.WriteInt32(image.Height);
+            fields.WriteDouble(image.Dpi);
+            fields.WriteInt32(image.QuarterTurns);
+            fields.WriteInt32(image.Data.Length);
+            at += 28;
+            image.Data.CopyTo(payload.AsSpan(at));
+            at += image.Data.Length;
+        }
+
+        TimeSpan timeout = TimeSpan.FromSeconds(60 + (total / (4 * 1024 * 1024)));
+        using Message response = await RequestAsync(MessageKind.ImagesToPdf, payload, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.Transformed);
+        return response.Payload.ToArray();
+    }
+
     /// <summary>The document with a header and footer on every page (Q62).</summary>
     public async Task<byte[]> AddHeaderFooterAsync(int documentId, HeaderFooter spec, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

@@ -268,6 +268,13 @@ internal sealed partial class MainWindow : Window
             return false;
         }
 
+        // An image becomes a new PDF of one page, not saved anywhere yet (Q63).
+        if (ImageLoader.IsImageName(path) && !data.AsSpan().StartsWith("%PDF"u8))
+        {
+            await OpenImagesAsPdfAsync([(Path.GetFileName(path), data)]);
+            return _view.Session is not null;
+        }
+
         bool opened = await OpenAsync(data, Path.GetFileName(path), path);
 
         // Smoke tests and benchmarks leave the list alone, as does a reader who turned it off.
@@ -316,6 +323,9 @@ internal sealed partial class MainWindow : Window
                     MimeTypes = ["application/pdf"],
                     AppleUniformTypeIdentifiers = ["com.adobe.pdf"],
                 },
+
+                // An image opens as a new PDF of one page (Q63).
+                ImageLoader.ImageFiles,
             ],
         });
 

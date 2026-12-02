@@ -523,6 +523,19 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "These characters can't be drawn in Helvetica: 第. Remove them to add the text." / "Added page numbers to 3 pages. Ctrl+Z undoes it." / "Added the header and footer to 3 pages. Ctrl+Z undoes it." / "Added the watermark “CONFIDENTIAL” to 3 pages. Ctrl+Z undoes it." / "We couldn't add page numbers." / "We couldn't add the watermark." / "This document's permissions do not allow changing it."
 
+## 5v. Images into PDFs (as built 2026-12-02, for review; decisions for review, Q63)
+
+**Where:** Pages, Create PDF from Images… (picker "Create a PDF from images", images only); Insert Pages… (picker "Insert pages from", PDFs and images); Open PDF… also lists "Images"; files dropped on the Pages panel are inserted; images dropped elsewhere make a new PDF.
+
+**Messages:**
+- Made a PDF of 3 images, one to a page. Save a copy to keep it.
+- Inserted 3 pages from 3 images.
+- Insert one PDF at a time, or one or more images.
+- We couldn't read the image “scan.heic”. It may be damaged, too large, or of a kind fiypdf does not read.
+- These images are too large to put in one PDF here (over 256 MB). Try fewer at a time.
+- We couldn't make a PDF of these images.
+- We couldn't read “photo.jpg”.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

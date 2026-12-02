@@ -154,6 +154,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.AddPageMarks:
                     AddPageMarks(request);
                     break;
+                case MessageKind.ImagesToPdf:
+                    ImagesToPdf(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -739,6 +742,31 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 n] then per image [int32 encoding][int32 width][int32 height][double dpi]
+    // [int32 quarter turns][int32 length][bytes]. Response: Transformed, a PDF of one page per image.
+    // A JPEG's header is read here, in the worker, and checked against what the app said (Q63).
+    private void ImagesToPdf(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int count = reader.ReadInt32();
+        if (count is < 1 or > 10_000)
+        {
+            throw new ArgumentException("Too many images.");
+        }
+
+        var images = new List<ImageInput>(count);
+        for (int i = 0; i < count; i++)
+        {
+            var encoding = (ImageEncoding)reader.ReadInt32();
+            int width = reader.ReadInt32(), height = reader.ReadInt32();
+            double dpi = reader.ReadDouble();
+            int turns = reader.ReadInt32();
+            images.Add(new ImageInput(reader.ReadBytes(reader.ReadInt32()).ToArray(), encoding, width, height, dpi, turns));
+        }
+
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, QpdfImages.Build(images));
     }
 
     private static byte[] Counts(HiddenFindings found)
