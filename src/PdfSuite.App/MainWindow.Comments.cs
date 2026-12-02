@@ -26,65 +26,6 @@ internal sealed partial class MainWindow
 
     private bool CommentsShown => _sidebar.IsVisible && _sidebar.SelectedIndex == CommentsTab;
 
-    /// <summary>The edit bar's comment tools.</summary>
-    private IReadOnlyList<Control> BuildAnnotateTools()
-    {
-        Button highlight = EditButton("Highlight", "Highlight the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.Highlight));
-        Button underline = EditButton("Underline", "Underline the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.Underline));
-        Button strike = EditButton("Strikethrough", "Strike through the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.StrikeOut));
-        Button note = EditButton("Add Note…", "Add a note beside the selected text, or on the page in view", AddNoteAsync);
-        highlight.Margin = new Avalonia.Thickness(12, 0, 0, 0);
-        return [highlight, underline, strike, note, BuildDrawingTools(), BuildColourChoice()];
-    }
-
-    /// <summary>The colour of new comments: named entries with a swatch beside each name (Q22).</summary>
-    private ComboBox BuildColourChoice()
-    {
-        var choice = new ComboBox
-        {
-            ItemsSource = CommentColour.All,
-            SelectedIndex = 0,
-            Margin = new Avalonia.Thickness(4, 0, 0, 0),
-            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<CommentColour>((colour, _) =>
-            {
-                var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
-                if (colour?.Swatch is AnnotationColor c)
-                {
-                    row.Children.Add(new Border
-                    {
-                        Width = 12,
-                        Height = 12,
-                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                        Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb((byte)(c.R * 255), (byte)(c.G * 255), (byte)(c.B * 255))),
-                        BorderThickness = new Avalonia.Thickness(1),
-                    }.UseBrush(Border.BorderBrushProperty, Appearance.ControlBorder));
-                }
-
-                row.Children.Add(new TextBlock { Text = colour?.Name ?? string.Empty, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
-                return row;
-            }),
-        };
-        Avalonia.Automation.AutomationProperties.SetName(choice, "Comment colour");
-        ToolTip.SetTip(choice, "The colour of new highlights, underlines, strikethroughs, notes and drawings");
-
-        // Items are named by their colour for screen readers, not by the template's swatch.
-        choice.ContainerPrepared += (_, e) =>
-        {
-            if (e.Container.DataContext is CommentColour colour)
-            {
-                Avalonia.Automation.AutomationProperties.SetName(e.Container, colour.Name);
-            }
-        };
-        choice.SelectionChanged += (_, _) =>
-        {
-            if (choice.SelectedItem is CommentColour colour)
-            {
-                _commentColour = colour;
-            }
-        };
-        return choice;
-    }
-
     /// <summary>The Comments tab's own tools. They act on the comment selected in the list.</summary>
     private IReadOnlyList<Control> BuildCommentTools()
     {
@@ -314,5 +255,7 @@ internal sealed partial class MainWindow
         {
             _ = LoadCommentsAsync(session);
         }
+
+        UpdateRail();
     }
 }

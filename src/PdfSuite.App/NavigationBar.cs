@@ -5,54 +5,86 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace PdfSuite.App;
 
 /// <summary>
-/// Page and zoom controls for the reader toolbar (docs/04-UI-COPY-AND-PRODUCT-RULES.md §4): previous
-/// and next page, the current page out of the total, zoom out and in, and the View menu's Fit Width,
-/// Fit Page and Actual Size. Typing a page number and pressing Enter goes to it; Ctrl+G focuses it.
+/// Page and zoom controls at the right of the command bar (docs/04-UI-COPY-AND-PRODUCT-RULES.md §4;
+/// docs/fiypdf-plan.md §3): previous and next page, the current page out of the total, zoom out and
+/// in, and the zoom, whose menu has Fit Width, Fit Page, Actual Size and set percentages. Typing a
+/// page number and pressing Enter goes to it; Ctrl+G focuses it.
 /// </summary>
-internal sealed class NavigationBar : DockPanel
+internal sealed class NavigationBar : StackPanel
 {
+    private static readonly double[] Zooms = [0.5, 0.75, 1, 1.25, 1.5, 2, 4];
+
     private readonly DocumentView _view;
     private readonly Button _previous;
     private readonly Button _next;
     private readonly TextBox _page;
     private readonly TextBlock _total;
+    private readonly Button _zoom;
+    private readonly TextBlock _zoomText;
     private readonly Control[] _documentControls;
+    private readonly Button _zoomOut;
+    private readonly Button _zoomIn;
 
     public NavigationBar(DocumentView view)
     {
         _view = view;
-        Margin = new Thickness(8, 0, 8, 6);
+        Orientation = Orientation.Horizontal;
+        Spacing = 2;
 
-        _previous = Button("Previous", "Go to the previous page", "Previous page", () => GoTo(_view.CurrentPage - 1));
-        _page = new TextBox { Width = 64, HorizontalContentAlignment = HorizontalAlignment.Right, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        _previous = Command("Previous page", FluentIcons.ChevronLeft, "Go to the previous page", () => GoTo(_view.CurrentPage - 1));
+        _page = new TextBox { Width = 52, MinHeight = 30, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         AutomationProperties.SetName(_page, "Current page");
-        ToolTip.SetTip(_page, "Type a page number, then press Enter");
+        ToolTip.SetTip(_page, $"Type a page number, then press Enter ({Shortcuts.Label("G")})");
         _page.AddHandler(KeyDownEvent, OnPageKeyDown, RoutingStrategies.Tunnel);
         _page.LostFocus += (_, _) => Update();
-        _total = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 8, 0) };
-        _next = Button("Next", "Go to the next page", "Next page", () => GoTo(LastInView() + 1));
+        _total = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
+        _total.UseBrush(TextBlock.ForegroundProperty, Appearance.TextSecondary);
+        _next = Command("Next page", FluentIcons.ChevronRight, "Go to the next page", () => GoTo(LastInView() + 1));
 
-        Button zoomOut = Button("−", "Zoom out", "Zoom out", () => _view.SetZoom(_view.Zoom * 0.8), 16);
-        Button zoomIn = Button("+", "Zoom in", "Zoom in", () => _view.SetZoom(_view.Zoom * 1.25));
-        Button fitWidth = Button("Fit Width", $"Fit the page to the window's width ({Shortcuts.Label("2")})", "Fit Width", _view.FitWidth, 8);
-        Button fitPage = Button("Fit Page", $"Fit the whole page in the window ({Shortcuts.Label("0")})", "Fit Page", _view.FitPage);
-        Button actualSize = Button("Actual Size", $"Show the page at its actual size ({Shortcuts.Label("1")})", "Actual Size", () => _view.SetZoom(1));
+        Button zoomOut = _zoomOut = Command("Zoom out", FluentIcons.ZoomOut, $"Zoom out ({Shortcuts.Label("−")})", () => _view.SetZoom(_view.Zoom * 0.8));
+        zoomOut.Margin = new Thickness(8, 0, 0, 0);
+        Button zoomIn = _zoomIn = Command("Zoom in", FluentIcons.ZoomIn, $"Zoom in ({Shortcuts.Label("+")})", () => _view.SetZoom(_view.Zoom * 1.25));
 
-        _documentControls = [_previous, _page, _next, zoomOut, zoomIn, fitWidth, fitPage, actualSize];
-        foreach (Control control in new Control[] { _previous, _page, _total, _next, zoomOut, zoomIn, fitWidth, fitPage, actualSize })
+        // The zoom in use, with a menu of fits and percentages.
+        _zoomText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 44, TextAlignment = Avalonia.Media.TextAlignment.Right };
+        _zoom = new Button
         {
-            SetDock(control, Dock.Left);
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _zoomText, Ui.Icon(FluentIcons.ChevronDown, 12) } },
+            MinHeight = 30,
+            VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(8, 2),
+        };
+        AutomationProperties.SetName(_zoom, "Zoom");
+        ToolTip.SetTip(_zoom, "Choose a zoom, or fit the page to the window");
+        var menu = new MenuFlyout();
+        var items = new List<Control>
+        {
+            MenuItem("Fit Width", Shortcuts.Gesture(Key.D2), _view.FitWidth),
+            MenuItem("Fit Page", Shortcuts.Gesture(Key.D0), _view.FitPage),
+            MenuItem("Actual Size", Shortcuts.Gesture(Key.D1), () => _view.SetZoom(1)),
+            new Separator(),
+        };
+        items.AddRange(Zooms.Select(z => MenuItem(string.Create(CultureInfo.CurrentCulture, $"{z:P0}"), null, () => _view.SetZoom(z))));
+        menu.ItemsSource = items;
+        _zoom.Flyout = menu;
+
+        _documentControls = [_previous, _page, _next, zoomOut, _zoom, zoomIn];
+        foreach (Control control in new Control[] { _previous, _page, _total, _next, zoomOut, _zoom, zoomIn })
+        {
             Children.Add(control);
         }
 
-        Children.Add(new Panel());
         _view.StatusChanged += Update;
         Update();
     }
+
+    /// <summary>The controls that step aside in a narrow window: the zoom menu and View, Zoom In and Out keep them.</summary>
+    public Control[] Collapsible => [_zoomOut, _zoomIn];
 
     /// <summary>Puts the cursor in the page number box, with the number selected.</summary>
     public void FocusPageNumber()
@@ -61,13 +93,19 @@ internal sealed class NavigationBar : DockPanel
         _page.SelectAll();
     }
 
-    private static Button Button(string content, string tip, string name, Action click, double leftMargin = 4)
+    private static Button Command(string name, string icon, string tip, Action click)
     {
-        var button = new Button { Content = content, Margin = new Thickness(leftMargin, 0, 0, 0), MinWidth = 32, HorizontalContentAlignment = HorizontalAlignment.Center };
-        ToolTip.SetTip(button, tip);
-        AutomationProperties.SetName(button, name);
+        Button button = new Button().WithIcon(name, icon, tip);
+        Ui.ShowLabel(button, false);
         button.Click += (_, _) => click();
         return button;
+    }
+
+    private static MenuItem MenuItem(string header, KeyGesture? gesture, Action click)
+    {
+        var item = new MenuItem { Header = header, InputGesture = gesture };
+        item.Click += (_, _) => click();
+        return item;
     }
 
     private void GoTo(int pageIndex)
@@ -109,7 +147,25 @@ internal sealed class NavigationBar : DockPanel
             control.IsEnabled = count > 0;
         }
 
-        _total.Text = count > 0 ? string.Create(CultureInfo.CurrentCulture, $"of {count:N0}") : string.Empty;
+        string total = count > 0 ? string.Create(CultureInfo.CurrentCulture, $"of {count:N0}") : string.Empty;
+        string zoom = count > 0 ? string.Create(CultureInfo.CurrentCulture, $"{_view.Zoom:P0}") : "—";
+        if (_total.Text != total || _zoomText.Text != zoom)
+        {
+            _total.Text = total;
+            _zoomText.Text = zoom;
+
+            // A text's new width is measured, but the rows holding it keep their first layout, cutting
+            // it off (Avalonia 12.1.4; finding 60). Asking them to lay out again fixes that.
+            for (Visual? row = this; row is Layoutable layoutable; row = row.GetVisualParent())
+            {
+                layoutable.InvalidateMeasure();
+                if (row is CommandBar)
+                {
+                    break;
+                }
+            }
+        }
+        AutomationProperties.SetName(_zoom, count > 0 ? string.Create(CultureInfo.CurrentCulture, $"Zoom, {_view.Zoom:P0}") : "Zoom");
 
         // Not while someone is typing a page number.
         if (force || !_page.IsFocused)

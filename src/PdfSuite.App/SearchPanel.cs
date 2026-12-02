@@ -23,48 +23,49 @@ internal sealed class SearchPanel : Border
 
     public SearchPanel()
     {
-        Padding = new Thickness(8, 4);
-        BorderThickness = new Thickness(0, 1, 0, 1);
+        // A card floating over the top right of the document (docs/fiypdf-plan.md §3; Q50).
+        Padding = new Thickness(10, 8);
+        CornerRadius = new CornerRadius(8);
+        BorderThickness = new Thickness(1);
+        MaxWidth = 560;
+        BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 4, Blur = 16, Color = Color.FromArgb(0x33, 0, 0, 0) });
+        this.UseBrush(BackgroundProperty, Appearance.Surface);
         this.UseBrush(BorderBrushProperty, Appearance.Stroke);
         AutomationProperties.SetName(this, "Find in document");
 
-        var heading = new TextBlock { Text = "Find in document", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-        _query = new TextBox { Width = 260, PlaceholderText = "Enter a word or phrase", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetLabeledBy(_query, heading);
+        var heading = new TextBlock { Text = "Find in document", IsVisible = false };
+        _query = new TextBox { Width = 240, PlaceholderText = "Find in document", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_query, "Find in document");
         _query.TextChanged += (_, _) => QueryChanged?.Invoke();
 
         // Tunnelling, so Enter and Escape are seen before the text box acts on them.
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
-        var previous = new Button { Content = "Previous match", Margin = new Thickness(8, 0, 0, 0) };
+        Button previous = new Button { Margin = new Thickness(4, 0, 0, 0) }.WithIcon("Previous match", FluentIcons.ChevronLeft, "Previous match (Shift+Enter or Shift+F3)");
+        Ui.ShowLabel(previous, false);
         previous.Click += (_, _) => FindRequested?.Invoke(false);
-        var next = new Button { Content = "Next match", Margin = new Thickness(4, 0, 0, 0) };
+        Button next = new Button().WithIcon("Next match", FluentIcons.ChevronRight, "Next match (Enter or F3)");
+        Ui.ShowLabel(next, false);
         next.Click += (_, _) => FindRequested?.Invoke(true);
 
-        _matchCase = new CheckBox { Content = "Match case", Margin = new Thickness(12, 0, 0, 0) };
+        _matchCase = new CheckBox { Content = "Match case" };
         _matchCase.IsCheckedChanged += (_, _) => OptionsChanged?.Invoke();
-        _wholeWords = new CheckBox { Content = "Whole words", Margin = new Thickness(8, 0, 0, 0) };
+        _wholeWords = new CheckBox { Content = "Whole words", Margin = new Thickness(16, 0, 0, 0) };
         _wholeWords.IsCheckedChanged += (_, _) => OptionsChanged?.Invoke();
 
-        var close = new Button { Content = "Close", Margin = new Thickness(8, 0, 0, 0) };
-        ToolTip.SetTip(close, "Close the search bar");
+        Button close = new Button().WithIcon("Close", FluentIcons.Dismiss, "Close find (Escape)");
+        Ui.ShowLabel(close, false);
         close.Click += (_, _) => CloseRequested?.Invoke();
 
         // Announced by screen readers when it changes, so match counts are heard without moving focus.
-        _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        _status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12 };
+        _status.UseBrush(TextBlock.ForegroundProperty, Appearance.TextSecondary);
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        var row = new DockPanel();
-        foreach (Control control in new Control[] { heading, _query, previous, next, _matchCase, _wholeWords })
-        {
-            DockPanel.SetDock(control, Dock.Left);
-            row.Children.Add(control);
-        }
-
-        DockPanel.SetDock(close, Dock.Right);
-        row.Children.Add(close);
-        row.Children.Add(_status);
-        Child = row;
+        // The query and its buttons, then the options, then the match count.
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { heading, _query, previous, next, close } };
+        var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 6, 0, 0), Children = { _matchCase, _wholeWords } };
+        Child = new StackPanel { Children = { row, options, _status } };
     }
 
     /// <summary>Raised to find the next match (true) or the previous one (false).</summary>

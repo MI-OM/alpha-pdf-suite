@@ -4,7 +4,9 @@ Status: **approved by the maintainer on 2026-12-01** ("Approve all": A1 to A8). 
 the name, the icon and the installer ([decisions-for-review.md](decisions-for-review.md), Q46 to
 Q48), published as the pre-release "fiypdf 0.1.0 preview 1". Phase 2 is built: light, dark and
 "Use Windows setting", contrast themes, Mica and the font (Q49); the icons are added, and are put
-to use with the command bar in phase 3. Phases 3 to 5 follow.
+to use with the command bar in phase 3. Phase 3 is built: menus, tabs, the command bar with its
+tool sets, the panel rail and the floating find box (Q50), with the menus kept under Windows' own
+title bar, as section 7 allowed. Phases 4 and 5 follow.
 
 The plan has three parts:
 

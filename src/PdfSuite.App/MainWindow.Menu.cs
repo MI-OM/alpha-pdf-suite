@@ -64,26 +64,31 @@ internal sealed partial class MainWindow
             Item("_Full Screen", Run(ToggleFullScreen), new KeyGesture(Key.F11), Open),
             new Separator(),
             Item("_Go to Page…", Run(_navigation.FocusPageNumber), Shortcuts.Gesture(Key.G), Open),
-            Item("_Sidebar", Run(ToggleSidebar)),
+            Item("Pa_nels", Run(ToggleSidebar)),
             new Separator(),
             Item("_Next Document", Run(() => CycleTabs(1)), new KeyGesture(Key.Tab, KeyModifiers.Control), () => _tabs.Count > 1),
             Item("P_revious Document", Run(() => CycleTabs(-1)), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), () => _tabs.Count > 1));
 
-        MenuItem document = Top("_Document",
+        // Pages and Protect, as the command bar's tool sets (Q50).
+        MenuItem pages = Top("_Pages",
             Item("Rotate _Left", () => RotateAsync(-1), null, Open),
             Item("Rotate _Right", () => RotateAsync(1), null, Open),
-            Item("_Delete Page", DeletePagesAsync, null, Open),
-            Item("D_uplicate Pages", DuplicatePagesAsync, null, Open),
-            Item("Insert _Blank Page", InsertBlankPageAsync, null, Open),
+            new Separator(),
             Item("_Insert Pages…", InsertPagesAsync, null, Open),
+            Item("Insert _Blank Page", InsertBlankPageAsync, null, Open),
+            Item("D_uplicate Pages", DuplicatePagesAsync, null, Open),
+            Item("_Delete Page", DeletePagesAsync, null, Open),
+            new Separator(),
             Item("_Extract Pages…", ExtractPagesAsync, null, Open),
             Item("_Split PDF…", SplitDocumentAsync, null, Open),
-            new Separator(),
-            Item("_Merge PDFs…", MergeFilesAsync),
-            Item("Edit _Details…", EditDetailsFromMenuAsync, null, Open),
-            Item("Attac_hments…", ShowAttachmentsAsync, null, Open),
+            Item("_Merge PDFs…", MergeFilesAsync));
+
+        MenuItem protect = Top("Pro_tect",
             Item("Si_gnatures…", ShowSignaturesAsync, null, Open),
             Item("Remo_ve Hidden Information…", RemoveHiddenInformationAsync, null, Open),
+            Item("Attac_hments…", ShowAttachmentsAsync, null, Open),
+            new Separator(),
+            Item("Edit _Details…", EditDetailsFromMenuAsync, null, Open),
             Item("Document _Properties", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open));
 
         MenuItem annotate = Top("_Annotate",
@@ -112,7 +117,7 @@ internal sealed partial class MainWindow
             new Separator(),
             Item("_About", ShowAboutAsync));
 
-        return new Menu { ItemsSource = new[] { file, edit, view, document, annotate, help } };
+        return new Menu { ItemsSource = new[] { file, edit, view, annotate, pages, protect, help } };
     }
 
     // View, Page Layout (Q40): one page to a row, two, or two after a cover page; the one in use is checked.
@@ -128,24 +133,18 @@ internal sealed partial class MainWindow
         for (int i = 0; i < items.Count; i++)
         {
             PageArrangement arrangement = choices[i].Arrangement;
-            items[i].Click += (_, _) =>
-            {
-                _view.Arrangement = arrangement;
-                for (int j = 0; j < items.Count; j++)
-                {
-                    items[j].IsChecked = choices[j].Arrangement == arrangement;
-                }
-
-                ShowBriefly(arrangement switch
-                {
-                    PageArrangement.TwoPages => "Showing two pages side by side.",
-                    PageArrangement.TwoPagesWithCover => "Showing two pages side by side, the first page alone as a cover.",
-                    _ => "Showing one page at a time.",
-                });
-            };
+            items[i].Click += (_, _) => SetArrangement(arrangement);
         }
 
+        // Checked as it opens: the command bar's Page Layout button changes it too.
         var menu = new MenuItem { Header = "Page _Layout", ItemsSource = items };
+        menu.SubmenuOpened += (_, _) =>
+        {
+            for (int j = 0; j < items.Count; j++)
+            {
+                items[j].IsChecked = _view.Arrangement == choices[j].Arrangement;
+            }
+        };
         _menuStates.Add((menu, enabled));
         return menu;
     }

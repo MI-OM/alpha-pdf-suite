@@ -57,25 +57,23 @@ internal sealed partial class MainWindow : Window
             }
         };
         UpdateBackdrop();
-        Width = 1000;
-        Height = 800;
+
+        // Room for the command bar's labels; smaller on a smaller screen (docs/fiypdf-plan.md §3).
+        Width = 1200;
+        Height = 860;
+        MinWidth = 640;
+        MinHeight = 480;
+        if (Screens.Primary is { } screen)
+        {
+            Size area = screen.WorkingArea.Size.ToSize(screen.Scaling);
+            Width = Math.Min(Width, area.Width * 0.92);
+            Height = Math.Min(Height, area.Height * 0.92);
+        }
 
         _view = new DocumentView { TileSize = options.TileSize, ReadingElementsEnabled = !options.NoReadingElements };
         _view.UseBrush(DocumentView.CanvasBrushProperty, Appearance.Canvas);
         _view.StatusChanged += QueueStatus;
 
-        // The toolbar keeps the most-used commands; every command is in the menu bar (Q26).
-        var open = new Button { Content = "Open PDF…" };
-        ToolTip.SetTip(open, $"Open a PDF from your device ({Shortcuts.Label("O")})");
-        open.Click += async (_, _) => await PickAndOpenAsync();
-        var print = new Button { Content = "Print…" };
-        ToolTip.SetTip(print, $"Print this document ({Shortcuts.Label("P")})");
-        print.Click += async (_, _) => await PrintAsync();
-        var search = new Button { Content = "Search" };
-        ToolTip.SetTip(search, $"Search this document ({Shortcuts.Label("F")})");
-        search.Click += (_, _) => OpenSearch();
-        var sidebar = new Button { Content = "Sidebar" };
-        ToolTip.SetTip(sidebar, "Show or hide the document sidebar");
         // A status bar along the bottom, with the window's full width: in the toolbar, messages were cut
         // off. Messages are a live region, so screen readers announce them (decisions for review, Q23);
         // the page and zoom are not, or every scroll would be read out.
@@ -84,18 +82,6 @@ internal sealed partial class MainWindow : Window
         AutomationProperties.SetLiveSetting(_announcement, AutomationLiveSetting.Polite);
 
         _navigation = new NavigationBar(_view);
-        Control toolbar = BuildToolbar(open, print);
-
-        // The second row: the sidebar and search beside page navigation and zoom, so neither row wraps
-        // in a window 1,000 pixels wide.
-        sidebar.Margin = new Thickness(8, 0, 0, 6);
-        search.Margin = new Thickness(4, 0, 0, 6);
-        var secondRow = new DockPanel();
-        DockPanel.SetDock(sidebar, Dock.Left);
-        DockPanel.SetDock(search, Dock.Left);
-        secondRow.Children.Add(sidebar);
-        secondRow.Children.Add(search);
-        secondRow.Children.Add(_navigation);
         _outline = new OutlinePanel();
         _pages = new PagesPanel(BuildPageTools());
         _pages.PageChosen += page => _view.ScrollToPage(page);
@@ -103,16 +89,15 @@ internal sealed partial class MainWindow : Window
         _comments.CommentChosen += comment => _view.ShowComment(comment.PageIndex, comment.Bounds);
         _comments.SelectionChanged += UpdateCommentButtons;
         _comments.DeleteRequested += () => _ = DeleteCommentAsync();
+        // The panels, chosen with the rail; the tab headers are hidden, and the panel host names the one shown.
         _sidebar = new TabControl
         {
-            Width = 300,
             IsVisible = false,
-            // Headers at body-text size, so the three fit on one row of the sidebar.
             ItemsSource = new[]
             {
-                new TabItem { Header = "Pages", Content = _pages, FontSize = 16 },
-                new TabItem { Header = "Outline", Content = _outline, FontSize = 16 },
-                new TabItem { Header = "Comments", Content = _comments, FontSize = 16 },
+                new TabItem { Header = "Pages", Content = _pages },
+                new TabItem { Header = "Outline", Content = _outline },
+                new TabItem { Header = "Comments", Content = _comments },
             },
         };
 
@@ -125,7 +110,6 @@ internal sealed partial class MainWindow : Window
             }
         };
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
-        sidebar.Click += (_, _) => ToggleSidebar();
         _view.CopyRequested += () => _ = CopyAsync();
         _view.LinkActivated += (links, fromKeyboard) => _ = FollowLinksAsync(links, fromKeyboard);
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
@@ -157,16 +141,17 @@ internal sealed partial class MainWindow : Window
         };
         InstallTabKeys();
         InstallFullScreenKeys();
-        DockPanel.SetDock(toolbar, Dock.Top);
-        DockPanel.SetDock(secondRow, Dock.Top);
+        _tabsBar.NewRequested += () => _ = PickAndOpenAsync();
+
+        // Top to bottom: menus, document tabs, the command bar, and a notice when there is one; the
+        // panel rail and panel at the left; the status bar along the bottom (Q50).
+        CommandBar commandBar = BuildCommandBar();
         DockPanel.SetDock(_tabsBar, Dock.Top);
+        DockPanel.SetDock(commandBar, Dock.Top);
         DockPanel.SetDock(_notice, Dock.Top);
-        DockPanel.SetDock(_searchPanel, Dock.Top);
-        root.Children.Add(toolbar);
-        root.Children.Add(secondRow);
         root.Children.Add(_tabsBar);
+        root.Children.Add(commandBar);
         root.Children.Add(_notice);
-        root.Children.Add(_searchPanel);
         var statusRow = new DockPanel();
         DockPanel.SetDock(_status, Dock.Right);
         statusRow.Children.Add(_status);
@@ -179,8 +164,12 @@ internal sealed partial class MainWindow : Window
         statusBar.UseBrush(Border.BorderBrushProperty, Appearance.Stroke);
         DockPanel.SetDock(statusBar, Dock.Bottom);
         root.Children.Add(statusBar);
-        DockPanel.SetDock(_sidebar, Dock.Left);
-        root.Children.Add(_sidebar);
+        Control rail = BuildRail();
+        Control panels = BuildPanelHost();
+        DockPanel.SetDock(rail, Dock.Left);
+        DockPanel.SetDock(panels, Dock.Left);
+        root.Children.Add(rail);
+        root.Children.Add(panels);
         // The empty workspace covers the view while no document is open (copy rules §2).
         _emptyWorkspace = new EmptyWorkspace(PickAndOpenAsync);
         _emptyWorkspace.ShowRecent(_recent.Paths, OpenRecentAsync);
@@ -188,7 +177,13 @@ internal sealed partial class MainWindow : Window
         workspace.Children.Add(_view);
         workspace.Children.Add(_emptyWorkspace);
         workspace.Children.Add(_fullScreenHint);
-        _chrome = [menuBar, toolbar, secondRow, _tabsBar, _notice, _searchPanel, statusBar, _sidebar];
+
+        // Find floats over the top right of the document, as in a browser.
+        _searchPanel.HorizontalAlignment = HorizontalAlignment.Right;
+        _searchPanel.VerticalAlignment = VerticalAlignment.Top;
+        _searchPanel.Margin = new Thickness(0, 12, 24, 0);
+        workspace.Children.Add(_searchPanel);
+        _chrome = [menuBar, commandBar, _tabsBar, _notice, _searchPanel, statusBar, rail, panels];
         root.Children.Add(workspace);
         Content = root;
 

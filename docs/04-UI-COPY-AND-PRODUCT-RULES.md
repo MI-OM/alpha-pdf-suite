@@ -725,6 +725,17 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 - **Buttons:** Reset to Defaults, Save, Cancel. **Messages:** "Preferences saved." or "We couldn't save your preferences. They apply until you close the app."
 - Not offered until built: page layout, the other sections above.
 
+## 14a. The window (as built 2026-12-01, for review; decisions for review, Q50)
+
+- **Menus:** File, Edit, View, Annotate, Pages, Protect, Help. View, Panels shows or hides the panel.
+- **Tool sets** (a tab strip named "Tool sets"): Home (Open PDF…, Save a Copy…, Print…, Undo, Redo, Copy); Comment (Highlight, Underline, Strikethrough, Squiggly Underline, Add Note…, Draw, the comment colour, Show Comments, Flatten Comments…); Organize (Rotate Left, Rotate Right, Insert Pages…, Insert Blank Page, Duplicate Pages, Delete Page, Extract Pages…, Split PDF…, Merge PDFs…, Export as Images…); Protect (Signatures…, Remove Hidden Information…, Attachments…, Edit Details…, Document Properties). Each button's name is its label; its tooltip says what it does and gives its shortcut, with the name first when the label is hidden.
+- **The comment colour** is a button named "Comment colour, Standard" (or the colour chosen), whose menu lists the colours, each with a swatch and its name.
+- **At the right:** Find; Previous page; the page box ("Current page", tooltip "Type a page number, then press Enter (Ctrl+G)") and "of 60"; Next page; Zoom out; "Zoom, 100%", whose menu has Fit Width, Fit Page, Actual Size and 50 % to 400 %; Zoom in; Page Layout; Full Screen.
+- **More commands:** the button ("…") holding the commands that do not fit, by name.
+- **Rail:** Pages, Outline, Comments, each "Show or hide …"; the panel's header names it and has "Close panel".
+- **Tabs:** the + button, "Open a PDF in a new tab (Ctrl+O)".
+- **Find box:** "Find in document" (its placeholder and name), Previous match, Next match, Close, Match case, Whole words, and the match count below.
+
 ## 15. About screen
 
 **Product name:** fiypdf, with "Version 0.1.0 (preview), build 1a2b3c4" below it.

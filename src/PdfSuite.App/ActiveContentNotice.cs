@@ -24,7 +24,9 @@ internal sealed class ActiveContentNotice : Border
         IsVisible = false;
         this.UseBrush(BackgroundProperty, Appearance.NoticeBackground);
         this.UseBrush(BorderBrushProperty, Appearance.NoticeBorder);
-        BorderThickness = new Thickness(0, 1);
+        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(6);
+        Margin = new Thickness(8, 6, 8, 2);
         Padding = new Thickness(12, 6);
         _summary = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         _summary.UseBrush(TextBlock.ForegroundProperty, Appearance.Text);
@@ -55,8 +57,14 @@ internal sealed class ActiveContentNotice : Border
         buttons.Children.Add(_attachments);
         buttons.Children.Add(_signatures);
         buttons.Children.Add(dismiss);
+        PathIcon icon = Ui.Icon(FluentIcons.Info);
+        icon.Margin = new Thickness(0, 0, 10, 0);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.UseBrush(PathIcon.ForegroundProperty, Appearance.Text);
         var row = new DockPanel();
+        DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(buttons, Dock.Right);
+        row.Children.Add(icon);
         row.Children.Add(buttons);
         row.Children.Add(_summary);
         Child = row;

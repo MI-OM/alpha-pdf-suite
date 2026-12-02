@@ -73,6 +73,9 @@ internal sealed class DocumentTabsBar : ContentControl
     /// <summary>Raised when the reader asks to close a tab.</summary>
     public event Action<DocumentTab>? CloseRequested;
 
+    /// <summary>Raised by the + button after the tabs, which opens another document (Q50).</summary>
+    public event Action? NewRequested;
+
     public void Show(IReadOnlyList<DocumentTab> tabs, DocumentTab? active, Func<DocumentTab, bool> unsaved)
     {
         // Rebuilt only when something shown changes, so keyboard focus on a tab is not lost for nothing.
@@ -140,7 +143,10 @@ internal sealed class DocumentTabsBar : ContentControl
                 Chosen?.Invoke(tabs[strip.SelectedIndex]);
             }
         };
-        Content = strip;
+        Button add = new Button { Margin = new Thickness(4, 0, 0, 0) }.WithIcon("Open a PDF in a new tab", FluentIcons.Add, $"Open a PDF in a new tab ({Shortcuts.Label("O")})");
+        Ui.ShowLabel(add, false);
+        add.Click += (_, _) => NewRequested?.Invoke();
+        Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { strip, add } };
         if (focused)
         {
             strip.Focus();

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -92,6 +93,17 @@ internal static partial class Appearance
                 Setters = { new Setter(TemplatedControl.FontFamilyProperty, new FontFamily("Segoe UI Variable Text, Segoe UI")) },
             });
         }
+
+        foreach (IStyle style in Ui.Styles())
+        {
+            app.Styles.Add(style);
+        }
+
+        // The panel host names the panel shown, so the tab control's own headers are hidden (Q50).
+        app.Styles.Add(new Style(x => x.OfType<TabControl>().Class("panels").Template().OfType<ItemsPresenter>().Name("PART_ItemsPresenter"))
+        {
+            Setters = { new Setter(Visual.IsVisibleProperty, false) },
+        });
 
         Refresh(app);
         if (app.PlatformSettings is { } settings)

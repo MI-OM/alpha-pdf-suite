@@ -1,0 +1,326 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using PdfSuite.Pdf.Abstractions;
+
+namespace PdfSuite.App;
+
+/// <summary>
+/// The window's shell (docs/fiypdf-plan.md §3, phase 3; decisions for review, Q50): the command bar
+/// with its tool sets, the rail that opens the panels, and the panels' header.
+/// </summary>
+internal sealed partial class MainWindow
+{
+    private readonly List<(ToggleButton Button, int Index)> _railButtons = [];
+    private CommandBar? _commandBar;
+    private TextBlock? _panelTitle;
+
+    /// <summary>A command button with an icon; it needs an open document unless told otherwise.</summary>
+    private Button Command(string label, string icon, string tip, Func<Task> action, bool needsDocument = true)
+    {
+        Button button = new Button().WithIcon(label, icon, tip);
+        button.Click += async (_, _) => await action();
+        if (needsDocument)
+        {
+            _editButtons.Add(button);
+        }
+
+        return button;
+    }
+
+    private CommandBar BuildCommandBar()
+    {
+        _undoButton = new Button().WithIcon("Undo", FluentIcons.ArrowUndo, $"Undo the last change ({Shortcuts.Label("Z")})");
+        _undoButton.Click += async (_, _) => await UndoAsync();
+        _redoButton = new Button().WithIcon("Redo", FluentIcons.ArrowRedo, $"Redo the change ({Shortcuts.Label("Y")})");
+        _redoButton.Click += async (_, _) => await RedoAsync();
+
+        Control drawing = BuildDrawingTools();
+        if (drawing is ToggleButton draw)
+        {
+            draw.WithIcon("Draw", FluentIcons.InkingTool, "Draw a rectangle or an ellipse round the selected text, the line being read, or on the page; draw freehand; or add a text box or a stamp");
+        }
+
+        var sets = new Dictionary<ToolSet, IReadOnlyList<Control>>
+        {
+            [ToolSet.Home] =
+            [
+                Command("Open PDF…", FluentIcons.FolderOpen, $"Open a PDF from your device ({Shortcuts.Label("O")})", PickAndOpenAsync, needsDocument: false),
+                Command("Save a Copy…", FluentIcons.SaveCopy, $"Save the document to a new file ({Shortcuts.Label("Shift+S")})", async () => await SaveCopyAsync()),
+                Command("Print…", FluentIcons.Print, $"Print this document ({Shortcuts.Label("P")})", PrintAsync),
+                Ui.Separator(),
+                _undoButton,
+                _redoButton,
+                Ui.Separator(),
+                Command("Copy", FluentIcons.Copy, $"Copy the selected text ({Shortcuts.Label("C")})", CopyAsync),
+            ],
+            [ToolSet.Comment] =
+            [
+                Command("Highlight", FluentIcons.Highlight, "Highlight the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.Highlight)),
+                Command("Underline", FluentIcons.TextUnderline, "Underline the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.Underline)),
+                Command("Strikethrough", FluentIcons.TextStrikethrough, "Strike through the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.StrikeOut)),
+                Command("Squiggly Underline", FluentIcons.TextGrammarError, "Underline the selected text, or the line being read, with a squiggle", () => MarkUpAsync(AnnotationKind.Squiggly)),
+                Ui.Separator(),
+                Command("Add Note…", FluentIcons.Comment, "Add a note beside the selected text, or on the page in view", AddNoteAsync),
+                drawing,
+                BuildColourButton(),
+                Ui.Separator(),
+                Command("Show Comments", FluentIcons.CommentMultiple, "List every comment in the panel", () =>
+                {
+                    ShowCommentsTab();
+                    return Task.CompletedTask;
+                }),
+                Command("Flatten Comments…", FluentIcons.Layer, "Make the comments part of the pages", FlattenCommentsAsync),
+            ],
+            [ToolSet.Organize] =
+            [
+                Command("Rotate Left", FluentIcons.ArrowRotateCounterclockwise, "Turn the selected pages, or the page in view, a quarter turn to the left", () => RotateAsync(-1)),
+                Command("Rotate Right", FluentIcons.ArrowRotateClockwise, "Turn the selected pages, or the page in view, a quarter turn to the right", () => RotateAsync(1)),
+                Ui.Separator(),
+                Command("Insert Pages…", FluentIcons.DocumentAdd, "Insert the pages of another PDF after the selected pages, or the page in view", InsertPagesAsync),
+                Command("Insert Blank Page", FluentIcons.Document, "Add a blank page after the selected pages, or the page in view", InsertBlankPageAsync),
+                Command("Duplicate Pages", FluentIcons.DocumentCopy, "Add a copy of the selected pages, or the page in view, after them", DuplicatePagesAsync),
+                Command("Delete Page", FluentIcons.Delete, $"Delete the selected pages, or the page in view ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync),
+                Ui.Separator(),
+                Command("Extract Pages…", FluentIcons.DocumentArrowRight, "Save the selected pages, or the page in view, as a new PDF", ExtractPagesAsync),
+                Command("Split PDF…", FluentIcons.SplitVertical, "Divide this document into new files", SplitDocumentAsync),
+                Command("Merge PDFs…", FluentIcons.Merge, "Combine PDFs into a new one", MergeFilesAsync, needsDocument: false),
+                Command("Export as Images…", FluentIcons.ImageArrowForward, "Save pages as PNG images", ExportImagesAsync),
+            ],
+            [ToolSet.Protect] =
+            [
+                Command("Signatures…", FluentIcons.Signature, "Check whether each signature is intact", ShowSignaturesAsync),
+                Command("Remove Hidden Information…", FluentIcons.EyeOff, "Remove details, attached files, comments or scripts before sharing", RemoveHiddenInformationAsync),
+                Command("Attachments…", FluentIcons.Attach, "List the files attached to this document, and save one", ShowAttachmentsAsync),
+                Command("Edit Details…", FluentIcons.DocumentEdit, "Change the document's title, author, subject and keywords", EditDetailsFromMenuAsync),
+                Command("Document Properties", FluentIcons.Info, $"What the document says about itself ({Shortcuts.Label("D")})", ShowPropertiesAsync),
+            ],
+        };
+
+        Button find = Command("Find", FluentIcons.Search, $"Find text in this document ({Shortcuts.Label("F")})", () =>
+        {
+            OpenSearch();
+            return Task.CompletedTask;
+        });
+        Ui.ShowLabel(find, false);
+        Button layout = BuildLayoutButton();
+        Button fullScreen = Command("Full Screen", FluentIcons.FullScreenMaximize, "Present one page at a time (F11)", () =>
+        {
+            ToggleFullScreen();
+            return Task.CompletedTask;
+        });
+        Ui.ShowLabel(fullScreen, false);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { find, Ui.Separator(), _navigation, Ui.Separator(), layout, fullScreen } };
+
+        _commandBar = new CommandBar(sets, right);
+        _commandBar.Collapse([.. _navigation.Collapsible, layout]);
+        UpdateEditButtons();
+        return _commandBar;
+    }
+
+    /// <summary>The colour of new comments (Q22): a menu of the named colours, the one in use shown.</summary>
+    private Button BuildColourButton()
+    {
+        var swatch = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        swatch.UseBrush(Border.BorderBrushProperty, Appearance.ControlBorder);
+        PathIcon standard = Ui.Icon(FluentIcons.Color);
+        var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { standard, swatch, name, Ui.Icon(FluentIcons.ChevronDown, 12) } },
+            Tag = new CommandInfo("Comment colour", FluentIcons.Color, "The colour of new highlights, underlines, strikethroughs, notes and drawings"),
+        };
+        button.Classes.Add("command");
+        ToolTip.SetTip(button, "The colour of new highlights, underlines, strikethroughs, notes and drawings");
+
+        void Show()
+        {
+            AnnotationColor? c = _commentColour.Swatch;
+            standard.IsVisible = c is null;
+            swatch.IsVisible = c is not null;
+            if (c is AnnotationColor colour)
+            {
+                swatch.Background = new SolidColorBrush(Color.FromRgb((byte)(colour.R * 255), (byte)(colour.G * 255), (byte)(colour.B * 255)));
+            }
+
+            name.Text = _commentColour.Name;
+            AutomationProperties.SetName(button, $"Comment colour, {_commentColour.Name}");
+        }
+
+        var items = new List<MenuItem>();
+        foreach (CommentColour colour in CommentColour.All)
+        {
+            var item = new MenuItem { Header = colour.Name, ToggleType = MenuItemToggleType.Radio, GroupName = "CommentColour" };
+            if (colour.Swatch is AnnotationColor c)
+            {
+                item.Icon = new Border
+                {
+                    Width = 14,
+                    Height = 14,
+                    CornerRadius = new CornerRadius(3),
+                    BorderThickness = new Thickness(1),
+                    Background = new SolidColorBrush(Color.FromRgb((byte)(c.R * 255), (byte)(c.G * 255), (byte)(c.B * 255))),
+                }.UseBrush(Border.BorderBrushProperty, Appearance.ControlBorder);
+            }
+
+            item.Click += (_, _) =>
+            {
+                _commentColour = colour;
+                Show();
+            };
+            items.Add(item);
+        }
+
+        var menu = new MenuFlyout { ItemsSource = items };
+        menu.Opening += (_, _) =>
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                items[i].IsChecked = CommentColour.All[i] == _commentColour;
+            }
+        };
+        button.Flyout = menu;
+        Show();
+        return button;
+    }
+
+    /// <summary>View, Page Layout as a button (Q40): one page, two, or two after a cover.</summary>
+    private Button BuildLayoutButton()
+    {
+        (string Header, PageArrangement Arrangement)[] choices =
+        [
+            ("One Page", PageArrangement.OnePage),
+            ("Two Pages", PageArrangement.TwoPages),
+            ("Two Pages with Cover", PageArrangement.TwoPagesWithCover),
+        ];
+        var items = choices.Select(c =>
+        {
+            var item = new MenuItem { Header = c.Header, ToggleType = MenuItemToggleType.Radio, GroupName = "LayoutButton" };
+            item.Click += (_, _) => SetArrangement(c.Arrangement);
+            return item;
+        }).ToList();
+        var menu = new MenuFlyout { ItemsSource = items };
+        menu.Opening += (_, _) =>
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                items[i].IsChecked = _view.Arrangement == choices[i].Arrangement;
+            }
+        };
+
+        Button button = new Button { Flyout = menu }.WithIcon("Page Layout", FluentIcons.LayoutColumnTwo, "Show one page at a time, two side by side, or two after a cover page");
+        Ui.ShowLabel(button, false);
+        _editButtons.Add(button);
+        return button;
+    }
+
+    private void SetArrangement(PageArrangement arrangement)
+    {
+        _view.Arrangement = arrangement;
+        ShowBriefly(arrangement switch
+        {
+            PageArrangement.TwoPages => "Showing two pages side by side.",
+            PageArrangement.TwoPagesWithCover => "Showing two pages side by side, the first page alone as a cover.",
+            _ => "Showing one page at a time.",
+        });
+    }
+
+    /// <summary>The rail at the left: a button for each panel, which shows it, or hides it if it is showing.</summary>
+    private Control BuildRail()
+    {
+        (string Name, string Icon, int Index)[] panels =
+        [
+            ("Pages", FluentIcons.DocumentOnePageMultiple, 0),
+            ("Outline", FluentIcons.TextBulletListTree, 1),
+            ("Comments", FluentIcons.CommentMultiple, CommentsTab),
+        ];
+        var stack = new StackPanel { Spacing = 4, Margin = new Thickness(4, 8) };
+        AutomationProperties.SetName(stack, "Panels");
+        foreach (var (name, icon, index) in panels)
+        {
+            ToggleButton button = new ToggleButton { Width = 40, Height = 40, HorizontalContentAlignment = HorizontalAlignment.Center }
+                .WithIcon(name, icon, $"Show or hide {name.ToLowerInvariant()}");
+            Ui.ShowLabel(button, false);
+            button.Click += (_, _) => TogglePanel(index);
+            _railButtons.Add((button, index));
+            stack.Children.Add(button);
+        }
+
+        var rail = new Border { Child = stack, BorderThickness = new Thickness(0, 0, 1, 0) };
+        rail.UseBrush(Border.BackgroundProperty, Appearance.Surface);
+        rail.UseBrush(Border.BorderBrushProperty, Appearance.Stroke);
+        return rail;
+    }
+
+    /// <summary>The panel area: a header with the panel's name and a close button, over the panel.</summary>
+    private Control BuildPanelHost()
+    {
+        _panelTitle = new TextBlock { FontWeight = FontWeight.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetHeadingLevel(_panelTitle, 2);
+        Button close = new Button().WithIcon("Close panel", FluentIcons.Dismiss, "Close the panel");
+        Ui.ShowLabel(close, false);
+        close.Click += (_, _) =>
+        {
+            _sidebar.IsVisible = false;
+            OnSidebarChanged();
+        };
+        var header = new DockPanel { Margin = new Thickness(12, 4, 4, 0) };
+        DockPanel.SetDock(close, Dock.Right);
+        header.Children.Add(close);
+        header.Children.Add(_panelTitle);
+
+        _sidebar.Classes.Add("panels");
+        var host = new DockPanel { Width = 280 };
+        DockPanel.SetDock(header, Dock.Top);
+        host.Children.Add(header);
+        host.Children.Add(_sidebar);
+        var border = new Border { Child = host, BorderThickness = new Thickness(0, 0, 1, 0) };
+        border.UseBrush(Border.BackgroundProperty, Appearance.Surface);
+        border.UseBrush(Border.BorderBrushProperty, Appearance.Stroke);
+        border.Bind(IsVisibleProperty, _sidebar.GetObservable(IsVisibleProperty));
+        return border;
+    }
+
+    private void TogglePanel(int index)
+    {
+        if (_sidebar.IsVisible && _sidebar.SelectedIndex == index)
+        {
+            _sidebar.IsVisible = false;
+        }
+        else
+        {
+            bool wasHidden = !_sidebar.IsVisible;
+            _sidebar.SelectedIndex = index;
+            _sidebar.IsVisible = true;
+            if (wasHidden && index == 0 && _view.Session is not null)
+            {
+                _pages.Select([_view.CurrentPage]);
+            }
+        }
+
+        OnSidebarChanged();
+    }
+
+    /// <summary>Shows on the rail which panel is open, and names it in the panel's header.</summary>
+    private void UpdateRail()
+    {
+        foreach (var (button, index) in _railButtons)
+        {
+            button.IsChecked = _sidebar.IsVisible && _sidebar.SelectedIndex == index;
+        }
+
+        if (_panelTitle is not null)
+        {
+            _panelTitle.Text = _sidebar.SelectedIndex switch
+            {
+                0 => "Pages",
+                1 => "Outline",
+                CommentsTab => "Comments",
+                _ => string.Empty,
+            };
+        }
+    }
+}

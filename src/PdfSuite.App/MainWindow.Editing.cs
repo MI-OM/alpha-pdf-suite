@@ -55,38 +55,6 @@ internal sealed partial class MainWindow
         return button;
     }
 
-    /// <summary>
-    /// The toolbar: one row of the most-used commands, in groups: files (open, save, print), history
-    /// (undo, redo), and comments. Search and the sidebar are on the row below, beside page navigation.
-    /// Everything else is in the menu bar.
-    /// </summary>
-    private Control BuildToolbar(Button open, Button print)
-    {
-        _undoButton = EditButton("Undo", $"Undo the last change ({Shortcuts.Label("Z")})", UndoAsync, needsHistory: true);
-        _redoButton = EditButton("Redo", $"Redo the change ({Shortcuts.Label("Y")})", RedoAsync, needsHistory: true);
-        Button save = EditButton("Save a Copy…", $"Save the document to a new file ({Shortcuts.Label("Shift+S")})", async () => await SaveCopyAsync());
-        Control[][] groups =
-        [
-            [open, save, print],
-            [_undoButton, _redoButton],
-            [.. BuildAnnotateTools()],
-        ];
-
-        // Wraps in a narrow window rather than cutting tools off.
-        var bar = new WrapPanel { Margin = new Thickness(8, 8, 8, 6) };
-        for (int g = 0; g < groups.Length; g++)
-        {
-            for (int i = 0; i < groups[g].Length; i++)
-            {
-                groups[g][i].Margin = new Thickness(i == 0 ? (g == 0 ? 0 : 16) : 4, 0, 0, 2);
-                bar.Children.Add(groups[g][i]);
-            }
-        }
-
-        UpdateEditButtons();
-        return bar;
-    }
-
     /// <summary>The Pages tab's own tools: they act on the selected pages, or else the page in view.</summary>
     private IReadOnlyList<Control> BuildPageTools() =>
     [
