@@ -55,6 +55,9 @@ internal sealed partial class MainWindow
         // A new document opens at the zoom chosen in Preferences, at the top of its first page.
         switch (_preferences.DefaultZoom)
         {
+            case DefaultZoom.Automatic:
+                _view.FitAutomatically();
+                break;
             case DefaultZoom.FitWidth:
                 _view.FitWidth();
                 break;

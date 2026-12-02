@@ -182,6 +182,9 @@ public static class QpdfAnnotations
                 case MoveAnnotation move:
                     Move(edit, page, geometry(move.PageIndex), move, date);
                     break;
+                case ResizeAnnotation resize:
+                    Resize(edit, page, geometry(resize.PageIndex), resize, fonts, date);
+                    break;
                 default:
                     throw new ArgumentException($"Unknown annotation change {change.GetType().Name}.", nameof(edits));
             }
@@ -302,7 +305,7 @@ public static class QpdfAnnotations
                 SetNoteAppearance(edit, target, geometry, c);
                 break;
             case AnnotationKind.Rectangle or AnnotationKind.Ellipse:
-                SetShapeAppearance(edit, target, kind, rect, ShapeStyle(edit, target, recolor), c);
+                SetShapeAppearance(edit, target, kind, rect, ShapeStyle(edit, target, recolor.PageIndex, recolor.Index), c);
                 break;
             case AnnotationKind.Drawing:
                 (double X, double Y)[][] strokes = InkListOf(edit, edit.Get(target, "/InkList"));
@@ -488,12 +491,12 @@ public static class QpdfAnnotations
     // application wrote keeps its look when only its colour changes.
     private readonly record struct ShapeLine(double Width, double[]? Dashes, AnnotationColor? Fill, (double Left, double Bottom, double Right, double Top) Inset);
 
-    private static ShapeLine ShapeStyle(QpdfEdit edit, QpdfObject target, SetAnnotationColor recolor)
+    private static ShapeLine ShapeStyle(QpdfEdit edit, QpdfObject target, int pageIndex, int index)
     {
         QpdfObject effect = edit.Get(target, "/BE");
         if (edit.IsDictionary(effect) && edit.NameValue(edit.Get(effect, "/S")) == "/C")
         {
-            throw new ArgumentException($"Comment {recolor.Index + 1} on page {recolor.PageIndex + 1} has a cloud border, which cannot be redrawn here.", nameof(recolor));
+            throw new ArgumentException($"Comment {index + 1} on page {pageIndex + 1} has a cloud border, which cannot be redrawn here.", nameof(target));
         }
 
         double[]? dashes = null;
@@ -705,6 +708,155 @@ public static class QpdfAnnotations
 
         edit.Set(target, "/M", edit.NewText(date));
     }
+
+    // A comment given a new rectangle as shown (Q54), kept on the page and redrawn to fill it.
+    private static void Resize(QpdfEdit edit, QpdfObject page, PageGeometry geometry, ResizeAnnotation resize, AnnotationFonts? fonts, string date)
+    {
+        PageRect b = resize.Bounds;
+        if (!double.IsFinite(b.Left + b.Top + b.Right + b.Bottom))
+        {
+            throw new ArgumentException("A comment needs a size and a place on the page.", nameof(resize));
+        }
+
+        QpdfObject target = Markup(edit, page, resize.PageIndex, resize.Index);
+        AnnotationKind kind = KindOf(edit.NameValue(edit.Get(target, "/Subtype")) ?? string.Empty);
+        if (!ResizeAnnotation.CanResize(kind))
+        {
+            throw new ArgumentException("Only rectangles, ellipses, drawings, text boxes and stamps can be resized.", nameof(resize));
+        }
+
+        var old = Rect(edit, edit.Get(target, "/Rect"))
+            ?? throw new ArgumentException($"Comment {resize.Index + 1} on page {resize.PageIndex + 1} has no usable rectangle.", nameof(resize));
+
+        // The new rectangle as shown, its corners in order, kept on the page.
+        PageSize shown = geometry.DisplaySize;
+        double left = Math.Clamp(Math.Min(b.Left, b.Right), 0, shown.Width), right = Math.Clamp(Math.Max(b.Left, b.Right), 0, shown.Width);
+        double top = Math.Clamp(Math.Min(b.Top, b.Bottom), 0, shown.Height), bottom = Math.Clamp(Math.Max(b.Top, b.Bottom), 0, shown.Height);
+
+        // A text box's height follows its text, and a stamp's its width, so only their width is checked here.
+        bool ownHeight = kind is AnnotationKind.TextBox or AnnotationKind.Stamp;
+        if (right - left < ResizeAnnotation.MinSize || (!ownHeight && bottom - top < ResizeAnnotation.MinSize))
+        {
+            throw new ArgumentException($"A comment needs to be at least {ResizeAnnotation.MinSize} points wide and high.", nameof(resize));
+        }
+
+        AnnotationColor color = Color(edit, edit.Get(target, "/C")) ?? new AnnotationColor(0, 0, 0);
+        switch (kind)
+        {
+            case AnnotationKind.Rectangle or AnnotationKind.Ellipse:
+            {
+                ShapeLine line = ShapeStyle(edit, target, resize.PageIndex, resize.Index);
+                if (right - left < line.Width + 1 || bottom - top < line.Width + 1)
+                {
+                    throw new ArgumentException("A rectangle or an ellipse needs to be larger than its line.", nameof(resize));
+                }
+
+                var bounds = geometry.ToPage(new PageRect(left, top, right, bottom));
+                edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
+                SetShapeAppearance(edit, target, kind, bounds, line, color);
+                break;
+            }
+
+            case AnnotationKind.Drawing:
+            {
+                (double X, double Y)[][] strokes = InkListOf(edit, edit.Get(target, "/InkList"));
+                if (strokes.Length == 0)
+                {
+                    throw new ArgumentException($"Comment {resize.Index + 1} on page {resize.PageIndex + 1} has no strokes to redraw.", nameof(resize));
+                }
+
+                // Every point keeps its place within the drawing: the strokes' old extent is stretched
+                // to the new rectangle, inside its line's half width.
+                double width = BorderWidth(edit, target), half = width / 2;
+                var bounds = geometry.ToPage(new PageRect(left, top, right, bottom));
+                var from = Bounds(strokes.SelectMany(s => s));
+                double toLeft = bounds.Left + half, toRight = Math.Max(toLeft, bounds.Right - half);
+                double toBottom = bounds.Bottom + half, toTop = Math.Max(toBottom, bounds.Top - half);
+                (double X, double Y)[][] stretched = [.. strokes.Select(s => s.Select(p => (
+                    Stretch(p.X, from.Left, from.Right, toLeft, toRight),
+                    Stretch(p.Y, from.Bottom, from.Top, toBottom, toTop))).ToArray())];
+
+                QpdfObject list = edit.NewArray();
+                foreach ((double X, double Y)[] stroke in stretched)
+                {
+                    QpdfObject points = edit.NewArray();
+                    foreach (var (x, y) in stroke)
+                    {
+                        edit.Append(points, edit.NewReal(Math.Round(x, 3)));
+                        edit.Append(points, edit.NewReal(Math.Round(y, 3)));
+                    }
+
+                    edit.Append(list, points);
+                }
+
+                edit.Set(target, "/InkList", list);
+                edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
+                SetInkAppearance(edit, target, stretched, width, color, bounds);
+                break;
+            }
+
+            case AnnotationKind.TextBox:
+            {
+                if (edit.Has(target, "/CL"))
+                {
+                    throw new ArgumentException($"Comment {resize.Index + 1} on page {resize.PageIndex + 1} is a callout, which cannot be redrawn here.", nameof(resize));
+                }
+
+                TextBoxFont font = FontsFor(fonts).Regular;
+                string text = TextBoxFont.Normalize(Text(edit, edit.Get(target, "/Contents")));
+                if (TextBoxFont.Unsupported(text).Count > 0)
+                {
+                    throw new ArgumentException("A text box needs text the font can draw.", nameof(resize));
+                }
+
+                // The text wrapped to the new width; the box as tall as asked, or as its text needs.
+                double size = FontSizeOf(edit, target);
+                double width = Math.Max(right - left, (2 * AddTextBox.Padding) + size);
+                IReadOnlyList<string> lines = font.Wrap(text, size, width - (2 * AddTextBox.Padding));
+                double height = Math.Min(shown.Height, Math.Max(bottom - top, TextHeight(lines.Count, size)));
+                double boxLeft = Math.Clamp(left, 0, Math.Max(0, shown.Width - width));
+                double boxTop = Math.Clamp(top, 0, Math.Max(0, shown.Height - height));
+                var bounds = geometry.ToPage(new PageRect(boxLeft, boxTop, boxLeft + width, boxTop + height));
+                edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
+                edit.Remove(target, "/RC");
+                edit.Remove(target, "/DS");
+                SetTextBoxEntries(edit, target, size);
+                AnnotationColor? border = Color(edit, edit.Get(target, "/C"));
+                SetTextBoxAppearance(edit, target, geometry, lines, size, width, height, border ?? new AnnotationColor(0, 0, 0), border is null ? 0 : BorderWidth(edit, target), font);
+                break;
+            }
+
+            case AnnotationKind.Stamp:
+            {
+                // A stamp's appearance is fitted to its rectangle, so a new rectangle of the same
+                // proportions draws it larger or smaller, text included.
+                PageRect was = geometry.ToDisplay(old.Left, old.Bottom, old.Right, old.Top);
+                double aspect = (was.Bottom - was.Top) / Math.Max(1e-6, was.Right - was.Left);
+                double width = right - left, height = width * aspect;
+                if (top + height > shown.Height)
+                {
+                    height = shown.Height - top;
+                    width = height / Math.Max(1e-6, aspect);
+                }
+
+                if (width < ResizeAnnotation.MinSize || height < ResizeAnnotation.MinSize)
+                {
+                    throw new ArgumentException($"A comment needs to be at least {ResizeAnnotation.MinSize} points wide and high.", nameof(resize));
+                }
+
+                var bounds = geometry.ToPage(new PageRect(left, top, left + width, top + height));
+                edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
+                break;
+            }
+        }
+
+        edit.Set(target, "/M", edit.NewText(date));
+    }
+
+    // A coordinate's place between from and to, kept at the same share of the way between the new
+    // ends; a stroke with no extent that way stays at the middle.
+    private static double Stretch(double value, double from, double to, double newFrom, double newTo) =>
+        to - from < 1e-6 ? (newFrom + newTo) / 2 : newFrom + ((value - from) / (to - from) * (newTo - newFrom));
 
     // A distance shortened to lie between low and high; none when they leave no room.
     private static double Within(double distance, double low, double high) =>

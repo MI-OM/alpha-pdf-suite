@@ -86,7 +86,7 @@ internal sealed partial class MainWindow : Window
         _pages = new PagesPanel(BuildPageTools());
         _pages.PageChosen += page => _view.ScrollToPage(page);
         _comments = new CommentsPanel(BuildCommentTools());
-        _comments.CommentChosen += comment => _view.ShowComment(comment.PageIndex, comment.Bounds);
+        _comments.CommentChosen += comment => _view.ShowComment(comment);
         _comments.SelectionChanged += UpdateCommentButtons;
         _comments.DeleteRequested += () => _ = DeleteCommentAsync();
         // The panels, chosen with the rail; the tab headers are hidden, and the panel host names the one shown.

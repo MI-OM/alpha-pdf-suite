@@ -18,6 +18,9 @@ internal enum ZoomMode
     Custom,
     FitWidth,
     FitPage,
+
+    /// <summary>The page's width fitted to the view, but never larger than actual size (Q54).</summary>
+    Automatic,
 }
 
 /// <summary>Per-frame drawing statistics, read by the status bar, the S1 benchmark and the smoke test.</summary>
@@ -59,7 +62,9 @@ internal sealed partial class DocumentView : Control
         [new BoxShadow { OffsetY = 4, Blur = 12, Color = Color.FromArgb(0x1C, 0, 0, 0) }]);
 
     // The selection and outlines drawn on pages: the accent, on white paper in every theme (Palette.PageAccent).
-    private static readonly Color PageAccent = Color.FromRgb(0x0F, 0x6E, 0x62);
+    // A property, not a field: pens in the other files of this class are made from it, and C# does not
+    // say which file's static fields are set first, so a field read there could still be transparent.
+    private static Color PageAccent => Color.FromRgb(0x0F, 0x6E, 0x62);
 
     static DocumentView() => AffectsRender<DocumentView>(CanvasBrushProperty);
 
@@ -252,6 +257,8 @@ internal sealed partial class DocumentView : Control
         _offset = default;
         _commentPlaces = [];
         _commentDrag = null;
+        _commentResize = null;
+        _chosen = null;
         if (session is not null)
         {
             session.StateChanged += OnSessionStateChanged;
@@ -281,6 +288,12 @@ internal sealed partial class DocumentView : Control
     /// <summary>Zooms so the whole page in view fits, and keeps that as the view is resized.</summary>
     public void FitPage() => ApplyFit(ZoomMode.FitPage);
 
+    /// <summary>
+    /// Fits the page's width to the view, but never beyond actual size, so a page always shows whole
+    /// across and centred, at a size that reads well; kept as the view is resized (Q54).
+    /// </summary>
+    public void FitAutomatically() => ApplyFit(ZoomMode.Automatic);
+
     // From a command, the page in view is brought to the top; on a resize, the view only rescales.
     private void ApplyFit(ZoomMode mode, bool toPageTop = true)
     {
@@ -304,7 +317,12 @@ internal sealed partial class DocumentView : Control
         double height = PageLayout.RowOf(page, _pageTops.Length, _arrangement).Max(p => _session.PageSizes[p].Height);
         double byWidth = (Bounds.Width - gaps) / (width * DipsPerPoint);
         double byHeight = (Bounds.Height - (2 * PageGap)) / (height * DipsPerPoint);
-        SetZoom(mode == ZoomMode.FitPage ? Math.Min(byWidth, byHeight) : byWidth);
+        SetZoom(mode switch
+        {
+            ZoomMode.FitPage => Math.Min(byWidth, byHeight),
+            ZoomMode.Automatic => Math.Min(byWidth, 1),
+            _ => byWidth,
+        });
         ZoomMode = mode;
 
         // Pages are centred across the widest page, so a wider page elsewhere (a landscape page in
@@ -532,7 +550,9 @@ internal sealed partial class DocumentView : Control
 
             DrawSelection(context, page, pageRect);
             DrawCommentFocus(context, page, pageRect);
+            DrawCommentHandles(context, page, pageRect);
             DrawCommentDrag(context, page, pageRect);
+            DrawCommentResize(context, page, pageRect);
             DrawDrawings(context, page, pageRect);
         }
 
@@ -615,7 +635,7 @@ internal sealed partial class DocumentView : Control
         }
 
         _lastReadLine = null;
-        if (e.ClickCount == 1 && StartCommentDrag(e, page, at))
+        if (e.ClickCount == 1 && (StartCommentResize(e, page, at) || StartCommentDrag(e, page, at)))
         {
             return;
         }
@@ -637,7 +657,7 @@ internal sealed partial class DocumentView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (ContinueDrawing(e) || ContinueCommentDrag(e))
+        if (ContinueDrawing(e) || ContinueCommentResize(e) || ContinueCommentDrag(e))
         {
             return;
         }
@@ -657,7 +677,7 @@ internal sealed partial class DocumentView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (EndDrawing(e) || EndCommentDrag(e) || !_dragging)
+        if (EndDrawing(e) || EndCommentResize(e) || EndCommentDrag(e) || !_dragging)
         {
             return;
         }

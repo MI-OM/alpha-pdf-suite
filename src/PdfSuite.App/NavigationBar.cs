@@ -64,6 +64,7 @@ internal sealed class NavigationBar : StackPanel
         var menu = new MenuFlyout();
         var items = new List<Control>
         {
+            MenuItem("Automatic", null, _view.FitAutomatically),
             MenuItem("Fit Width", Shortcuts.Gesture(Key.D2), _view.FitWidth),
             MenuItem("Fit Page", Shortcuts.Gesture(Key.D0), _view.FitPage),
             MenuItem("Actual Size", Shortcuts.Gesture(Key.D1), () => _view.SetZoom(1)),

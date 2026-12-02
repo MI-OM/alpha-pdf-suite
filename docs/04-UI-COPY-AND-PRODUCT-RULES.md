@@ -723,7 +723,7 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 - **Appearance:** "Theme": Use Windows setting, Light, Dark, with "Pages keep their own colours in every theme. When Windows uses a contrast theme, fiypdf follows it." It applies when saved.
 - **Comments:** "Your name on new comments" (empty: "No name"), with "Saved with each new comment, where anyone you share the document with can read it. Leave it empty to add no name."
 - **Recent documents:** "Remember recently opened documents" (on), with "Only their names and locations are kept, on this device. Turning this off clears the list.", and a Clear Recent History button ("The recent documents list is cleared.").
-- **Zoom:** "Open documents at": Actual size, Fit width, Fit page.
+- **Zoom:** "Open documents at": "Automatic: fit the width, up to actual size" (the default, Q54), Actual size, Fit width, Fit page.
 - **Buttons:** Reset to Defaults, Save, Cancel. **Messages:** "Preferences saved." or "We couldn't save your preferences. They apply until you close the app."
 - Not offered until built: page layout, the other sections above.
 
@@ -737,6 +737,14 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 - **Rail:** Pages, Outline, Comments, Attachments, Signatures, each "Show or hide …"; the panel's header names it and has "Close panel". The Attachments and Signatures panels keep the text of the windows they replace (§5k, §5m); with no document open they say "Open a document to see its attached files." and "Open a document to see its signatures." (Q53)
 - **Tabs:** the + button, "Open a PDF in a new tab (Ctrl+O)".
 - **Find box:** "Find in document" (its placeholder and name), Previous match, Next match, Close, Match case, Whole words, and the match count below.
+
+## 14b. Resizing comments (as built 2026-12-01, for review; decisions for review, Q54)
+
+- **On the page:** the chosen rectangle, ellipse, drawing, text box or stamp shows handles; the pointer over one shows which way it resizes.
+- **Comments panel:** "Resize…", tooltip "Resize the selected rectangle, ellipse, drawing, text box or stamp. You can also drag its handles on the page".
+- **Dialog "Resize Comment":** "Its size, in millimetres. Its top-left corner stays where it is, and it stays on the page." (for a stamp: "The stamp's width, in millimetres. Its height follows, to keep its shape, and its top-left corner stays where it is."); fields "Width (mm)" and "Height (mm)", or in inches where the region uses them; buttons Resize (main) and Cancel.
+- **Message:** "Resized the text box on page 1. Ctrl+Z undoes it."
+- **Zoom menu:** Automatic, Fit Width, Fit Page, Actual Size, then 50 % to 400 %.
 
 ## 15. About screen
 

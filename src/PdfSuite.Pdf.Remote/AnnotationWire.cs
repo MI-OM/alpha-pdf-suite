@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -24,6 +24,7 @@ public static class AnnotationWire
         AddTextBox t => 32 + PayloadWriter.SizeOf(t.Text) + 24 + 8 + PayloadWriter.SizeOf(t.Author),
         AddStamp s => 4 + 16 + PayloadWriter.SizeOf(s.Author),
         MoveAnnotation => 4 + 16,
+        ResizeAnnotation => 4 + 32,
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -121,6 +122,12 @@ public static class AnnotationWire
                     writer.WriteInt32(m.Index);
                     writer.WriteDouble(m.Dx);
                     writer.WriteDouble(m.Dy);
+                    break;
+                case ResizeAnnotation r:
+                    writer.WriteInt32(ResizeTag);
+                    writer.WriteInt32(r.PageIndex);
+                    writer.WriteInt32(r.Index);
+                    WriteRect(ref writer, r.Bounds);
                     break;
                 case SetAnnotationColor c:
                     writer.WriteInt32(SetColorTag);
@@ -235,6 +242,10 @@ public static class AnnotationWire
                     int moved = reader.ReadInt32();
                     double dx = reader.ReadDouble(), dy = reader.ReadDouble();
                     edits.Add(new MoveAnnotation(page, moved, dx, dy));
+                    break;
+                case ResizeTag:
+                    int resized = reader.ReadInt32();
+                    edits.Add(new ResizeAnnotation(page, resized, ReadRect(ref reader)));
                     break;
                 case SetColorTag:
                     int colored = reader.ReadInt32();

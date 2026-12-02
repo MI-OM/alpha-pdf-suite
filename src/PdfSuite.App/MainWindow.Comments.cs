@@ -22,6 +22,7 @@ internal sealed partial class MainWindow
     private Button? _deleteCommentButton;
     private Button? _colourCommentButton;
     private Button? _moveCommentButton;
+    private Button? _resizeCommentButton;
     private DocumentSession? _commentsLoadedFor;
 
     private bool CommentsShown => _sidebar.IsVisible && _sidebar.SelectedIndex == CommentsTab;
@@ -52,6 +53,11 @@ internal sealed partial class MainWindow
         _moveCommentButton = new Button { IsEnabled = false }.WithIcon("Move…", FluentIcons.DocumentArrowRight, "Move the selected comment");
         Avalonia.Controls.ToolTip.SetTip(_moveCommentButton, "Move the selected comment to another place on its page. You can also drag it on the page");
         _moveCommentButton.Click += async (_, _) => await MoveCommentFromDialogAsync();
+
+        // Resizing without dragging: the new width and height, typed (Q54; WCAG 2.5.7).
+        _resizeCommentButton = new Button { IsEnabled = false }.WithIcon("Resize…", FluentIcons.FullScreenMaximize, "Resize the selected rectangle, ellipse, drawing, text box or stamp. You can also drag its handles on the page");
+        _resizeCommentButton.Click += async (_, _) => await ResizeCommentFromDialogAsync();
+        _view.CommentResized += (comment, bounds) => _ = ResizeCommentAsync(comment, bounds);
         _view.CommentPressed += comment =>
         {
             if (CommentsShown)
@@ -60,7 +66,7 @@ internal sealed partial class MainWindow
             }
         };
         _view.CommentMoved += (comment, dx, dy) => _ = MoveCommentAsync(comment, dx, dy);
-        return [_editCommentButton, _deleteCommentButton, _colourCommentButton, _moveCommentButton];
+        return [_editCommentButton, _deleteCommentButton, _colourCommentButton, _moveCommentButton, _resizeCommentButton];
     }
 
     private async Task MoveCommentFromDialogAsync()
@@ -77,9 +83,32 @@ internal sealed partial class MainWindow
         }
     }
 
+    private async Task ResizeCommentFromDialogAsync()
+    {
+        if (_comments.Selected is not PageAnnotation chosen || !ResizeAnnotation.CanResize(chosen.Kind) || _view.Session is not DocumentSession session
+            || chosen.PageIndex >= session.PageSizes.Count)
+        {
+            return;
+        }
+
+        if (await ResizeCommentDialog.AskAsync(this, chosen, session.PageSizes[chosen.PageIndex]) is PageRect bounds)
+        {
+            await ResizeCommentAsync(chosen, bounds);
+        }
+    }
+
+    private Task ResizeCommentAsync(PageAnnotation comment, PageRect bounds)
+    {
+        string what = CommentsPanel.KindName(comment.Kind).ToLowerInvariant();
+        _view.Rechoose(comment.PageIndex, comment.Index);
+        return ApplyAnnotationsAsync([new ResizeAnnotation(comment.PageIndex, comment.Index, bounds)],
+            $"Resized the {what} on page {comment.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it.");
+    }
+
     private Task MoveCommentAsync(PageAnnotation comment, double dx, double dy)
     {
         string what = CommentsPanel.KindName(comment.Kind).ToLowerInvariant();
+        _view.Rechoose(comment.PageIndex, comment.Index);
         return ApplyAnnotationsAsync([new MoveAnnotation(comment.PageIndex, comment.Index, dx, dy)],
             $"Moved the {what} on page {comment.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it.");
     }
@@ -108,6 +137,7 @@ internal sealed partial class MainWindow
         _deleteCommentButton?.SetValue(IsEnabledProperty, chosen);
         _colourCommentButton?.SetValue(IsEnabledProperty, chosen && CanRecolour(_comments.Selected!));
         _moveCommentButton?.SetValue(IsEnabledProperty, chosen && MoveAnnotation.CanMove(_comments.Selected!.Kind));
+        _resizeCommentButton?.SetValue(IsEnabledProperty, chosen && ResizeAnnotation.CanResize(_comments.Selected!.Kind));
     }
 
     private async Task MarkUpAsync(AnnotationKind kind)

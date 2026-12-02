@@ -10,6 +10,9 @@ internal enum DefaultZoom
     ActualSize,
     FitWidth,
     FitPage,
+
+    /// <summary>Fit the width, but no larger than actual size (Q54); the default.</summary>
+    Automatic,
 }
 
 /// <summary>
@@ -29,7 +32,7 @@ internal sealed class Preferences
     /// <summary>Whether Open Recent remembers the documents opened.</summary>
     public bool RememberRecent { get; set; } = true;
 
-    public DefaultZoom DefaultZoom { get; set; } = DefaultZoom.ActualSize;
+    public DefaultZoom DefaultZoom { get; set; } = DefaultZoom.Automatic;
 
     /// <summary>Light, dark, or as Windows is set (decisions for review, Q49).</summary>
     public AppTheme Theme { get; set; } = AppTheme.System;

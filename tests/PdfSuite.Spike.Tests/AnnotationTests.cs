@@ -520,6 +520,7 @@ public sealed class AnnotationTests
             new AddShape(1, AnnotationKind.Ellipse, new PageRect(1, 2, 30, 40), AnnotationColor.Blue, 5),
             new AddTextBox(2, new PageRect(5, 6, 70, 80), "Text\nbox", AnnotationColor.Green, 9, "Writer"),
             new AddStamp(3, StampKind.ForComment, 11, 12, "Stamper"),
+            new ResizeAnnotation(4, 2, new PageRect(10, 20, 130, 140)),
         ];
         buffer = new byte[AnnotationWire.SizeOf(fine)];
         writer = new PayloadWriter(buffer);
@@ -531,6 +532,93 @@ public sealed class AnnotationTests
         Assert.Equal(fine[1], back[1]);
         Assert.Equal(fine[2], back[2]);
         Assert.Equal(fine[3], back[3]);
+        Assert.Equal(fine[4], back[4]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Resizing_ARectangle_RedrawsItToFill_WithItsLineAsWideAsBefore(int quarterTurns)
+    {
+        byte[] first = Apply(BlankPage(quarterTurns), new AddShape(0, AnnotationKind.Rectangle, new PageRect(100, 200, 200, 260), AnnotationColor.Red, 4));
+        byte[] resized = Apply(first, new ResizeAnnotation(0, 0, new PageRect(100, 200, 300, 360)));
+
+        using var document = (PdfiumDocument)_pdfium.Open(resized);
+        QpdfAnnotation shape = Assert.Single(QpdfAnnotations.List(resized));
+        PageRect shown = Round(document.GetPageGeometry(0).ToDisplay(shape.Rect.Left, shape.Rect.Bottom, shape.Rect.Right, shape.Rect.Top));
+        Assert.Equal(new PageRect(100, 200, 300, 360), shown);
+
+        // The new right edge is drawn; the old one, now inside, is not.
+        static bool Red((byte R, byte G, byte B) p) => p.R > 150 && p.G < 90 && p.B < 90;
+        Assert.Contains(Pixels(Render(document, new PageRect(296, 260, 300, 300))), Red);
+        Assert.DoesNotContain(Pixels(Render(document, new PageRect(194, 220, 200, 240))), Red);
+
+        using QpdfEdit edit = QpdfEdit.Open(resized);
+        QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+        Assert.Equal(4, edit.NumberValue(edit.Get(edit.Get(annotation, "/BS"), "/W")));
+    }
+
+    [Fact]
+    public void Resizing_ADrawing_StretchesItsPoints_TextBoxesWrapAgain_AndStampsKeepTheirProportions()
+    {
+        byte[] first = Apply(BlankPage(0),
+            new AddInk(0, [[new PagePoint(100, 100), new PagePoint(150, 120)]], AnnotationColor.Blue, 2),
+            new AddTextBox(0, new PageRect(300, 300, 400, 300), "A text box with enough words to wrap over several lines", AnnotationColor.Red),
+            new AddStamp(0, StampKind.Draft, 300, 500));
+        IReadOnlyList<QpdfAnnotation> before = QpdfAnnotations.List(first);
+        double stampWidth = before[2].Rect.Right - before[2].Rect.Left, stampHeight = before[2].Rect.Top - before[2].Rect.Bottom;
+
+        byte[] resized = Apply(first,
+            new ResizeAnnotation(0, 0, new PageRect(99, 99, 201, 141)),
+            new ResizeAnnotation(0, 1, new PageRect(300, 300, 560, 310)),
+            new ResizeAnnotation(0, 2, new PageRect(300, 500, 300 + (2 * stampWidth), 501)));
+        IReadOnlyList<QpdfAnnotation> after = QpdfAnnotations.List(resized);
+
+        // The drawing's two points move to the corners of the new rectangle, inside half the 2-point line.
+        using (QpdfEdit edit = QpdfEdit.Open(resized))
+        {
+            QpdfObject ink = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            double[] points = [.. edit.Items(edit.Items(edit.Get(ink, "/InkList"))[0]).Select(edit.NumberValue)];
+            Assert.Equal(new[] { 100d, 692d, 200d, 652d }, points);
+        }
+
+        // The text box is as wide as asked; wider, its text needs fewer lines, so it is shorter.
+        Assert.Equal(260, Math.Round(after[1].Rect.Right - after[1].Rect.Left, 3));
+        Assert.True(after[1].Rect.Top - after[1].Rect.Bottom < before[1].Rect.Top - before[1].Rect.Bottom, "Wider, the text box should need fewer lines.");
+
+        // The stamp doubles both ways, whatever height was asked.
+        Assert.Equal((Math.Round(2 * stampWidth, 3), Math.Round(2 * stampHeight, 3)), (Math.Round(after[2].Rect.Right - after[2].Rect.Left, 3), Math.Round(after[2].Rect.Top - after[2].Rect.Bottom, 3)));
+
+        // The text box's text is drawn in its new rectangle.
+        using var document = (PdfiumDocument)_pdfium.Open(resized);
+        PageRect box = document.GetPageGeometry(0).ToDisplay(after[1].Rect.Left, after[1].Rect.Bottom, after[1].Rect.Right, after[1].Rect.Top);
+        byte[] pixels = Render(document, box, out int width, out int height);
+        Assert.NotNull(DarkBox(pixels, width, height, inset: 4));
+    }
+
+    [Fact]
+    public void Resizing_RefusesNotesMarkedTextAndTinySizes()
+    {
+        byte[] source = Fixtures.SimpleText();
+        (PageRect[] lines, _) = HeadingLines(source);
+        byte[] first = Apply(source,
+            new AddTextMarkup(0, AnnotationKind.Highlight, lines, AnnotationColor.Yellow),
+            new AddNote(0, 400, 100, AnnotationColor.Yellow, "Note"),
+            new AddShape(0, AnnotationKind.Ellipse, new PageRect(100, 300, 200, 400), AnnotationColor.Green, 2));
+
+        Assert.Throws<ArgumentException>(() => Apply(first, new ResizeAnnotation(0, 0, new PageRect(10, 10, 200, 200))));
+        Assert.Throws<ArgumentException>(() => Apply(first, new ResizeAnnotation(0, 1, new PageRect(10, 10, 200, 200))));
+        Assert.Throws<ArgumentException>(() => Apply(first, new ResizeAnnotation(0, 2, new PageRect(100, 300, 103, 400))));
+        Assert.Throws<ArgumentException>(() => Apply(first, new ResizeAnnotation(0, 2, new PageRect(double.NaN, 300, 200, 400))));
+        Assert.False(ResizeAnnotation.CanResize(AnnotationKind.Note));
+        Assert.True(ResizeAnnotation.CanResize(AnnotationKind.Stamp));
+
+        // Off the page, it is kept on the page.
+        byte[] kept = Apply(first, new ResizeAnnotation(0, 2, new PageRect(500, 700, 900, 1200)));
+        QpdfAnnotation ellipse = QpdfAnnotations.List(kept)[2];
+        Assert.Equal((500d, 612d, 0d), (Math.Round(ellipse.Rect.Left, 3), Math.Round(ellipse.Rect.Right, 3), Math.Round(ellipse.Rect.Bottom, 3)));
     }
 
     [Fact]

@@ -143,6 +143,23 @@ public sealed record MoveAnnotation(int PageIndex, int Index, double Dx, double 
 }
 
 /// <summary>
+/// Gives a comment a new rectangle, in points on the page as shown, kept on the page (decisions for
+/// review, Q54). Rectangles, ellipses and drawings are drawn again to fill it, their lines as wide as
+/// before; a text box's text is wrapped again to its new width, and it grows down if the text needs
+/// more room; a stamp keeps its proportions, taking the new width. Notes, which are icons, and marked
+/// text cannot be resized.
+/// </summary>
+public sealed record ResizeAnnotation(int PageIndex, int Index, PageRect Bounds) : AnnotationEdit(PageIndex)
+{
+    /// <summary>The smallest width and height, in points.</summary>
+    public const double MinSize = 6;
+
+    /// <summary>Whether comments of this kind can be resized.</summary>
+    public static bool CanResize(AnnotationKind kind) =>
+        kind is AnnotationKind.Rectangle or AnnotationKind.Ellipse or AnnotationKind.Drawing or AnnotationKind.TextBox or AnnotationKind.Stamp;
+}
+
+/// <summary>
 /// Replaces an annotation's comment (its /Contents); an empty one removes it. A text box's appearance
 /// is drawn again with the new text.
 /// </summary>

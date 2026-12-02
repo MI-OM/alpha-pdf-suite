@@ -20,6 +20,15 @@ internal sealed class PreferencesDialog : Window
     private readonly ComboBox _zoom;
     private readonly ComboBox _theme;
 
+    // The zooms a document can open at, Automatic first as the default (Q54).
+    private static readonly (string Name, DefaultZoom Zoom)[] ZoomChoices =
+    [
+        ("Automatic: fit the width, up to actual size", DefaultZoom.Automatic),
+        ("Actual size", DefaultZoom.ActualSize),
+        ("Fit width", DefaultZoom.FitWidth),
+        ("Fit page", DefaultZoom.FitPage),
+    ];
+
     public PreferencesDialog(Preferences preferences, Action clearRecent)
     {
         _preferences = preferences;
@@ -91,8 +100,8 @@ internal sealed class PreferencesDialog : Window
         var zoomLabel = new TextBlock { Text = "Open documents at", Margin = new Thickness(0, 0, 0, 4) };
         _zoom = new ComboBox
         {
-            ItemsSource = new[] { "Actual size", "Fit width", "Fit page" },
-            SelectedIndex = (int)preferences.DefaultZoom,
+            ItemsSource = ZoomChoices.Select(z => z.Name).ToArray(),
+            SelectedIndex = Math.Max(0, Array.FindIndex(ZoomChoices, z => z.Zoom == preferences.DefaultZoom)),
         };
         AutomationProperties.SetLabeledBy(_zoom, zoomLabel);
         content.Children.Add(zoomLabel);
@@ -103,7 +112,7 @@ internal sealed class PreferencesDialog : Window
         {
             _author.Text = string.Empty;
             _remember.IsChecked = true;
-            _zoom.SelectedIndex = (int)DefaultZoom.ActualSize;
+            _zoom.SelectedIndex = 0;
             _theme.SelectedIndex = (int)AppTheme.System;
         };
         var save = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(8, 0, 0, 0), Classes = { "accent" } };
@@ -133,7 +142,7 @@ internal sealed class PreferencesDialog : Window
     {
         _preferences.AuthorName = Preferences.Clean(_author.Text);
         _preferences.RememberRecent = _remember.IsChecked == true;
-        _preferences.DefaultZoom = (DefaultZoom)Math.Clamp(_zoom.SelectedIndex, 0, 2);
+        _preferences.DefaultZoom = ZoomChoices[Math.Clamp(_zoom.SelectedIndex, 0, ZoomChoices.Length - 1)].Zoom;
         _preferences.Theme = (AppTheme)Math.Clamp(_theme.SelectedIndex, 0, 2);
         Close(true);
     }
