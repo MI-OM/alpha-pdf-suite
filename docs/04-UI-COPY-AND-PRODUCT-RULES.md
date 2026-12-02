@@ -430,6 +430,18 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Before the first change to a signed document,** heading "Change a signed document?": "This document has a signature. Any change makes a new version in which it no longer matches, so apps will show it as broken. The file you opened is not changed." Buttons Change It and Cancel, Cancel the default. Asked once for each open document.
 
+## 5n. Remove Hidden Information (as built 2026-12-01, for review; decisions for review, Q43)
+
+**Dialog, heading "Remove Hidden Information":** "Choose what to remove before you share this document. Undo takes it back until you close the document." Then four tick boxes, each with what it removes below it, and "(none found)" or a count:
+- Document details and private data: "The title, author and other details, metadata, private data from the applications that made it, and page thumbnails."
+- Attached files (2): "Files attached to the document or to its comments."
+- Comments (7): "Highlights, notes, drawings, text boxes, stamps and other comments. Links and form fields stay." Unticked at first.
+- Scripts and actions (1): "Scripts, and actions that open programs or other files, send data or play media. Links to pages and websites stay."
+
+Buttons Remove (off until something is ticked) and Cancel.
+
+**Messages:** "Removed the document's details and private data, 2 attached files and 1 script or action. Ctrl+Z undoes it." / "This document has no hidden information to remove." / "This document's permissions do not allow removing its hidden information." / "We couldn't remove this document's hidden information."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

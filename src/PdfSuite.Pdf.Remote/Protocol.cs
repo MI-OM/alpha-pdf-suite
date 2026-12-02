@@ -36,6 +36,8 @@ public enum MessageKind : byte
     GetAttachmentData = 22,
     FlattenComments = 23,
     GetSignatures = 24,
+    FindHiddenInformation = 25,
+    RemoveHiddenInformation = 26,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -60,6 +62,8 @@ public enum MessageKind : byte
     AttachmentData = 122,
     Flattened = 123,
     Signatures = 124,
+    HiddenInformation = 125,
+    Sanitized = 126,
     Error = 199,
 }
 

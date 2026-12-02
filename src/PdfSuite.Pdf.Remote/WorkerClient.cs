@@ -876,6 +876,50 @@ public sealed class WorkerClient : IDisposable
         return AnnotationWire.ReadAnnotations(ref reader, pageCount);
     }
 
+    /// <summary>What hidden information the document holds; see <c>QpdfSanitize.Find</c>.</summary>
+    public async Task<HiddenFindings> FindHiddenInformationAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.FindHiddenInformation, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.HiddenInformation);
+        var reader = new PayloadReader(response.Payload);
+        return ReadFindings(ref reader);
+    }
+
+    /// <summary>A new version without the hidden information asked for; see <c>QpdfSanitize.Remove</c>.</summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid it.</exception>
+    public async Task<(byte[] Pdf, HiddenFindings Removed)> RemoveHiddenInformationAsync(int documentId, HiddenInformation remove, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32((remove.Details ? 1 : 0) | (remove.Attachments ? 2 : 0) | (remove.Comments ? 4 : 0) | (remove.Scripts ? 8 : 0));
+        using Message response = await RequestAsync(MessageKind.RemoveHiddenInformation, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Sanitized);
+        var reader = new PayloadReader(response.Payload);
+        HiddenFindings removed = ReadFindings(ref reader);
+        return (reader.Remaining.ToArray(), removed);
+    }
+
+    private static HiddenFindings ReadFindings(ref PayloadReader reader)
+    {
+        int details = reader.ReadInt32(), attachments = reader.ReadInt32(), comments = reader.ReadInt32(), scripts = reader.ReadInt32();
+        if (attachments < 0 || comments < 0 || scripts < 0)
+        {
+            throw new InvalidDataException("The worker sent impossible counts.");
+        }
+
+        return new HiddenFindings(details != 0, attachments, comments, scripts);
+    }
+
     /// <summary>The document's signatures, checked in the worker; see <see cref="PdfSignatures.Check"/>.</summary>
     public async Task<IReadOnlyList<DocumentSignature>> GetSignaturesAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

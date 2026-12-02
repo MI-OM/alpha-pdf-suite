@@ -43,6 +43,14 @@ public static class QpdfAttachments
 
     private sealed record Found(string Name, string Description, long? Size, int? Page, QpdfObject Stream);
 
+    /// <summary>How many file specifications with an embedded file a name tree holds.</summary>
+    internal static int CountInTree(QpdfEdit edit, QpdfObject tree)
+    {
+        int count = 0, budget = MaxNodes;
+        WalkNameTree(edit, tree, 0, [], ref budget, (_, spec) => count += edit.IsDictionary(spec) && edit.IsDictionary(edit.Get(spec, "/EF")) ? 1 : 0);
+        return count;
+    }
+
     private static List<Found> Find(QpdfEdit edit)
     {
         var found = new List<Found>();

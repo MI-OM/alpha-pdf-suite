@@ -463,6 +463,92 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>
+    /// Removes what the reader chooses of the document's hidden information (decisions for review, Q43;
+    /// copy rules §5n), as a new version with Undo.
+    /// </summary>
+    private async Task RemoveHiddenInformationAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        await SettleAsync();
+        HiddenFindings found;
+        try
+        {
+            found = await session.FindHiddenInformationAsync();
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            ShowBriefly("We couldn't look through this document.");
+            return;
+        }
+
+        if (!found.Any)
+        {
+            ShowBriefly("This document has no hidden information to remove.");
+            return;
+        }
+
+        if (await HiddenInformationDialog.AskAsync(this, found) is not HiddenInformation remove)
+        {
+            return;
+        }
+
+        HiddenFindings removed = new(false, 0, 0, 0);
+        await ApplyVersionAsync(
+            async s =>
+            {
+                var result = await s.RemoveHiddenInformationAsync(remove);
+                removed = result.Removed;
+                return result.Pdf;
+            },
+            string.Empty,
+            "We couldn't remove this document's hidden information.",
+            ex => ex is DocumentChangeNotAllowedException ? "This document's permissions do not allow removing its hidden information." : null,
+            describe: () => $"Removed {RemovedText(remove, removed)}. {Shortcuts.Label("Z")} undoes it.");
+
+        // What runs or opens here may have gone with it.
+        if (_activeTab is DocumentTab tab)
+        {
+            _ = LookForActiveContentAsync(tab);
+        }
+    }
+
+    // "the document's details, 3 attached files and 4 scripts or actions"
+    private static string RemovedText(HiddenInformation chosen, HiddenFindings counts)
+    {
+        var parts = new List<string>();
+        if (chosen.Details && counts.Details)
+        {
+            parts.Add("the document's details and private data");
+        }
+
+        if (chosen.Attachments && counts.Attachments > 0)
+        {
+            parts.Add(counts.Attachments == 1 ? "1 attached file" : $"{counts.Attachments} attached files");
+        }
+
+        if (chosen.Comments && counts.Comments > 0)
+        {
+            parts.Add(counts.Comments == 1 ? "1 comment" : $"{counts.Comments} comments");
+        }
+
+        if (chosen.Scripts && counts.Scripts > 0)
+        {
+            parts.Add(counts.Scripts == 1 ? "1 script or action" : $"{counts.Scripts} scripts or actions");
+        }
+
+        return parts.Count switch
+        {
+            0 => "nothing",
+            1 => parts[0],
+            _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1],
+        };
+    }
+
+    /// <summary>
     /// Makes the comments part of the pages (decisions for review, Q39; copy rules §5g), after asking,
     /// as a new version with Undo.
     /// </summary>
@@ -565,6 +651,12 @@ internal sealed partial class MainWindow
             _undo.RemoveAt(_undo.Count - 1);
             Push(_redo, current);
             UpdateEditButtons();
+
+            // The version shown may hold different content that does not run here (Q36, Q43).
+            if (_activeTab is DocumentTab tab)
+            {
+                _ = LookForActiveContentAsync(tab);
+            }
         }
     }
 
@@ -590,6 +682,12 @@ internal sealed partial class MainWindow
             _redo.RemoveAt(_redo.Count - 1);
             Push(_undo, current);
             UpdateEditButtons();
+
+            // The version shown may hold different content that does not run here (Q36, Q43).
+            if (_activeTab is DocumentTab tab)
+            {
+                _ = LookForActiveContentAsync(tab);
+            }
         }
     }
 

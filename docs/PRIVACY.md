@@ -21,7 +21,7 @@ Some changes you make are saved inside the document, where anyone you share it w
 - **Comments, drawings, text boxes and stamps:** their text, the date and time they were made, in UTC, their colour, and where they are on the page. Your name is added only if you enter one in Preferences. [Q16, Q31, Q32, Q33, Q34.]
 - **Document details**, if you edit them: title, author, subject and keywords, and the date of the change, in UTC. [Q19.]
 
-The app tells you this where you make these changes.
+The app tells you this where you make these changes. Document, Remove Hidden Information… removes details, attached files, comments and scripts from a document before you share it. [Q43.]
 
 ## Network use
 

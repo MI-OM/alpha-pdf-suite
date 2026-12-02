@@ -117,7 +117,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 |---|---|---|---|
 | Open password-protected PDFs | v1 | Prototyped | See 4.1 |
 | AES-256 encryption and permissions | v1 | Prototyped (no user interface) | Through qpdf, in the worker. Verified on all three OSes, with PDFium refusing wrong passwords (S4) |
-| Metadata sanitisation workflow | v1 | Not started | The redaction scrub removes document-level metadata (S5) |
+| Metadata sanitisation workflow | v1 | Prototyped | Document, Remove Hidden Information…: details and private data, attached files, comments, and scripts and actions, each found and counted, removed as chosen with Undo, keeping encryption (Q43). Hidden text in page content and hidden layers are not handled yet. The redaction scrub removes document-level metadata (S5) |
 | Redaction (rasterise, rewrite, scrub, verify) | v1 | Prototyped (no user interface) | Every canary removed; every negative control rejected; all three OSes (S5; ADR-0006). Runs in the worker |
 | Redaction that keeps vector content and text | Later | Not started | A glyph-level probe works for some fonts (finding 36) |
 | Warn about embedded files, suspicious links, active content | v1 | Prototyped | On opening, qpdf looks through the document's structure in the worker; a bar says what it holds that never runs or opens here (scripts, attached files, actions opening other files or programs, forms that send data, XFA forms, media), with Details… and Dismiss (Q36). Links are confirmed one by one when followed (Q35) |

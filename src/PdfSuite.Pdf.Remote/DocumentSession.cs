@@ -190,6 +190,20 @@ public sealed class DocumentSession : IDisposable
         return await client.FlattenCommentsAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>What hidden information the document holds (decisions for review, Q43).</summary>
+    public async Task<HiddenFindings> FindHiddenInformationAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.FindHiddenInformationAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A new version without the hidden information asked for, and what was removed.</summary>
+    public async Task<(byte[] Pdf, HiddenFindings Removed)> RemoveHiddenInformationAsync(HiddenInformation remove, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.RemoveHiddenInformationAsync(documentId, remove, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document's signatures, their integrity checked (decisions for review, Q42).</summary>
     public async Task<IReadOnlyList<DocumentSignature>> GetSignaturesAsync(CancellationToken cancellationToken = default)
     {

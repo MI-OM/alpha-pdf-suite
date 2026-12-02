@@ -130,6 +130,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.GetSignatures:
                     GetSignatures(request);
                     break;
+                case MessageKind.FindHiddenInformation:
+                    FindHiddenInformation(request);
+                    break;
+                case MessageKind.RemoveHiddenInformation:
+                    RemoveHiddenInformation(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -566,6 +572,42 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Attachments, request.RequestId, payload);
+    }
+
+    // Payload: [docId]. Response: HiddenInformation, [int32 details][int32 attachments][int32 comments][int32 scripts].
+    private void FindHiddenInformation(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        HiddenFindings found = QpdfSanitize.Find(document.Data, _passwords[id]);
+        MessageIO.Write(output, MessageKind.HiddenInformation, request.RequestId, Counts(found));
+    }
+
+    // Payload: [docId][int32 flags: 1 details, 2 attachments, 4 comments, 8 scripts]. Response: Sanitized,
+    // the counts removed then the new document. Permissions as for other changes: modify (bit 4),
+    // and comments (bit 6) when comments go.
+    private void RemoveHiddenInformation(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), flags = reader.ReadInt32();
+        var remove = new HiddenInformation((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0);
+        var document = (PdfiumDocument)_documents[id];
+        PdfPermissions permissions = document.GetDocumentInfo().Permissions;
+        bool allowed = permissions.Modify && (!remove.Comments || permissions.AnnotateAndFillForms);
+        SanitizeResult result = QpdfSanitize.Remove(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), remove);
+        byte[] counts = Counts(result.Removed);
+        MessageIO.Write(output, MessageKind.Sanitized, request.RequestId, [.. counts, .. result.Pdf]);
+    }
+
+    private static byte[] Counts(HiddenFindings found)
+    {
+        byte[] payload = new byte[16];
+        var writer = new PayloadWriter(payload);
+        writer.WriteInt32(found.Details ? 1 : 0);
+        writer.WriteInt32(found.Attachments);
+        writer.WriteInt32(found.Comments);
+        writer.WriteInt32(found.Scripts);
+        return payload;
     }
 
     // Payload: [docId]. Response: Signatures (SignatureWire): each signature checked here, where the
