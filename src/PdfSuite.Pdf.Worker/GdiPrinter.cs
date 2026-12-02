@@ -25,14 +25,16 @@ internal static unsafe partial class GdiPrinter
     private const int ERROR_CANCELLED = 1223;
 
     /// <summary>
-    /// Prints the pages, each centred on the paper at actual size, shrunk to fit the printable
-    /// area if larger, and turned a quarter if its orientation differs from the paper's.
+    /// Prints the pages, each placed by <see cref="PrintLayout"/> as the print preview shows it: sized
+    /// as asked, turned a quarter when automatic orientation is on and its shape differs from the
+    /// paper's, centred and kept in the printable area (decisions for review, Q55).
     /// </summary>
-    /// <param name="devMode">The printer settings from the Print dialog, or empty for the printer's defaults.</param>
+    /// <param name="devMode">The printer settings from the Print window, or empty for the printer's defaults.</param>
     /// <param name="outputFile">For print-to-file drivers; null to print normally.</param>
     /// <returns>The number of pages sent; 0 if the user cancelled when the job started.</returns>
     public static int Print(
-        PdfiumDocument document, string printerName, ReadOnlySpan<byte> devMode, IReadOnlyList<int> pages, string title, string? outputFile)
+        PdfiumDocument document, string printerName, ReadOnlySpan<byte> devMode, IReadOnlyList<int> pages, string title, string? outputFile,
+        PrintScaling scaling = PrintScaling.ShrinkOversized, bool autoRotate = true)
     {
         nint dc;
         fixed (byte* settings = devMode)
@@ -76,7 +78,7 @@ internal static unsafe partial class GdiPrinter
                         throw new Win32Exception(Marshal.GetLastPInvokeError(), "The printer did not accept a page.");
                     }
 
-                    PrintPage(document, dc, pageIndex);
+                    PrintPage(document, dc, pageIndex, scaling, autoRotate);
                     if (EndPage(dc) <= 0)
                     {
                         throw new Win32Exception(Marshal.GetLastPInvokeError(), "The printer did not finish a page.");
@@ -102,25 +104,19 @@ internal static unsafe partial class GdiPrinter
         }
     }
 
-    private static void PrintPage(PdfiumDocument document, nint dc, int pageIndex)
+    private static void PrintPage(PdfiumDocument document, nint dc, int pageIndex, PrintScaling scaling, bool autoRotate)
     {
-        PageSize size = document.GetPageSize(pageIndex);
-        int paperWidth = GetDeviceCaps(dc, PHYSICALWIDTH);
-        int paperHeight = GetDeviceCaps(dc, PHYSICALHEIGHT);
-        bool rotate = (size.Width > size.Height) != (paperWidth > paperHeight);
-        double widthPoints = rotate ? size.Height : size.Width;
-        double heightPoints = rotate ? size.Width : size.Height;
-
-        double width = widthPoints * GetDeviceCaps(dc, LOGPIXELSX) / 72.0;
-        double height = heightPoints * GetDeviceCaps(dc, LOGPIXELSY) / 72.0;
-        double shrink = Math.Min(1, Math.Min(GetDeviceCaps(dc, HORZRES) / width, GetDeviceCaps(dc, VERTRES) / height));
-        width *= shrink;
-        height *= shrink;
+        int dpiX = GetDeviceCaps(dc, LOGPIXELSX), dpiY = GetDeviceCaps(dc, LOGPIXELSY);
+        int offsetX = GetDeviceCaps(dc, PHYSICALOFFSETX), offsetY = GetDeviceCaps(dc, PHYSICALOFFSETY);
+        PrintSheet sheet = PrintSheet.FromDevice(
+            GetDeviceCaps(dc, PHYSICALWIDTH), GetDeviceCaps(dc, PHYSICALHEIGHT), offsetX, offsetY, GetDeviceCaps(dc, HORZRES), GetDeviceCaps(dc, VERTRES), dpiX, dpiY);
+        PrintPlacement place = PrintLayout.Place(document.GetPageSize(pageIndex), sheet, scaling, autoRotate);
 
         // Device coordinates start at the printable area's corner, not the paper's.
-        int x = (int)Math.Round(((paperWidth - width) / 2) - GetDeviceCaps(dc, PHYSICALOFFSETX));
-        int y = (int)Math.Round(((paperHeight - height) / 2) - GetDeviceCaps(dc, PHYSICALOFFSETY));
-        document.RenderToDeviceContext(dc, pageIndex, x, y, (int)Math.Round(width), (int)Math.Round(height), rotate ? 1 : 0);
+        int x = (int)Math.Round((place.Left * dpiX / 72.0) - offsetX);
+        int y = (int)Math.Round((place.Top * dpiY / 72.0) - offsetY);
+        int width = (int)Math.Round(place.Width * dpiX / 72.0), height = (int)Math.Round(place.Height * dpiY / 72.0);
+        document.RenderToDeviceContext(dc, pageIndex, x, y, width, height, place.Rotate ? 1 : 0);
     }
 
     [LibraryImport("gdi32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]

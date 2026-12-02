@@ -873,8 +873,14 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         string title = reader.ReadString() ?? "Document";
         string? outputFile = reader.ReadString();
         ReadOnlySpan<byte> devMode = reader.ReadBytes(reader.ReadInt32());
+        var scaling = (PrintScaling)reader.ReadInt32();
+        if (!Enum.IsDefined(scaling))
+        {
+            throw new ArgumentException("Unknown print scaling.");
+        }
 
-        int printed = GdiPrinter.Print(document, printer, devMode, pages, title, outputFile);
+        bool autoRotate = reader.ReadInt32() != 0;
+        int printed = GdiPrinter.Print(document, printer, devMode, pages, title, outputFile, scaling, autoRotate);
 
         Span<byte> payload = stackalloc byte[4];
         new PayloadWriter(payload).WriteInt32(printed);

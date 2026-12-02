@@ -260,6 +260,44 @@ public sealed class WorkerPipelineTests : IDisposable
         }
     }
 
+    // Q55: the printer places pages as the print preview does. A landscape page on portrait paper is
+    // turned to fill it when orientation is automatic, and otherwise kept upright, shrunk to the
+    // paper's width and centred, leaving the top and bottom of the sheet empty.
+    [Fact]
+    public async Task Print_PlacesALandscapePage_AsThePreviewDoes()
+    {
+        Assert.SkipUnless(PrintToPdfInstalled(), "Needs Windows with the Microsoft Print to PDF printer (spike S3).");
+
+        byte[] landscape = PdfSuite.Pdf.Qpdf.QpdfPages.Rebuild([new(Fixtures.SimpleText())], [new(0, 0, 1)]);
+        RemoteDocument document = await _client.OpenAsync(landscape, password: null, Ct);
+        string turned = Path.Combine(Path.GetTempPath(), $"fiypdf-print-turned-{Guid.NewGuid():N}.pdf");
+        string upright = Path.Combine(Path.GetTempPath(), $"fiypdf-print-upright-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            Assert.Equal(1, await _client.PrintAsync(document.Id, new PrintJob("Microsoft Print to PDF", [], [0], "fiypdf print test", turned), Ct));
+            Assert.Equal(1, await _client.PrintAsync(document.Id, new PrintJob("Microsoft Print to PDF", [], [0], "fiypdf print test", upright, AutoRotate: false), Ct));
+
+            var engine = new PdfSuite.Pdf.Pdfium.PdfiumEngine();
+            using IPdfDocument turnedResult = engine.Open(await WaitForPrintedFileAsync(turned));
+            using IPdfDocument uprightResult = engine.Open(await WaitForPrintedFileAsync(upright));
+            Assert.Equal(new PageSize(612, 792), uprightResult.GetPageSize(0));
+
+            // Upright, the page is 612 by 473 points, centred: nothing above 150 points or below 650.
+            var top = new PixelRegion(0, 0, 612, 150);
+            var bottom = new PixelRegion(0, 650, 612, 142);
+            Assert.Equal(0, DarkPixels(uprightResult, top) + DarkPixels(uprightResult, bottom));
+            Assert.True(DarkPixels(uprightResult, new PixelRegion(0, 150, 612, 500)) > 200, "The upright page should be printed in the middle of the sheet.");
+
+            // Turned, it fills the sheet, so its text reaches the top or bottom too.
+            Assert.True(DarkPixels(turnedResult, top) + DarkPixels(turnedResult, bottom) > 200, "The turned page should fill the sheet.");
+        }
+        finally
+        {
+            File.Delete(turned);
+            File.Delete(upright);
+        }
+    }
+
     [Fact]
     public void DisposingTheClient_EndsTheWorkerProcess()
     {

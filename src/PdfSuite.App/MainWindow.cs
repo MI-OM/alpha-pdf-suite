@@ -829,17 +829,8 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        PrintJob? job;
-        try
-        {
-            job = WindowsPrintDialog.Show(TryGetPlatformHandle()?.Handle ?? 0, session.PageSizes.Count, _view.CurrentPage, _documentName);
-        }
-        catch (Win32Exception)
-        {
-            ShowMessage("The Print dialog could not be shown.");
-            return;
-        }
-
+        // fiypdf's own Print window, with a preview (Q55).
+        PrintJob? job = await PrintDialog.AskAsync(this, session, _view.CurrentPage, _documentName);
         if (job is null)
         {
             return;

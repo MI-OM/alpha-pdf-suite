@@ -746,6 +746,11 @@ Do not expose a privacy toggle for telemetry or network behaviour that is not ac
 - **Message:** "Resized the text box on page 1. Ctrl+Z undoes it."
 - **Zoom menu:** Automatic, Fit Width, Fit Page, Actual Size, then 50 % to 400 %.
 
+## 14c. Print (as built 2026-12-01, for review; decisions for review, Q55)
+
+- **Window "Print":** Printer (the installed printers, the default first), "Printer Properties…" ("The printer's own settings: paper, quality, colour, both sides and more"); Copies, and "Collate" when more than one ("Print each copy whole before the next, rather than each page's copies together"); Pages: "All 12 pages", "Current page (3)", "Pages" with "For example 1–3, 5", and when the range is wrong "Type pages from 1 to 12, such as 1–3, 5."; Orientation: Automatic ("Automatic turns each page to suit the paper"), Portrait, Landscape; Size: "Actual size, shrinking pages too large", "Fit to the paper", "Actual size"; the preview's "Sheet 1 of 3 · page 1" with Previous sheet and Next sheet; buttons Print (main) and Cancel.
+- **With no printer:** "No printer is installed. Add one in Windows Settings, Bluetooth & devices, Printers & scanners."
+
 ## 15. About screen
 
 **Product name:** fiypdf, with "Version 0.1.0 (preview), build 1a2b3c4" below it.

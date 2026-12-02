@@ -33,7 +33,18 @@ public sealed record RemoteDocument(int Id, IReadOnlyList<PageSize> PageSizes);
 /// from the Print dialog, or is empty for the printer's defaults. <paramref name="OutputFile"/>
 /// is for print-to-file drivers such as Microsoft Print to PDF.
 /// </summary>
-public sealed record PrintJob(string PrinterName, byte[] DevMode, IReadOnlyList<int> Pages, string Title, string? OutputFile = null);
+/// <summary>
+/// A print: the printer and its settings (a DEVMODE, which carries copies, collation, paper and
+/// orientation), the pages in order, and how each is sized and turned on the paper (Q55).
+/// </summary>
+public sealed record PrintJob(
+    string PrinterName,
+    byte[] DevMode,
+    IReadOnlyList<int> Pages,
+    string Title,
+    string? OutputFile = null,
+    PrintScaling Scaling = PrintScaling.ShrinkOversized,
+    bool AutoRotate = true);
 
 public sealed record WorkerExit(int? ExitCode);
 
@@ -558,7 +569,7 @@ public sealed class WorkerClient : IDisposable
         Pending pending = Register(id, TimeSpan.FromSeconds(30 + (10 * job.Pages.Count)));
 
         byte[] payload = new byte[8 + (4 * job.Pages.Count) + PayloadWriter.SizeOf(job.PrinterName)
-            + PayloadWriter.SizeOf(job.Title) + PayloadWriter.SizeOf(job.OutputFile) + 4 + job.DevMode.Length];
+            + PayloadWriter.SizeOf(job.Title) + PayloadWriter.SizeOf(job.OutputFile) + 4 + job.DevMode.Length + 8];
         var writer = new PayloadWriter(payload);
         writer.WriteInt32(documentId);
         writer.WriteInt32(job.Pages.Count);
@@ -572,6 +583,8 @@ public sealed class WorkerClient : IDisposable
         writer.WriteString(job.OutputFile);
         writer.WriteInt32(job.DevMode.Length);
         writer.WriteBytes(job.DevMode);
+        writer.WriteInt32((int)job.Scaling);
+        writer.WriteInt32(job.AutoRotate ? 1 : 0);
         Send(MessageKind.Print, id, payload);
 
         Message response;
