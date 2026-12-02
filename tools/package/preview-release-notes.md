@@ -21,22 +21,17 @@ A Windows 11 design: light and dark themes, or as Windows is set (Edit › Prefe
 
 ## What it does
 
-Read and search PDFs, which open fitted to the window; **replace text** (Ctrl+H) in the document's own fonts, the rest of the line moving to fit; **fill in forms** from the Form panel or by clicking fields; **sign** with a signature you draw or type; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; attach files and save or remove attached ones; redact; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print from fiypdf's own Print window, with a preview of each sheet. Every change can be undone until you save a copy. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
+Read and search PDFs, which open fitted to the window; **edit text** in place (Ctrl+E) and **replace text** (Ctrl+H) in the document's own fonts, the rest of the line moving to fit; **fill in forms** from the Form panel or by clicking fields, and flatten them; **sign** with a signature you draw or type; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; add page numbers, headers, footers and watermarks; make PDFs from photos and scans; add, rename and delete bookmarks; attach files and save or remove attached ones; redact; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print from fiypdf's own Print window, with a preview of each sheet. Every change can be undone until you save a copy. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
 
 ## New in this preview
 
-- **Edit Text** (Edit › Edit Text…, Ctrl+E, or right-click): change the selected text in place.
-- **Page numbers, headers, footers and watermarks** (Pages menu).
-- **Search Results**: List All in the find box shows every match with its line.
-- **Bookmarks**: add, rename and delete them in the Outline panel.
-- **Flatten Form**: make a filled form's answers part of the pages.
+- **Page numbers, headers, footers and watermarks** (Pages › Add Page Numbers…, Header & Footer…, Watermark…).
 - **Images**: make a PDF of photos or scans (Pages › Create PDF from Images…, or just open an image); drop PDFs or images on the Pages panel to insert them.
-- **Find and Replace** (Edit › Replace…, Ctrl+H): Replace and Replace All, in the document's own fonts where they have the letters; the rest of the line moves to fit, and nothing else on the page moves.
-- **Forms**: fill in text fields, check boxes, radio buttons and lists from the Form panel, or click a field on the page. Form fields are now shown and printed; before, filled-in forms looked empty.
-- **Redaction** (Protect › Mark for Redaction, Apply Redactions…): mark text, areas or search results, then remove what is under them for good; fiypdf checks the file afterwards.
-- **Sign** (Protect › Sign…): draw or type a signature and place it on the page. This is a picture of a signature, not a digital signature.
-- **Print window** with a preview of each sheet, printer, copies, pages, orientation and size.
-- **Attachments**: attach files to a document, and remove them, from the Attachments panel.
+- **Search Results**: List All in the find box shows every match with its line; choose one to go to it.
+- **Bookmarks**: add, rename and delete them in the Outline panel.
+- **Flatten Form** (Protect › Flatten Form…): make a filled form's answers part of the pages.
+
+Earlier previews added Edit Text, Find and Replace, forms, redaction, Sign, the Print window and attachments.
 
 ## Report a problem
 

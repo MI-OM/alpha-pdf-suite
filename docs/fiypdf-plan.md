@@ -314,6 +314,17 @@ and the decisions recorded, as with the features so far.
 Phase 1 alone takes testers from "unzip a folder" to "run an installer". Phases 2 to 5 each ship as
 a new preview installer.
 
+**After the phases (2026-12-01 to 02), toward Acrobat's everyday features**, each recorded in
+docs/decisions-for-review.md and released as previews 3 to 5: automatic zoom and comment resizing
+(Q54), fiypdf's Print window with a preview (Q55), Sign (Q56), attaching files (Q57), Find and
+Replace (Q58), forms filled and drawn (Q59; fields were never drawn before), redaction in the app
+(Q60), Edit Text (Q61), page numbers, headers, footers and watermarks (Q62), images into PDFs and
+drops on the Pages panel (Q63), the Search Results panel (Q64), editing bookmarks (Q65) and
+flattening forms (Q66). Still missing against Acrobat, in the order I would take them: OCR of
+scanned pages, digital signing with a certificate (an identity and legal question for the
+maintainer), converting Office documents, comparing two documents, and re-wrapping paragraphs when
+text is edited.
+
 ## 7. Risks
 
 | Risk | What I will do |
