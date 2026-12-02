@@ -16,18 +16,37 @@ namespace PdfSuite.App;
 internal sealed class AttachmentsPanel : DockPanel
 {
     private readonly TextBlock _intro = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 12, 8) };
+    private readonly Button _add;
     private readonly Button _save;
+    private readonly Button _remove;
     private ListBox _list;
     private Func<AttachedFile, Task>? _saveFile;
 
     public AttachmentsPanel()
     {
-        _save = new Button { IsEnabled = false, Margin = new Thickness(8, 0, 0, 8) }.WithIcon("Save Attachment…", FluentIcons.SaveCopy, "Save the chosen file. It is not opened.");
+        // Attach File…, Save Attachment… and Remove (Q57).
+        _add = new Button { IsEnabled = false }.WithIcon("Attach File…", FluentIcons.Add, "Attach a file from your device to this document");
+        _add.Click += (_, _) => AddRequested?.Invoke();
+        _save = new Button { IsEnabled = false }.WithIcon("Save Attachment…", FluentIcons.SaveCopy, "Save the chosen file. It is not opened.");
         _save.Click += async (_, _) => await SaveChosenAsync();
+        _remove = new Button { IsEnabled = false }.WithIcon("Remove", FluentIcons.Delete, "Remove the chosen file from this document. A file in a comment goes with its comment.");
+        _remove.Click += (_, _) =>
+        {
+            if (_list?.SelectedItem is AttachedFile file)
+            {
+                RemoveRequested?.Invoke(file);
+            }
+        };
+        foreach (Button button in new[] { _add, _save, _remove })
+        {
+            Ui.ShowLabel(button, false);
+        }
+
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(8, 0, 0, 8), Children = { _add, _save, _remove } };
         SetDock(_intro, Dock.Top);
-        SetDock(_save, Dock.Top);
+        SetDock(tools, Dock.Top);
         Children.Add(_intro);
-        Children.Add(_save);
+        Children.Add(tools);
         _list = NewList([]);
         Children.Add(_list);
         Show(null, null);
@@ -52,7 +71,11 @@ internal sealed class AttachmentsPanel : DockPanel
                 AutomationProperties.SetName(e.Container, Describe(file));
             }
         };
-        list.SelectionChanged += (_, _) => _save.IsEnabled = _saveFile is not null && list.SelectedItem is AttachedFile;
+        list.SelectionChanged += (_, _) =>
+        {
+            _save.IsEnabled = _saveFile is not null && list.SelectedItem is AttachedFile;
+            _remove.IsEnabled = _saveFile is not null && list.SelectedItem is AttachedFile { PageIndex: null };
+        };
         list.DoubleTapped += async (_, _) => await SaveChosenAsync();
         return list;
     }
@@ -70,13 +93,20 @@ internal sealed class AttachmentsPanel : DockPanel
         Children.Remove(_list);
         _list = NewList(files ?? []);
         Children.Add(_list);
-        _save.IsVisible = files is { Count: > 0 };
+        _add.IsEnabled = files is not null && save is not null;
         _save.IsEnabled = false;
+        _remove.IsEnabled = false;
         if (files is { Count: > 0 })
         {
             _list.SelectedIndex = 0;
         }
     }
+
+    /// <summary>Raised to attach a file.</summary>
+    public event Action? AddRequested;
+
+    /// <summary>Raised to remove a file the document holds itself.</summary>
+    public event Action<AttachedFile>? RemoveRequested;
 
     private async Task SaveChosenAsync()
     {

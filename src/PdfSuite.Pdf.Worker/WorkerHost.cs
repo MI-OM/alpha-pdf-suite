@@ -136,6 +136,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.RemoveHiddenInformation:
                     RemoveHiddenInformation(request);
                     break;
+                case MessageKind.Attach:
+                    Attach(request);
+                    break;
+                case MessageKind.Detach:
+                    Detach(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -597,6 +603,31 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         SanitizeResult result = QpdfSanitize.Remove(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), remove);
         byte[] counts = Counts(result.Removed);
         MessageIO.Write(output, MessageKind.Sanitized, request.RequestId, [.. counts, .. result.Pdf]);
+    }
+
+    // Payload: [int32 document][name][description][int32 length][bytes]. Response: Transformed (Q57).
+    private void Attach(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        string name = reader.ReadString() ?? "attachment";
+        string description = reader.ReadString() ?? string.Empty;
+        ReadOnlySpan<byte> data = reader.ReadBytes(reader.ReadInt32());
+        var document = (PdfiumDocument)_documents[id];
+        bool allowed = document.GetDocumentInfo().Permissions.Modify;
+        byte[] result = QpdfAttachments.Attach(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), name, description, data, DateTimeOffset.UtcNow);
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 document][int32 attachment]. Response: Transformed (Q57).
+    private void Detach(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), index = reader.ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        bool allowed = document.GetDocumentInfo().Permissions.Modify;
+        byte[] result = QpdfAttachments.Detach(new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), index);
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
     }
 
     private static byte[] Counts(HiddenFindings found)

@@ -218,6 +218,20 @@ public sealed class DocumentSession : IDisposable
         return await client.GetAttachmentsAsync(documentId, PageSizes.Count, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version of the document with a file attached (Q57).</summary>
+    public async Task<byte[]> AttachAsync(string name, string description, byte[] data, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.AttachAsync(documentId, name, description, data, WorkerClient.StructureTimeout(_data.LongLength + data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version of the document without one of its attached files (Q57).</summary>
+    public async Task<byte[]> DetachAsync(int index, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.DetachAsync(documentId, index, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>An attached file's data, to save; never opened.</summary>
     public async Task<byte[]> GetAttachmentDataAsync(int index, CancellationToken cancellationToken = default)
     {

@@ -17,6 +17,74 @@ internal sealed partial class MainWindow
     private readonly AttachmentsPanel _attachmentsPanel = new();
     private DocumentSession? _attachmentsFor;
 
+    /// <summary>
+    /// Attaches files chosen from the device (Q57), each as a new version with Undo. A file of more than
+    /// 64 MB is refused before it is read.
+    /// </summary>
+    private async Task AttachFilesAsync()
+    {
+        if (_view.Session is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Attach files", AllowMultiple = true });
+        foreach (IStorageFile file in files)
+        {
+            string name = file.Name;
+            if ((await file.GetBasicPropertiesAsync()).Size is ulong size && size > (ulong)QpdfAttachmentLimit)
+            {
+                ShowBriefly($"“{name}” is too large to attach here (over {QpdfAttachmentLimit / (1024 * 1024)} MB).");
+                continue;
+            }
+
+            byte[] data;
+            try
+            {
+                await using Stream stream = await file.OpenReadAsync();
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                data = buffer.ToArray();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ShowBriefly($"We couldn't read “{name}”.");
+                continue;
+            }
+
+            await ApplyVersionAsync(
+                s => s.AttachAsync(name, string.Empty, data),
+                string.Empty,
+                $"We couldn't attach “{name}”.",
+                ex => ex is DocumentChangeNotAllowedException ? "This document's permissions do not allow attaching files." : null,
+                describe: () => $"Attached “{name}”. {Shortcuts.Label("Z")} undoes it.");
+        }
+
+        ShowPanel(AttachmentsTab);
+        if (_activeTab is DocumentTab tab)
+        {
+            _ = LookForActiveContentAsync(tab);
+        }
+    }
+
+    /// <summary>Removes a file the document holds itself (Q57), as a new version with Undo.</summary>
+    private async Task DetachFileAsync(AttachedFile file)
+    {
+        await ApplyVersionAsync(
+            s => s.DetachAsync(file.Index),
+            string.Empty,
+            $"We couldn't remove “{file.Name}”.",
+            ex => ex is DocumentChangeNotAllowedException ? "This document's permissions do not allow removing attached files." : null,
+            describe: () => $"Removed “{file.Name}” from the attached files. {Shortcuts.Label("Z")} undoes it.");
+        if (_activeTab is DocumentTab tab)
+        {
+            _ = LookForActiveContentAsync(tab);
+        }
+    }
+
+    // The largest file attached (QpdfAttachments.MaxAttachSize, which the app does not reference).
+    private const long QpdfAttachmentLimit = 64L * 1024 * 1024;
+
     /// <summary>Protect, Attachments…: shows the Attachments panel (Q53).</summary>
     private Task ShowAttachmentsAsync()
     {

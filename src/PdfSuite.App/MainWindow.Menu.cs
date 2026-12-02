@@ -88,6 +88,7 @@ internal sealed partial class MainWindow
             Item("Si_gnatures…", ShowSignaturesAsync, null, Open),
             Item("Remo_ve Hidden Information…", RemoveHiddenInformationAsync, null, Open),
             Item("Attac_hments…", ShowAttachmentsAsync, null, Open),
+            Item("Attach _File…", AttachFilesAsync, null, Open),
             new Separator(),
             Item("Edit _Details…", EditDetailsFromMenuAsync, null, Open),
             Item("Document _Properties", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open));

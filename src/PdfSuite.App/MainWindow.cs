@@ -133,6 +133,8 @@ internal sealed partial class MainWindow : Window
         _tabsBar.Chosen += tab => _ = ShowTabAsync(tab);
         _tabsBar.CloseRequested += tab => _ = CloseTabAsync(tab);
         _notice.AttachmentsRequested += () => _ = ShowAttachmentsAsync();
+        _attachmentsPanel.AddRequested += () => _ = AttachFilesAsync();
+        _attachmentsPanel.RemoveRequested += file => _ = DetachFileAsync(file);
         _notice.SignaturesRequested += () => _ = ShowSignaturesAsync();
         _notice.Dismissed += () =>
         {

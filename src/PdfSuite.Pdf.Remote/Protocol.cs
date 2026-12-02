@@ -38,6 +38,8 @@ public enum MessageKind : byte
     GetSignatures = 24,
     FindHiddenInformation = 25,
     RemoveHiddenInformation = 26,
+    Attach = 27,
+    Detach = 28,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 

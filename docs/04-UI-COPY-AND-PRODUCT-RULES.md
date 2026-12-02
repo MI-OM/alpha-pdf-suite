@@ -411,6 +411,15 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - We couldn't read “factur-x.xml” from the document. Nothing was saved.
 - We couldn't read this document's attachments.
 
+**Attach and remove (Q57), in the Attachments panel:** icon buttons Attach File… ("Attach a file from your device to this document"), Save Attachment… ("Save the chosen file. It is not opened.") and Remove ("Remove the chosen file from this document. A file in a comment goes with its comment."); also Protect, Attach File…. The file picker is titled "Attach files" and takes several.
+
+- Attached “minutes.docx”. Ctrl+Z undoes it.
+- Removed “factur-x.xml” from the attached files. Ctrl+Z undoes it.
+- “video.mp4” is too large to attach here (over 64 MB).
+- We couldn't read “minutes.docx”.
+- We couldn't attach “minutes.docx”. / We couldn't remove “factur-x.xml”.
+- This document's permissions do not allow attaching files. / This document's permissions do not allow removing attached files.
+
 ## 5l. Page layout (as built 2026-12-01, for review; decisions for review, Q40)
 
 **Menu:** View, Page Layout: One Page, Two Pages, Two Pages with Cover; the one in use is checked.

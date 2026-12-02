@@ -56,6 +56,48 @@ public sealed class AttachmentTests
         await Assert.ThrowsAsync<WorkerException>(() => session.GetAttachmentDataAsync(7, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public void AFileIsAttached_WithItsSizeDateAndDescription_UnderAUniqueName()
+    {
+        var now = new DateTimeOffset(2026, 12, 2, 1, 30, 0, TimeSpan.Zero);
+        byte[] once = QpdfAttachments.Attach(new PageSource(Fixtures.SimpleText()), "notes.txt", "Meeting notes", Notes, now);
+        byte[] twice = QpdfAttachments.Attach(new PageSource(once), "Notes.txt", string.Empty, Invoice, now);
+        byte[] unsafeName = QpdfAttachments.Attach(new PageSource(twice), @"..\evil.exe", string.Empty, Invoice, now);
+
+        IReadOnlyList<AttachedFile> files = QpdfAttachments.List(unsafeName);
+        Assert.Equal(new[] { "Notes (2).txt", "evil.exe", "notes.txt" }, files.Select(f => f.Name));
+        Assert.Equal("Meeting notes", files[2].Description);
+        Assert.Equal(Notes.Length, files[2].Size);
+        Assert.Equal(Notes, QpdfAttachments.Data(unsafeName, null, 2));
+        Assert.Equal(Invoice, QpdfAttachments.Data(unsafeName, null, 0));
+        Assert.Throws<ArgumentException>(() => QpdfAttachments.Attach(new PageSource(Fixtures.SimpleText()), "big.bin", string.Empty, new byte[QpdfAttachments.MaxAttachSize + 1], now));
+    }
+
+    [Fact]
+    public void AnAttachedFileIsRemoved_ButAFileInACommentIsLeftToItsComment()
+    {
+        byte[] pdf = WithAttachments(Fixtures.SimpleText());
+
+        byte[] removed = QpdfAttachments.Detach(new PageSource(pdf), 0);
+
+        Assert.Equal(new[] { "second.txt", "notes.txt" }, QpdfAttachments.List(removed).Select(f => f.Name));
+        Assert.Throws<ArgumentException>(() => QpdfAttachments.Detach(new PageSource(pdf), 2));
+        Assert.Throws<ArgumentException>(() => QpdfAttachments.Detach(new PageSource(pdf), 3));
+    }
+
+    [Fact]
+    public async Task ThroughTheWorker_FilesAreAttachedAndRemoved()
+    {
+        Func<WorkerClient> start = () => WorkerClient.Start(new WorkerOptions(WorkerOptions.DefaultWorkerPath()));
+        using DocumentSession session = await DocumentSession.OpenAsync(start, Fixtures.SimpleText(), null, TestContext.Current.CancellationToken);
+        byte[] attached = await session.AttachAsync("data.xml", "The data", Invoice, TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { "data.xml" }, QpdfAttachments.List(attached).Select(f => f.Name));
+
+        using DocumentSession next = await DocumentSession.OpenAsync(start, attached, null, TestContext.Current.CancellationToken);
+        byte[] detached = await next.DetachAsync(0, TestContext.Current.CancellationToken);
+        Assert.Empty(QpdfAttachments.List(detached));
+    }
+
     [Theory]
     [InlineData("invoice.xml", "invoice.xml")]
     [InlineData(@"C:\Users\someone\..\invoice.xml", "invoice.xml")]

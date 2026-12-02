@@ -922,6 +922,41 @@ public sealed class WorkerClient : IDisposable
         return (reader.Remaining.ToArray(), removed);
     }
 
+    /// <summary>The document with a file attached (Q57).</summary>
+    public async Task<byte[]> AttachAsync(int documentId, string name, string description, byte[] data, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4 + PayloadWriter.SizeOf(name) + PayloadWriter.SizeOf(description) + 4];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteString(name);
+        writer.WriteString(description);
+        writer.WriteInt32(data.Length);
+        return await ChangeAsync(MessageKind.Attach, header, data, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The document without one of its attached files (Q57).</summary>
+    public async Task<byte[]> DetachAsync(int documentId, int index, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(index);
+        return await ChangeAsync(MessageKind.Detach, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<byte[]> ChangeAsync(MessageKind kind, byte[] header, ReadOnlyMemory<byte> body, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using Message response = await RequestAsync(kind, header, body, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Transformed);
+        return response.Payload.ToArray();
+    }
+
     private static HiddenFindings ReadFindings(ref PayloadReader reader)
     {
         int details = reader.ReadInt32(), attachments = reader.ReadInt32(), comments = reader.ReadInt32(), scripts = reader.ReadInt32();
