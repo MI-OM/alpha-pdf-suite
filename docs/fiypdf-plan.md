@@ -331,6 +331,11 @@ Recognize Text with Windows' own OCR (Q71), Compare with Older Version (Q72) and
 into PDFs by the installed Office or LibreOffice (Q73). Re-wrapping paragraphs is deferred, and a
 longer edit past the right edge is reported (Q74).
 
+**Then, from the maintainer's testing of preview 6, released as preview 7:** redaction marks kept in
+the document, so they move, resize, delete and undo (Q75); Compress PDF saving a copy (Q76); signing
+with a picture (Q77); the Edit tool set with click-to-edit and Add Image (Q78); and Export to Word
+(Q79).
+
 ## 7. Risks
 
 | Risk | What I will do |
