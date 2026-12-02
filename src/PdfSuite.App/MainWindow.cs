@@ -140,6 +140,7 @@ internal sealed partial class MainWindow : Window
             }
         };
         InstallTabKeys();
+        InstallFullScreenKeys();
         DockPanel.SetDock(toolbar, Dock.Top);
         DockPanel.SetDock(secondRow, Dock.Top);
         DockPanel.SetDock(_tabsBar, Dock.Top);
@@ -170,6 +171,8 @@ internal sealed partial class MainWindow : Window
         var workspace = new Grid();
         workspace.Children.Add(_view);
         workspace.Children.Add(_emptyWorkspace);
+        workspace.Children.Add(_fullScreenHint);
+        _chrome = [menuBar, toolbar, secondRow, _tabsBar, _notice, _searchPanel, statusBar, _sidebar];
         root.Children.Add(workspace);
         Content = root;
 

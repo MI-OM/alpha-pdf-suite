@@ -413,6 +413,8 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Status bar:** "Page 3 of 60", or with two pages side by side "Pages 3–4 of 60".
 
+**Full screen (decisions for review, Q41):** View, Full Screen (F11). Panel at the top: "Full screen. Press Esc to leave; arrow keys go from page to page." with a Leave Full Screen button. On leaving: "Left full screen at page 12." Keyboard Shortcuts lists "Full screen; again, or Escape, to leave" (F11) and "In full screen: next or previous page" (Right or Left arrow, Space, Page Down or Page Up).
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

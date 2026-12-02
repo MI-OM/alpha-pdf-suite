@@ -61,6 +61,7 @@ internal sealed partial class MainWindow
             Item("Fit _Width", Run(_view.FitWidth), Shortcuts.Gesture(Key.D2), Open),
             Item("Fit _Page", Run(_view.FitPage), Shortcuts.Gesture(Key.D0), Open),
             PageLayoutMenu(Open),
+            Item("_Full Screen", Run(ToggleFullScreen), new KeyGesture(Key.F11), Open),
             new Separator(),
             Item("_Go to Page…", Run(_navigation.FocusPageNumber), Shortcuts.Gesture(Key.G), Open),
             Item("_Sidebar", Run(ToggleSidebar)),

@@ -57,6 +57,8 @@ internal sealed class ShortcutsDialog : Window
                 ("Fit the page", C("0")),
                 ("Actual size", C("1")),
                 ("Fit the width", C("2")),
+                ("Full screen; again, or Escape, to leave", "F11"),
+                ("In full screen: next or previous page", "Right or Left arrow, Space, Page Down or Page Up"),
             ]),
             ("Menus", [
                 ("Open the menu bar", OperatingSystem.IsMacOS() ? "The menu bar at the top of the screen" : "Alt, or Alt with a menu's underlined letter"),
