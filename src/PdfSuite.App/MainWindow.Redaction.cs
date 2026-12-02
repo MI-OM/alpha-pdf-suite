@@ -5,11 +5,13 @@ using PdfSuite.Pdf.Remote;
 namespace PdfSuite.App;
 
 /// <summary>
-/// Redaction (decisions for review, Q60; copy rules §5t). Areas are marked first: dragged over on the
-/// page, the selected text, or every result of the current search. Nothing is removed until Apply
-/// Redactions…, which says what redaction does and asks; the worker then rebuilds the document with
-/// the marked areas gone and checks the file (spike S5, ADR-0006). The result is a new version, with
-/// Undo until it is saved.
+/// Redaction (decisions for review, Q60 and Q75; copy rules §5t). Areas are marked first: dragged over
+/// on the page, the selected text, or every result of the current search. Each mark is a redaction
+/// annotation in the document (ISO 32000-2 §12.5.6.23), so marking is undone with Undo, a mark is
+/// moved, resized and deleted like any comment, and marks are kept when the document is saved, as
+/// Acrobat's are. Nothing is removed until Apply Redactions…, which says what redaction does and
+/// asks; the worker then rebuilds the document with the marked areas gone and checks the file
+/// (spike S5, ADR-0006). The result is a new version, with Undo until it is saved.
 /// </summary>
 internal sealed partial class MainWindow
 {
@@ -18,27 +20,11 @@ internal sealed partial class MainWindow
     private const double TextMargin = 1;
     private const double TextMarginAcross = 0.25;
 
-    private readonly Dictionary<DocumentTab, List<RedactionArea>> _redactionMarks = [];
     private bool _markingRedaction;
-
-    private List<RedactionArea> Marks()
-    {
-        if (_activeTab is not DocumentTab tab)
-        {
-            return [];
-        }
-
-        if (!_redactionMarks.TryGetValue(tab, out List<RedactionArea>? marks))
-        {
-            _redactionMarks[tab] = marks = [];
-        }
-
-        return marks;
-    }
 
     /// <summary>
     /// Marks the selected text (or the line being read) for redaction; with neither, starts the marking
-    /// tool, which marks each area dragged over or clicked until Escape.
+    /// tool, which marks the area dragged over or clicked.
     /// </summary>
     private async Task MarkForRedactionAsync()
     {
@@ -51,87 +37,106 @@ internal sealed partial class MainWindow
         IReadOnlyList<(int Page, IReadOnlyList<PageRect> Lines)> targets = await _view.GetMarkupTargetsAsync();
         if (targets.Count > 0)
         {
-            foreach ((int page, IReadOnlyList<PageRect> lines) in targets)
-            {
-                foreach (PageRect line in lines)
-                {
-                    AddMark(page, Grow(line));
-                }
-            }
-
+            List<AnnotationEdit> marks = [.. targets.SelectMany(t => t.Lines.Select(line => (AnnotationEdit)new AddRedactionMark(t.Page, Grow(line), _preferences.AuthorName)))];
             _view.ClearSelection();
-            AnnounceMarks();
+            await AddMarksAsync(marks);
             return;
         }
 
         _markingRedaction = true;
         _view.StartTool(DrawTool.Rectangle, AnnotationColor.Red, 1);
-        ShowBriefly("Drag over what to redact, or click to mark an area 2 by 1 inches. Escape stops marking.");
+        ShowBriefly("Drag over what to redact, or click to mark an area 2 by 1 inches. Escape cancels.");
     }
 
     /// <summary>Marks every match of the current search for redaction, once the search has finished.</summary>
-    private Task MarkSearchResultsAsync()
+    private async Task MarkSearchResultsAsync()
     {
         if (_view.Session is not DocumentSession session)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         if (_search is not DocumentSearch search)
         {
             OpenSearch();
             ShowBriefly("Find the text to redact first, then mark the results.");
-            return Task.CompletedTask;
+            return;
         }
 
         if (search.Status != SearchStatus.Complete)
         {
             ShowBriefly("Wait until the search has finished, then mark its results.");
-            return Task.CompletedTask;
+            return;
         }
 
-        int found = 0;
+        var marks = new List<AnnotationEdit>();
         for (int page = 0; page < session.PageSizes.Count; page++)
         {
             foreach (TextMatch match in search.MatchesOn(page) ?? [])
             {
-                found++;
-                foreach (PageRect line in Lines(match.Bounds))
-                {
-                    AddMark(page, Grow(line));
-                }
+                int onPage = page;
+                marks.AddRange(Lines(match.Bounds).Select(line => new AddRedactionMark(onPage, Grow(line), _preferences.AuthorName)));
             }
         }
 
-        if (found == 0)
+        if (marks.Count == 0)
         {
             ShowBriefly("The search found nothing to mark.");
-            return Task.CompletedTask;
+            return;
         }
 
-        AnnounceMarks();
-        return Task.CompletedTask;
+        await AddMarksAsync(marks);
     }
 
-    /// <summary>Removes every mark; nothing in the document changes.</summary>
-    private Task ClearRedactionMarksAsync()
+    private async Task AddMarksAsync(IReadOnlyList<AnnotationEdit> marks)
     {
-        Marks().Clear();
-        _view.SetRedactionMarks([]);
-        ShowBriefly("Cleared the redaction marks.");
-        return Task.CompletedTask;
+        int pages = marks.Select(m => m.PageIndex).Distinct().Count();
+        await ApplyAnnotationsAsync(marks,
+            $"Marked {Count(marks.Count, "area", "areas")} for redaction on {Count(pages, "page", "pages")}. Protect, Apply Redactions… removes them for good; {Shortcuts.Label("Z")} undoes the marking.");
+    }
+
+    // The redaction marks in the document shown.
+    private async Task<List<PageAnnotation>?> RedactionMarksAsync(DocumentSession session)
+    {
+        try
+        {
+            return [.. (await session.GetAnnotationPlacesAsync()).Where(p => p.Kind == AnnotationKind.Redact && !p.Hidden)];
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            ShowBriefly("We couldn't read this document's redaction marks.");
+            return null;
+        }
+    }
+
+    /// <summary>Removes every redaction mark, as a new version with Undo; nothing under them changes.</summary>
+    private async Task ClearRedactionMarksAsync()
+    {
+        if (_view.Session is not DocumentSession session || await RedactionMarksAsync(session) is not { } marks)
+        {
+            return;
+        }
+
+        if (marks.Count == 0)
+        {
+            ShowBriefly("There are no redaction marks to clear.");
+            return;
+        }
+
+        // Last first on each page, so each removal leaves the others' places as they were.
+        List<AnnotationEdit> removals = [.. marks.OrderBy(m => m.PageIndex).ThenByDescending(m => m.Index).Select(m => (AnnotationEdit)new RemoveAnnotation(m.PageIndex, m.Index))];
+        await ApplyAnnotationsAsync(removals, $"Cleared {Count(marks.Count, "redaction mark", "redaction marks")}. {Shortcuts.Label("Z")} undoes it.");
     }
 
     /// <summary>Applies the marks, after saying what redaction does; Cancel is the default.</summary>
     private async Task ApplyRedactionsAsync()
     {
         await FinishDrawingAsync();
-        if (_view.Session is not DocumentSession session)
+        if (_view.Session is not DocumentSession session || await RedactionMarksAsync(session) is not { } marks)
         {
             return;
         }
 
-        List<RedactionArea> marks = Marks();
         if (marks.Count == 0)
         {
             ShowBriefly("Mark what to redact first: Protect, Mark for Redaction.");
@@ -164,27 +169,17 @@ internal sealed partial class MainWindow
             return;
         }
 
-        RedactionArea[] areas = [.. marks];
-        bool applied = false;
+        RedactionArea[] areas = [.. marks.Select(m => new RedactionArea(m.PageIndex, m.Bounds))];
         await ApplyVersionAsync(
-            async s =>
-            {
-                RedactionResult result = await s.RedactAsync(areas, info.Encrypted);
-                applied = true;
-                return result.Pdf;
-            },
+            async s => (await s.RedactAsync(areas, info.Encrypted)).Pdf,
             string.Empty,
             "We couldn't redact this document. Nothing was changed.",
             ex => ex is RedactionFailedException ? "We couldn't redact this document safely: the check found something left under a marked area. Nothing was changed." : null,
             describe: () => $"Redacted {Count(count, "area", "areas")} on {Count(pages, "page", "pages")}, and checked that nothing under them is left in the file. Save a copy to keep it. {Shortcuts.Label("Z")} undoes it.");
-        if (applied)
-        {
-            marks.Clear();
-            _view.SetRedactionMarks([]);
-        }
     }
 
-    // A rectangle dragged with the marking tool becomes a mark, and the tool goes on until Escape.
+    // A rectangle dragged with the marking tool becomes a mark, chosen at once so it can be moved,
+    // resized or deleted (Q75).
     private bool TakeRedactionDrawing(Drawing drawing)
     {
         if (!_markingRedaction || drawing.Kind != AnnotationKind.Rectangle)
@@ -192,15 +187,16 @@ internal sealed partial class MainWindow
             return false;
         }
 
-        AddMark(drawing.Page, drawing.Bounds);
+        _markingRedaction = false;
         _view.ReleaseDrawing(drawing);
-        _view.StartTool(DrawTool.Rectangle, AnnotationColor.Red, 1);
-        AnnounceMarks();
+        _view.ChooseNewest(drawing.Page);
+        _ = ApplyAnnotationsAsync([new AddRedactionMark(drawing.Page, drawing.Bounds, _preferences.AuthorName)],
+            $"Marked an area for redaction on page {drawing.Page + 1}. Drag it to move it, or its handles to resize it; Delete removes it, and {Shortcuts.Label("Z")} undoes it. Protect, Apply Redactions… removes what is under it for good.",
+            finishDrawing: false);
         return true;
     }
 
-    // The tool also ends between marks, just before the mark is taken; only a tool still off a
-    // moment later means the reader stopped marking.
+    // The marking tool ends when another tool is chosen or Escape is pressed.
     private void OnToolChangedForRedaction()
     {
         if (_markingRedaction && _view.Tool == DrawTool.None)
@@ -213,41 +209,6 @@ internal sealed partial class MainWindow
                 }
             }, DispatcherPriority.Background);
         }
-    }
-
-    private void AddMark(int page, PageRect rect)
-    {
-        if (_view.Session is not DocumentSession session || page < 0 || page >= session.PageSizes.Count)
-        {
-            return;
-        }
-
-        PageSize size = session.PageSizes[page];
-        var kept = new PageRect(Math.Max(0, rect.Left), Math.Max(0, rect.Top), Math.Min(size.Width, rect.Right), Math.Min(size.Height, rect.Bottom));
-        if (kept.Right > kept.Left && kept.Bottom > kept.Top)
-        {
-            Marks().Add(new RedactionArea(page, kept));
-            _view.SetRedactionMarks([.. Marks()]);
-        }
-    }
-
-    private void AnnounceMarks()
-    {
-        List<RedactionArea> marks = Marks();
-        int pages = marks.Select(m => m.PageIndex).Distinct().Count();
-        ShowBriefly($"Marked {Count(marks.Count, "area", "areas")} for redaction on {Count(pages, "page", "pages")}. Protect, Apply Redactions… removes them for good.");
-    }
-
-    /// <summary>Shows the active tab's marks on its document; marks past the end of a shorter version are dropped.</summary>
-    private void ShowRedactionMarks(DocumentSession? session)
-    {
-        List<RedactionArea> marks = Marks();
-        if (session is not null && marks.RemoveAll(m => m.PageIndex >= session.PageSizes.Count) > 0)
-        {
-            ShowBriefly("Some redaction marks were on pages that are gone, so they were removed.");
-        }
-
-        _view.SetRedactionMarks(session is null ? [] : [.. marks]);
     }
 
     // A match's rectangles, one for each line it is on: a word some programs draw in pieces is one area.

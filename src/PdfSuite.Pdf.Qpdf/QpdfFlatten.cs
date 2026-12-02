@@ -58,7 +58,7 @@ public static class QpdfFlatten
             {
                 QpdfObject annotation = items[i];
                 if (!edit.IsDictionary(annotation) || edit.NameValue(edit.Get(annotation, "/Subtype")) is not string subtype
-                    || (forms ? subtype != "/Widget" || FieldType(edit, annotation) == "/Sig" : !QpdfAnnotations.IsMarkup(subtype)))
+                    || (forms ? subtype != "/Widget" || FieldType(edit, annotation) == "/Sig" : !QpdfAnnotations.IsMarkup(subtype) || subtype == "/Redact"))
                 {
                     continue;
                 }

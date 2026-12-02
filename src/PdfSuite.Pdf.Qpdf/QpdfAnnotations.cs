@@ -60,6 +60,7 @@ public static class QpdfAnnotations
         "/Stamp" => AnnotationKind.Stamp,
         "/Caret" => AnnotationKind.Caret,
         "/FileAttachment" => AnnotationKind.Attachment,
+        "/Redact" => AnnotationKind.Redact,
         _ => AnnotationKind.Other,
     };
 
@@ -155,6 +156,9 @@ public static class QpdfAnnotations
                     break;
                 case AddSignature signature:
                     Add(edit, page, Signature(edit, page, geometry(change.PageIndex), signature, fonts, date));
+                    break;
+                case AddRedactionMark mark:
+                    Add(edit, page, RedactionMark(edit, page, geometry(change.PageIndex), mark, date));
                     break;
                 case SetAnnotationComment comment:
                     QpdfObject target = Markup(edit, page, comment.PageIndex, comment.Index);
@@ -397,6 +401,46 @@ public static class QpdfAnnotations
         3 => [0, -1, 1, 0, 0, 0],
         _ => [1, 0, 0, 1, 0, 0],
     };
+
+    // A redaction mark (Q75): /Redact over the area, black once applied (/IC), not printed, with an
+    // appearance that stays inside its rectangle, so applying the mark's black fill covers it all.
+    private static QpdfObject RedactionMark(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddRedactionMark mark, string date)
+    {
+        PageSize shown = geometry.DisplaySize;
+        PageRect b = mark.Bounds;
+        double left = Math.Clamp(Math.Min(b.Left, b.Right), 0, shown.Width), right = Math.Clamp(Math.Max(b.Left, b.Right), 0, shown.Width);
+        double top = Math.Clamp(Math.Min(b.Top, b.Bottom), 0, shown.Height), bottom = Math.Clamp(Math.Max(b.Top, b.Bottom), 0, shown.Height);
+        if (!double.IsFinite(left + top + right + bottom) || right - left < 1 || bottom - top < 1)
+        {
+            throw new ArgumentException("A redaction mark needs an area on the page.", nameof(mark));
+        }
+
+        var bounds = geometry.ToPage(new PageRect(left, top, right, bottom));
+        QpdfObject annotation = Annotation(edit, page, "/Redact", bounds, RedactionOutline, string.Empty, mark.Author, date);
+        edit.Set(annotation, "/F", edit.NewInteger(0));
+        edit.Set(annotation, "/IC", NumberArray(edit, 0, 0, 0));
+        edit.Set(annotation, "/OC", NumberArray(edit, Unit(RedactionOutline.R), Unit(RedactionOutline.G), Unit(RedactionOutline.B)));
+        SetRedactionAppearance(edit, annotation, bounds);
+        return annotation;
+    }
+
+    private static readonly AnnotationColor RedactionOutline = new(0.77, 0.12, 0.12);
+
+    private static void SetRedactionAppearance(QpdfEdit edit, QpdfObject annotation, (double Left, double Bottom, double Right, double Top) bounds)
+    {
+        double width = bounds.Right - bounds.Left, height = bounds.Top - bounds.Bottom;
+        double line = Math.Min(2, Math.Min(width, height) / 4), half = line / 2;
+        string content = $"q /FiyMark gs 0.82 0.1 0.1 rg {Number(bounds.Left)} {Number(bounds.Bottom)} {Number(width)} {Number(height)} re f Q\n"
+            + $"q {Rgb(RedactionOutline)} RG {Number(line)} w {Number(bounds.Left + half)} {Number(bounds.Bottom + half)} {Number(width - line)} {Number(height - line)} re S Q\n";
+        QpdfObject state = edit.NewDictionary();
+        edit.Set(state, "/Type", edit.NewName("/ExtGState"));
+        edit.Set(state, "/ca", edit.NewReal(0.25));
+        QpdfObject states = edit.NewDictionary();
+        edit.Set(states, "/FiyMark", state);
+        QpdfObject resources = edit.NewDictionary();
+        edit.Set(resources, "/ExtGState", states);
+        SetAppearance(edit, annotation, bounds, content, resources, null);
+    }
 
     private static QpdfObject Shape(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddShape shape, string date)
     {
@@ -725,7 +769,7 @@ public static class QpdfAnnotations
         AnnotationKind kind = KindOf(edit.NameValue(edit.Get(target, "/Subtype")) ?? string.Empty);
         if (!ResizeAnnotation.CanResize(kind))
         {
-            throw new ArgumentException("Only rectangles, ellipses, drawings, text boxes and stamps can be resized.", nameof(resize));
+            throw new ArgumentException("Only rectangles, ellipses, drawings, text boxes, stamps and redaction marks can be resized.", nameof(resize));
         }
 
         var old = Rect(edit, edit.Get(target, "/Rect"))
@@ -757,6 +801,14 @@ public static class QpdfAnnotations
                 var bounds = geometry.ToPage(new PageRect(left, top, right, bottom));
                 edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
                 SetShapeAppearance(edit, target, kind, bounds, line, color);
+                break;
+            }
+
+            case AnnotationKind.Redact:
+            {
+                var bounds = geometry.ToPage(new PageRect(left, top, right, bottom));
+                edit.Set(target, "/Rect", NumberArray(edit, bounds.Left, bounds.Bottom, bounds.Right, bounds.Top));
+                SetRedactionAppearance(edit, target, bounds);
                 break;
             }
 

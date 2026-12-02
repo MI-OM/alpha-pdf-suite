@@ -161,6 +161,7 @@ internal sealed class CommentsPanel : DockPanel
         AnnotationKind.Stamp => "Stamp",
         AnnotationKind.Caret => "Insertion mark",
         AnnotationKind.Attachment => "Attached file",
+        AnnotationKind.Redact => "Redaction mark",
         _ => "Comment",
     };
 

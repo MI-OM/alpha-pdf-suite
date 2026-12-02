@@ -504,12 +504,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 **Dialog, heading "Apply redactions?":** "This removes everything under the 3 marked areas for good: text, pictures and drawings. fiypdf then checks the file to be sure none of it is left." / "Pages with redactions become pictures, so their text can no longer be selected or searched. The redacted document also leaves out bookmarks, attached files, form fields, scripts and the document's details[, and its password]." / "Save a copy to keep it. Until then, Ctrl+Z undoes it." Buttons Apply Redactions and Cancel, Cancel the default.
 
 **Messages:**
-- Drag over what to redact, or click to mark an area 2 by 1 inches. Escape stops marking.
-- Marked 2 areas for redaction on 1 page. Protect, Apply Redactions… removes them for good.
+- Drag over what to redact, or click to mark an area 2 by 1 inches. Escape cancels.
+- Marked an area for redaction on page 1. Drag it to move it, or its handles to resize it; Delete removes it, and Ctrl+Z undoes it. Protect, Apply Redactions… removes what is under it for good. (Q75)
+- Marked 2 areas for redaction on 1 page. Protect, Apply Redactions… removes them for good; Ctrl+Z undoes the marking.
 - Find the text to redact first, then mark the results. / Wait until the search has finished, then mark its results. / The search found nothing to mark.
 - Mark what to redact first: Protect, Mark for Redaction.
-- Cleared the redaction marks.
-- Some redaction marks were on pages that are gone, so they were removed.
+- Cleared 3 redaction marks. Ctrl+Z undoes it. / There are no redaction marks to clear. / We couldn't read this document's redaction marks.
+- Deleted the redaction mark on page 1. Ctrl+Z undoes it.
+- Comments panel: "Redaction mark on page 1".
 - Redacted 2 areas on 1 page, and checked that nothing under them is left in the file. Save a copy to keep it. Ctrl+Z undoes it.
 - We couldn't redact this document safely: the check found something left under a marked area. Nothing was changed.
 - We couldn't redact this document. Nothing was changed.

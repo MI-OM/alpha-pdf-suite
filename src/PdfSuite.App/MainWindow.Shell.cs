@@ -454,8 +454,6 @@ internal sealed partial class MainWindow
             _ = LoadSignaturesPanelAsync(session);
         }
 
-        ShowRedactionMarks(session);
-
         if (_sidebar.IsVisible && _sidebar.SelectedIndex == ResultsTab)
         {
             _ = RefreshSearchResultsAsync();

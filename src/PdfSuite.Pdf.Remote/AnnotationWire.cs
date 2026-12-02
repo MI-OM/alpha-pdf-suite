@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -26,6 +26,7 @@ public static class AnnotationWire
         MoveAnnotation => 4 + 16,
         ResizeAnnotation => 4 + 32,
         AddSignature g => 24 + PayloadWriter.SizeOf(g.Text) + PayloadWriter.SizeOf(g.Author) + 4 + g.Strokes.Sum(s => 4 + (16 * s.Count)),
+        AddRedactionMark r => 32 + PayloadWriter.SizeOf(r.Author),
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -133,6 +134,15 @@ public static class AnnotationWire
                     writer.WriteString(g.Text);
                     writer.WriteString(g.Author);
                     WriteStrokes(ref writer, g.Strokes);
+                    break;
+                case AddRedactionMark mark:
+                    writer.WriteInt32(AddRedactionMarkTag);
+                    writer.WriteInt32(mark.PageIndex);
+                    writer.WriteDouble(mark.Bounds.Left);
+                    writer.WriteDouble(mark.Bounds.Top);
+                    writer.WriteDouble(mark.Bounds.Right);
+                    writer.WriteDouble(mark.Bounds.Bottom);
+                    writer.WriteString(mark.Author);
                     break;
                 case ResizeAnnotation r:
                     writer.WriteInt32(ResizeTag);
@@ -259,6 +269,10 @@ public static class AnnotationWire
                     string signText = reader.ReadString() ?? string.Empty;
                     string signAuthor = reader.ReadString() ?? string.Empty;
                     edits.Add(new AddSignature(page, signX, signY, signWidth, ReadStrokes(ref reader), signText, signAuthor));
+                    break;
+                case AddRedactionMarkTag:
+                    PageRect marked = ReadRect(ref reader);
+                    edits.Add(new AddRedactionMark(page, marked, reader.ReadString() ?? string.Empty));
                     break;
                 case ResizeTag:
                     int resized = reader.ReadInt32();

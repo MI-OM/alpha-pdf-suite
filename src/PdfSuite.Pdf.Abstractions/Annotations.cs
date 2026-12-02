@@ -21,6 +21,9 @@ public enum AnnotationKind
     Caret,
     Attachment,
     Other,
+
+    /// <summary>An area marked for redaction, not yet applied (ISO 32000-2 §12.5.6.23; Q75).</summary>
+    Redact,
 }
 
 /// <summary>An annotation colour, each part from 0 to 1 (DeviceRGB).</summary>
@@ -94,6 +97,13 @@ public sealed record AddNote(int PageIndex, double X, double Y, AnnotationColor 
 public readonly record struct PagePoint(double X, double Y);
 
 /// <summary>
+/// Marks an area for redaction (decisions for review, Q75): a redaction annotation over
+/// <paramref name="Bounds"/> on the page as shown, drawn as a light red area with a red outline inside
+/// it, that does not print. Nothing is removed until the marks are applied.
+/// </summary>
+public sealed record AddRedactionMark(int PageIndex, PageRect Bounds, string Author = "") : AnnotationEdit(PageIndex);
+
+/// <summary>
 /// Adds a rectangle or an ellipse (<see cref="AnnotationKind.Rectangle"/>, <see cref="AnnotationKind.Ellipse"/>)
 /// outlined inside <paramref name="Bounds"/> on the page as shown, with a line <paramref name="Width"/> points wide.
 /// </summary>
@@ -156,7 +166,7 @@ public sealed record ResizeAnnotation(int PageIndex, int Index, PageRect Bounds)
 
     /// <summary>Whether comments of this kind can be resized.</summary>
     public static bool CanResize(AnnotationKind kind) =>
-        kind is AnnotationKind.Rectangle or AnnotationKind.Ellipse or AnnotationKind.Drawing or AnnotationKind.TextBox or AnnotationKind.Stamp;
+        kind is AnnotationKind.Rectangle or AnnotationKind.Ellipse or AnnotationKind.Drawing or AnnotationKind.TextBox or AnnotationKind.Stamp or AnnotationKind.Redact;
 }
 
 /// <summary>
