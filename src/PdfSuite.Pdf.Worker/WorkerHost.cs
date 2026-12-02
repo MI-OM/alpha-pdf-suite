@@ -145,6 +145,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.ReplaceText:
                     ReplaceText(request);
                     break;
+                case MessageKind.GetForm:
+                    GetForm(request);
+                    break;
+                case MessageKind.FillForm:
+                    FillForm(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -199,6 +205,10 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         catch (DocumentChangeNotAllowedException ex)
         {
             SendError(request.RequestId, WorkerErrorCode.ChangeNotAllowed, 0, ex.Message);
+        }
+        catch (FormFieldNotFillableException ex)
+        {
+            SendError(request.RequestId, WorkerErrorCode.FieldNotFillable, 0, ex.Message);
         }
         catch (UnreadableMetadataException ex)
         {
@@ -656,6 +666,46 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         MessageIO.Write(output, MessageKind.Replaced, request.RequestId, [.. counts, .. result.Pdf ?? []]);
     }
 
+    // Payload: [int32 document]. Response: Form (FormWire): the form's type and its shown widgets,
+    // read with PDFium's form engine from a copy of the document, so the one shown is not touched. Q59.
+    private void GetForm(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        DocumentForm form;
+        using (var copy = (PdfiumDocument)_engine.Open(document.Data, _passwords[id]))
+        {
+            form = copy.GetForm();
+        }
+
+        byte[] payload = new byte[FormWire.SizeOf(form)];
+        var writer = new PayloadWriter(payload);
+        FormWire.Write(ref writer, form);
+        MessageIO.Write(output, MessageKind.Form, request.RequestId, payload);
+    }
+
+    // Payload: [int32 document] then the edits (FormWire). Response: Transformed, the document with
+    // the form filled, as an incremental update of the bytes shown. Permissions: fill forms (bit 6). Q59.
+    private void FillForm(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        IReadOnlyList<FormEdit> edits = FormWire.ReadEdits(ref reader);
+        var document = (PdfiumDocument)_documents[id];
+        if (!document.GetDocumentInfo().Permissions.AnnotateAndFillForms)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        byte[] result;
+        using (var copy = (PdfiumDocument)_engine.Open(document.Data, _passwords[id]))
+        {
+            result = copy.FillForm(edits);
+        }
+
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
     private static byte[] Counts(HiddenFindings found)
     {
         byte[] payload = new byte[16];
@@ -917,7 +967,8 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         var reader = new PayloadReader(request.Payload);
-        var document = (PdfiumDocument)_documents[reader.ReadInt32()];
+        int id = reader.ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
         var pages = new int[reader.ReadInt32()];
         for (int i = 0; i < pages.Length; i++)
         {
@@ -937,7 +988,19 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         bool autoRotate = reader.ReadInt32() != 0;
-        int printed = GdiPrinter.Print(document, printer, devMode, pages, title, outputFile, scaling, autoRotate);
+
+        // A printer is drawn on without the form, so a copy with the fields merged into the pages is printed (Q59).
+        int printed;
+        if (document.HasForm)
+        {
+            using var copy = (PdfiumDocument)_engine.Open(document.Data, _passwords[id]);
+            copy.FlattenForPrinting();
+            printed = GdiPrinter.Print(copy, printer, devMode, pages, title, outputFile, scaling, autoRotate);
+        }
+        else
+        {
+            printed = GdiPrinter.Print(document, printer, devMode, pages, title, outputFile, scaling, autoRotate);
+        }
 
         Span<byte> payload = stackalloc byte[4];
         new PayloadWriter(payload).WriteInt32(printed);

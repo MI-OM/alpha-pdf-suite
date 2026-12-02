@@ -944,6 +944,36 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.Detach, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document's form and its fields' widgets (Q59).</summary>
+    public async Task<DocumentForm> GetFormAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.GetForm, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.Form);
+        var reader = new PayloadReader(response.Payload);
+        return FormWire.ReadForm(ref reader, pageCount);
+    }
+
+    /// <summary>The document with its form filled in, as an incremental update (Q59).</summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid filling in its form.</exception>
+    /// <exception cref="FormFieldNotFillableException">A field is read-only or cannot be filled here.</exception>
+    public async Task<byte[]> FillFormAsync(int documentId, IReadOnlyList<FormEdit> edits, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4 + FormWire.SizeOf(edits)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        FormWire.Write(ref writer, edits);
+        using Message response = await RequestAsync(MessageKind.FillForm, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() is WorkerErrorCode.FieldNotFillable)
+        {
+            throw new FormFieldNotFillableException("A form field could not be filled in.");
+        }
+
+        return ExpectChange(response);
+    }
+
     /// <summary>The document with text replaced, and what was replaced (Q58). <see cref="TextReplaceResult.Pdf"/> is null when nothing was.</summary>
     /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid it.</exception>
     public async Task<TextReplaceResult> ReplaceTextAsync(int documentId, TextReplaceRequest replace, TimeSpan timeout, CancellationToken cancellationToken = default)
@@ -983,6 +1013,11 @@ public sealed class WorkerClient : IDisposable
     private async Task<byte[]> ChangeAsync(MessageKind kind, byte[] header, ReadOnlyMemory<byte> body, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using Message response = await RequestAsync(kind, header, body, timeout, cancellationToken).ConfigureAwait(false);
+        return ExpectChange(response);
+    }
+
+    private static byte[] ExpectChange(Message response)
+    {
         if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.ChangeNotAllowed)
         {
             throw new DocumentChangeNotAllowedException();

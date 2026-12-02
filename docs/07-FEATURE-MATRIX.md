@@ -171,7 +171,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 
 | Capability | Release | Status | Notes |
 |---|---|---|---|
-| Fill text fields, checkboxes, radio buttons and lists; save; flatten | v1 | Not started | — |
+| Fill text fields, checkboxes, radio buttons and lists; save; flatten | v1 | Prototyped | Form panel and page clicks (Q59): text (several lines, password), check boxes, radio groups, drop-down lists and lists, read-only shown and refused, each change a new version with Undo, saved as an incremental update by PDFium's form engine, which draws the new appearances. Fields are now drawn on screen, in thumbnails, exported images and print (they were not before). Scripted and XFA forms are detected and explained. Not yet: typing a new entry into an editable drop-down; flattening a form on request (printing flattens a copy) |
 | Detect scripted forms and explain that scripts do not run | v1 | Not started | The PDFium build has no JavaScript engine |
 | Create and edit form fields | v2 | Not started | — |
 | XFA forms | Later | Not started | To be detected and explained, not supported |

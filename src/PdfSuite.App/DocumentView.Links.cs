@@ -130,7 +130,7 @@ internal sealed partial class DocumentView
             return;
         }
 
-        bool overLink = PageAt(position, clamp: false) is (int page, Point at) && LinkAt(page, at) is not null;
+        bool overLink = (PageAt(position, clamp: false) is (int page, Point at) && LinkAt(page, at) is not null) || OverField(position);
         Cursor? wanted = overLink ? HandCursor : Cursor.Default;
         if (Cursor != wanted)
         {

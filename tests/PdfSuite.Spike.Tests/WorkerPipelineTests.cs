@@ -299,6 +299,28 @@ public sealed class WorkerPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task Print_ShowsTheFormsFilledInValues()
+    {
+        Assert.SkipUnless(PrintToPdfInstalled(), "Needs Windows with the Microsoft Print to PDF printer (spike S3).");
+
+        // "Jane" is drawn only by the text field's widget, which a printer gets only from the flattened copy (Q59).
+        RemoteDocument document = await _client.OpenAsync(FormTests.FormPdf(), password: null, Ct);
+        string printed = Path.Combine(Path.GetTempPath(), $"fiypdf-print-form-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            Assert.Equal(1, await _client.PrintAsync(document.Id, new PrintJob("Microsoft Print to PDF", [], [0], "fiypdf print test", printed, Scaling: PrintScaling.ActualSize), Ct));
+            using IPdfDocument result = new PdfSuite.Pdf.Pdfium.PdfiumEngine().Open(await WaitForPrintedFileAsync(printed));
+            // The printer driver's text may not be readable, so the field's own area must have ink.
+            int ink = DarkPixels(result, new PixelRegion(150, 42, 250, 20));
+            Assert.True(ink > 30, $"The text field printed empty ({ink} dark pixels; page text \"{result.GetPageText(0)}\").");
+        }
+        finally
+        {
+            File.Delete(printed);
+        }
+    }
+
+    [Fact]
     public void DisposingTheClient_EndsTheWorkerProcess()
     {
         WorkerClient client = StartWorker();

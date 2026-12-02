@@ -38,7 +38,7 @@ public sealed record PageTextObjects(string Text, int[] Owners, int[] Fonts, dou
 /// <summary>Works out which optional-content layers are off by default, from the document's bytes.</summary>
 public delegate IReadOnlySet<string> HiddenLayerFinder(ReadOnlySpan<byte> pdf);
 
-public sealed unsafe class PdfiumDocument : IPdfDocument
+public sealed unsafe partial class PdfiumDocument : IPdfDocument
 {
     // Loading a page parses its content, so recently used pages stay loaded. Tiles of the
     // same page arrive in bursts; a handful of pages covers a screenful at any zoom.
@@ -831,6 +831,11 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
                     PdfiumNative.FPDFBitmap_FillRect(bitmap, 0, 0, region.Width, region.Height, new CULong(0xFFFFFFFF));
                     PdfiumNative.FPDF_RenderPageBitmap(
                         bitmap, page, -region.Left, -region.Top, pageWidth, pageHeight, 0, PdfiumNative.FPDF_ANNOT);
+                    if (_form != 0)
+                    {
+                        // Form fields, which the call above leaves out (Q59).
+                        PdfiumNative.FPDF_FFLDraw(_form, bitmap, page, -region.Left, -region.Top, pageWidth, pageHeight, 0, PdfiumNative.FPDF_ANNOT);
+                    }
                 }
                 finally
                 {
@@ -1185,10 +1190,11 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         {
             foreach (var (_, page) in _loadedPages)
             {
-                PdfiumNative.FPDF_ClosePage(page);
+                ClosePage(page);
             }
 
             _loadedPages.Clear();
+            CloseForm();
 
             if (_document != 0)
             {
@@ -1217,15 +1223,21 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
             return entry.Page;
         }
 
+        nint form = ViewForm();
         nint page = PdfiumNative.FPDF_LoadPage(_document, pageIndex);
         if (page == 0)
         {
             throw new InvalidOperationException($"PDFium could not load page {pageIndex}.");
         }
 
+        if (form != 0)
+        {
+            PdfiumNative.FORM_OnAfterLoadPage(page, form);
+        }
+
         if (_loadedPages.Count == LoadedPageCapacity)
         {
-            PdfiumNative.FPDF_ClosePage(_loadedPages[0].Page);
+            ClosePage(_loadedPages[0].Page);
             _loadedPages.RemoveAt(0);
         }
 

@@ -100,6 +100,7 @@ internal sealed partial class MainWindow : Window
                 new TabItem { Header = "Comments", Content = _comments },
                 new TabItem { Header = "Attachments", Content = _attachmentsPanel },
                 new TabItem { Header = "Signatures", Content = _signaturesPanel },
+                new TabItem { Header = "Form", Content = _formPanel },
             },
         };
 
@@ -114,6 +115,8 @@ internal sealed partial class MainWindow : Window
         _outline.EntryChosen += (page, top) => _view.ShowPagePoint(page, top);
         _view.CopyRequested += () => _ = CopyAsync();
         _view.LinkActivated += (links, fromKeyboard) => _ = FollowLinksAsync(links, fromKeyboard);
+        _view.FieldActivated += OnFieldActivated;
+        _formPanel.EditRequested += (edit, label) => _ = FillFieldAsync(edit, label);
         var copyItem = new MenuItem { Header = "Copy", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.C) };
         copyItem.Click += async (_, _) => await CopyAsync();
         var selectAllItem = new MenuItem { Header = "Select All", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.A) };

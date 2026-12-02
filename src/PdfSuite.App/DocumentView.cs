@@ -253,6 +253,7 @@ internal sealed partial class DocumentView : Control
         _characters.Clear();
         _characterRequests.Clear();
         ClearLinks();
+        ClearFormFields();
         _session = session;
         _offset = default;
         _commentPlaces = [];
@@ -543,6 +544,7 @@ internal sealed partial class DocumentView : Control
                 }
             }
 
+            DrawFormFields(context, page, pageRect);
             if (_search?.MatchesOn(page) is { Count: > 0 } matches)
             {
                 highlights += DrawMatches(context, page, pageRect, matches, ref currentMatchVisible);
@@ -635,7 +637,7 @@ internal sealed partial class DocumentView : Control
         }
 
         _lastReadLine = null;
-        if (e.ClickCount == 1 && (StartCommentResize(e, page, at) || StartCommentDrag(e, page, at)))
+        if (e.ClickCount == 1 && (StartCommentResize(e, page, at) || StartCommentDrag(e, page, at) || PressField(e, page, at)))
         {
             return;
         }
@@ -677,7 +679,7 @@ internal sealed partial class DocumentView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (EndDrawing(e) || EndCommentResize(e) || EndCommentDrag(e) || !_dragging)
+        if (EndDrawing(e) || EndCommentResize(e) || EndCommentDrag(e) || ReleaseField(e) || !_dragging)
         {
             return;
         }

@@ -100,7 +100,7 @@ public sealed class FuzzTests
     [Fact]
     public async Task Worker_MutatedDocuments_AreAnsweredOrContained()
     {
-        byte[][] seeds = [Fixtures.SimpleText(), Fixtures.CanaryText(), Fixtures.CanaryImage(), Fixtures.CanaryAnnotation(), Fixtures.CanaryDocumentLevel(), Fixtures.ImageOnlyMiddlePage()];
+        byte[][] seeds = [Fixtures.SimpleText(), Fixtures.CanaryText(), Fixtures.CanaryImage(), Fixtures.CanaryAnnotation(), Fixtures.CanaryDocumentLevel(), Fixtures.ImageOnlyMiddlePage(), FormTests.FormPdf()];
         var random = new Random(Seed);
         var outcomes = new Dictionary<string, int>();
         void Count(string outcome) => outcomes[outcome] = outcomes.GetValueOrDefault(outcome) + 1;
@@ -160,6 +160,10 @@ public sealed class FuzzTests
                         opened.Id, 0, 0.25, new PixelRegion(0, 0, Math.Clamp(width, 1, 512), Math.Clamp(height, 1, 512)), Ct);
                     await client.GetTextLinesAsync(opened.Id, 0, Ct);
                 }
+
+                // A damaged form is read without harm (Q59).
+                DocumentForm form = await client.GetFormAsync(opened.Id, opened.PageSizes.Count, TimeSpan.FromSeconds(60), Ct);
+                count(form.Fields.Count > 0 ? "form read" : "no form");
 
                 // Replace All must end in a result or a clean error, and what it writes must open (Q58).
                 TextReplaceResult replaced = await client.ReplaceTextAsync(opened.Id, new TextReplaceRequest("e", "a", MatchCase: false, WholeWords: false), TimeSpan.FromSeconds(60), Ct);

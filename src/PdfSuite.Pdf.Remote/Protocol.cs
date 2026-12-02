@@ -41,6 +41,8 @@ public enum MessageKind : byte
     Attach = 27,
     Detach = 28,
     ReplaceText = 29,
+    GetForm = 30,
+    FillForm = 31,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -68,6 +70,7 @@ public enum MessageKind : byte
     HiddenInformation = 125,
     Sanitized = 126,
     Replaced = 127,
+    Form = 128,
     Error = 199,
 }
 
@@ -96,6 +99,9 @@ public enum WorkerErrorCode
 
     /// <summary>The document's XMP metadata could not be read, so its details were not changed.</summary>
     UnreadableMetadata = 12,
+
+    /// <summary>A form field is read-only, not a kind filled here, or not there (Q59).</summary>
+    FieldNotFillable = 13,
 }
 
 /// <summary>The whole-file operations a <see cref="MessageKind.Transform"/> request performs with qpdf.</summary>

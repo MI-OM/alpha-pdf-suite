@@ -414,6 +414,115 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     internal static partial int FPDFTextObj_GetTextRenderMode(nint textObject);
 
+    // Forms (fpdf_formfill.h, fpdf_annot.h). The form handle comes from an FPDF_FORMFILLINFO whose
+    // callbacks are all null: PDFium checks each before calling it. Q59.
+    internal const int FPDF_ANNOT_WIDGET = 20;
+
+    // Annotation flags: hidden, and not shown on screen (ISO 32000-2 Table 167).
+    internal const int FPDF_ANNOT_FLAG_HIDDEN = 2;
+    internal const int FPDF_ANNOT_FLAG_NOVIEW = 32;
+
+    // Additional actions that calculate, format or check a field's value with a script.
+    internal const int FPDF_ANNOT_AACTION_KEY_STROKE = 12;
+    internal const int FPDF_ANNOT_AACTION_FORMAT = 13;
+    internal const int FPDF_ANNOT_AACTION_VALIDATE = 14;
+    internal const int FPDF_ANNOT_AACTION_CALCULATE = 15;
+
+    [LibraryImport(Library)]
+    internal static partial nint FPDFDOC_InitFormFillEnvironment(nint document, void* formInfo);
+
+    [LibraryImport(Library)]
+    internal static partial void FPDFDOC_ExitFormFillEnvironment(nint form);
+
+    [LibraryImport(Library)]
+    internal static partial void FORM_OnAfterLoadPage(nint page, nint form);
+
+    [LibraryImport(Library)]
+    internal static partial void FORM_OnBeforeClosePage(nint page, nint form);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDF_GetFormType(nint document);
+
+    [LibraryImport(Library)]
+    internal static partial nint FPDFPage_GetAnnot(nint page, int index);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_GetSubtype(nint annotation);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_GetRect(nint annotation, FS_RECTF* rect);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_GetFlags(nint annotation);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_GetFormFieldFlags(nint form, nint annotation);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_GetFormFieldType(nint form, nint annotation);
+
+    // The string functions return the length in bytes, including the terminating NUL; they write
+    // UTF-16LE only if the buffer is long enough.
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAnnot_GetFormFieldName(nint form, nint annotation, char* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAnnot_GetFormFieldAlternateName(nint form, nint annotation, char* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAnnot_GetFormFieldValue(nint form, nint annotation, char* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAnnot_GetFormFieldExportValue(nint form, nint annotation, char* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAnnot_GetFormAdditionalActionJavaScript(nint form, nint annotation, int @event, char* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_GetOptionCount(nint form, nint annotation);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFAnnot_GetOptionLabel(nint form, nint annotation, int index, char* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_IsOptionSelected(nint form, nint annotation, int index);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFAnnot_IsChecked(nint form, nint annotation);
+
+    [LibraryImport(Library)]
+    internal static partial int FORM_SetFocusedAnnot(nint form, nint annotation);
+
+    [LibraryImport(Library)]
+    internal static partial int FORM_SelectAllText(nint form, nint page);
+
+    [LibraryImport(Library)]
+    internal static partial void FORM_ReplaceSelection(nint form, nint page, char* text);
+
+    [LibraryImport(Library)]
+    internal static partial int FORM_ForceToKillFocus(nint form);
+
+    [LibraryImport(Library)]
+    internal static partial int FORM_SetIndexSelected(nint form, nint page, int index, int selected);
+
+    [LibraryImport(Library)]
+    internal static partial int FORM_OnLButtonDown(nint form, nint page, int modifier, double x, double y);
+
+    [LibraryImport(Library)]
+    internal static partial int FORM_OnLButtonUp(nint form, nint page, int modifier, double x, double y);
+
+    // Draws the form's widgets over a page already rendered into the bitmap: FPDF_RenderPageBitmap
+    // never draws them (it passes bShowWidget = false), so without this a filled form looks empty.
+    [LibraryImport(Library)]
+    internal static partial void FPDF_FFLDraw(nint form, nint bitmap, nint page, int startX, int startY, int sizeX, int sizeY, int rotate, int flags);
+
+    internal const int FLAT_PRINT = 1;
+
+    // Merges the page's printable annotations and widgets into its content, keeping the original
+    // content as it was in q ... Q; the page must be loaded again to see the change.
+    [LibraryImport(Library)]
+    internal static partial int FPDFPage_Flatten(nint page, int flag);
+
     // Returns the name's length including the terminating NUL; writes only if the buffer is long enough.
     [LibraryImport(Library)]
     internal static partial nuint FPDFFont_GetBaseFontName(nint font, byte* buffer, nuint length);

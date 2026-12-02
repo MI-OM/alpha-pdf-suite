@@ -478,6 +478,21 @@ Buttons Remove (off until something is ticked) and Cancel.
 - This document's permissions do not allow changing its text.
 - Enter the word or phrase to replace. / Open a PDF to replace text in it.
 
+## 5s. Form panel (as built 2026-12-02, for review; decisions for review, Q59)
+
+**Where:** the rail's Form button ("Show or hide form"); Protect, Fill In Form….
+
+**Intro:** "Fill in the fields here, or click one on the page. Ctrl+Z undoes each change." Then, for a form with scripts: "This form uses scripts to calculate or check values. This application does not run form scripts, so calculated fields will not update automatically." Otherwise one of: "This document has no form to fill in." / "This form has no fields you can fill in here." / "This document contains an XFA form, which this application does not support. The form may not display or work correctly." / "Open a PDF to fill in its form."
+
+**Fields:** under "Page 1" (a heading), each field's label, from its tooltip or else its name, with " (required)" or " (read-only)": a text box, check box, radio buttons (each named "<group>: <choice>"), drop-down list or list. A signature field: "<label>: a signature field. Protect, Sign… places a signature you draw or type."
+
+**Messages:**
+- This document has a form. Click a field, or open the Form panel, to fill it in.
+- Filled in “Full name”. Ctrl+Z undoes it.
+- We couldn't fill in “Full name”.
+- “Full name” can't be filled in here.
+- This document's permissions do not allow filling in its form.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

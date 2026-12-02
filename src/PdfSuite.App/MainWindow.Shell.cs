@@ -330,6 +330,7 @@ internal sealed partial class MainWindow
             ("Comments", FluentIcons.CommentMultiple, CommentsTab),
             ("Attachments", FluentIcons.Attach, AttachmentsTab),
             ("Signatures", FluentIcons.Signature, SignaturesTab),
+            ("Form", FluentIcons.Textbox, FormTab),
         ];
         var stack = new StackPanel { Spacing = 4, Margin = new Thickness(4, 8) };
         AutomationProperties.SetName(stack, "Panels");
@@ -421,6 +422,12 @@ internal sealed partial class MainWindow
         {
             _ = LoadSignaturesPanelAsync(session);
         }
+
+        // The form is read for every document shown, panel or not: the page tints its fields (Q59).
+        if (_formFor != session)
+        {
+            _ = LoadFormAsync(session);
+        }
     }
 
     /// <summary>Shows on the rail which panel is open, and names it in the panel's header.</summary>
@@ -440,6 +447,7 @@ internal sealed partial class MainWindow
                 CommentsTab => "Comments",
                 AttachmentsTab => "Attachments",
                 SignaturesTab => "Signatures",
+                FormTab => "Form",
                 _ => string.Empty,
             };
         }

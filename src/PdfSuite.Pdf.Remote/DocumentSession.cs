@@ -225,6 +225,20 @@ public sealed class DocumentSession : IDisposable
         return await client.AttachAsync(documentId, name, description, data, WorkerClient.StructureTimeout(_data.LongLength + data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version's form: its type and its fields' widgets (Q59).</summary>
+    public async Task<DocumentForm> GetFormAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetFormAsync(documentId, PageSizes.Count, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version of the document with its form filled in (Q59).</summary>
+    public async Task<byte[]> FillFormAsync(IReadOnlyList<FormEdit> edits, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.FillFormAsync(documentId, edits, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version of the document with text replaced, and what was replaced (Q58).</summary>
     public async Task<TextReplaceResult> ReplaceTextAsync(TextReplaceRequest replace, CancellationToken cancellationToken = default)
     {
