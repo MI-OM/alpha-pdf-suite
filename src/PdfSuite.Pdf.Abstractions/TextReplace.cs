@@ -17,7 +17,7 @@ public sealed record TextReplaceRequest(string Query, string Replacement, bool M
 /// recognised text, and were left; <see cref="NotReplaced"/> could not be replaced safely.
 /// <see cref="Pdf"/> is null when nothing was replaced.
 /// </summary>
-public sealed record TextReplaceResult(byte[]? Pdf, int Replaced, int WithStandardFont, int InHiddenText, int NotReplaced)
+public sealed record TextReplaceResult(byte[]? Pdf, int Replaced, int WithStandardFont, int InHiddenText, int NotReplaced, int PastMargin = 0)
 {
     public int Found => Replaced + InHiddenText + NotReplaced;
 }

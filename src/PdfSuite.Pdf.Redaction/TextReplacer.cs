@@ -22,7 +22,9 @@ namespace PdfSuite.Pdf.Redaction;
 /// The rest of the line moves by the difference in width, as in a word processor: text later in the
 /// same operator moves by itself, and each later piece of text on the same baseline that is placed
 /// on its own is moved with a kerning number before it, which moves nothing on any other line. Lines
-/// are not re-wrapped, so a longer replacement can reach past the margin.
+/// are not re-wrapped, so a longer replacement can reach past the margin; the result counts the
+/// changed pages' lines that now reach further right than any line on the page did (Q74), so the
+/// reader can be told.
 /// </para>
 /// <para>
 /// A letter the document's font cannot show (a subset font has only the letters its document used)
@@ -100,7 +102,34 @@ public static partial class TextReplacer
             }
         }
 
-        return new TextReplaceResult(result, plans.Sum(p => p.Replaced), plans.Sum(p => p.WithStandardFont), plans.Sum(p => p.Hidden), plans.Sum(p => p.NotReplaced));
+        int pastMargin = result is null ? 0 : PastMargin(document, result, source.Password, [.. plans.Where(p => p.Content is not null && p.Replaced > 0).Select(p => p.Page)]);
+        return new TextReplaceResult(result, plans.Sum(p => p.Replaced), plans.Sum(p => p.WithStandardFont), plans.Sum(p => p.Hidden), plans.Sum(p => p.NotReplaced), pastMargin);
+    }
+
+    // Lines on the changed pages that now reach further right than any line on the page did before:
+    // a longer replacement pushed past the text's right edge, as lines are not re-wrapped (Q74).
+    private static int PastMargin(PdfiumDocument before, byte[] pdf, string? password, IReadOnlyList<int> pages)
+    {
+        if (pages.Count == 0)
+        {
+            return 0;
+        }
+
+        using var after = (PdfiumDocument)new PdfiumEngine().Open(pdf, password);
+        int count = 0;
+        foreach (int page in pages)
+        {
+            IReadOnlyList<TextLine> old = before.GetTextLines(page);
+            if (old.Count == 0)
+            {
+                continue;
+            }
+
+            double edge = old.Max(l => l.Right);
+            count += after.GetTextLines(page).Count(l => l.Right > edge + 1);
+        }
+
+        return count;
     }
 
     private static byte[] Write(PageSource source, IReadOnlyList<PagePlan> plans)

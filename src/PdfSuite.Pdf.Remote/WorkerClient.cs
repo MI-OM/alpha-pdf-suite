@@ -1174,8 +1174,8 @@ public sealed class WorkerClient : IDisposable
         ThrowIfError(response);
         Expect(response, MessageKind.Replaced);
         var reader = new PayloadReader(response.Payload);
-        int replaced = reader.ReadInt32(), standard = reader.ReadInt32(), hidden = reader.ReadInt32(), notReplaced = reader.ReadInt32();
-        if (replaced < 0 || standard < 0 || standard > replaced || hidden < 0 || notReplaced < 0)
+        int replaced = reader.ReadInt32(), standard = reader.ReadInt32(), hidden = reader.ReadInt32(), notReplaced = reader.ReadInt32(), pastMargin = reader.ReadInt32();
+        if (replaced < 0 || standard < 0 || standard > replaced || hidden < 0 || notReplaced < 0 || pastMargin < 0)
         {
             throw new InvalidDataException("The worker sent impossible counts.");
         }
@@ -1186,7 +1186,7 @@ public sealed class WorkerClient : IDisposable
             throw new InvalidDataException("The worker's answer does not match its counts.");
         }
 
-        return new TextReplaceResult(pdf.Length > 0 ? pdf : null, replaced, standard, hidden, notReplaced);
+        return new TextReplaceResult(pdf.Length > 0 ? pdf : null, replaced, standard, hidden, notReplaced, pastMargin);
     }
 
     private async Task<byte[]> ChangeAsync(MessageKind kind, byte[] header, ReadOnlyMemory<byte> body, TimeSpan timeout, CancellationToken cancellationToken)

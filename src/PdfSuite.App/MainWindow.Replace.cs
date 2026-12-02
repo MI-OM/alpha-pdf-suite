@@ -157,10 +157,18 @@ internal sealed partial class MainWindow
                 DocumentChangeNotAllowedException => "This document's permissions do not allow changing its text.",
                 _ => null,
             },
-            describe: () => result!.WithStandardFont > 0
+            describe: () => (result!.WithStandardFont > 0
                 ? $"Changed the text. It uses a standard font for letters the document's font doesn't have. {Shortcuts.Label("Z")} undoes it."
-                : $"Changed the text. {Shortcuts.Label("Z")} undoes it.");
+                : $"Changed the text. {Shortcuts.Label("Z")} undoes it.") + PastMarginNote(result));
     }
+
+    // Lines are not re-wrapped (Q74): say when a longer text now runs past the text's right edge.
+    private static string PastMarginNote(TextReplaceResult result) => result.PastMargin switch
+    {
+        0 => string.Empty,
+        1 => " The changed line now reaches past the text's right edge, as fiypdf doesn't re-wrap paragraphs yet: shorten it, or undo.",
+        int n => $" {n} changed lines now reach past the text's right edge, as fiypdf doesn't re-wrap paragraphs yet: shorten them, or undo.",
+    };
 
     private static string Replaced(TextReplaceResult result, bool all)
     {
@@ -183,7 +191,7 @@ internal sealed partial class MainWindow
         }
 
         text.Add($"{Shortcuts.Label("Z")} undoes it.");
-        return string.Join(' ', text);
+        return string.Join(' ', text) + PastMarginNote(result);
     }
 
     private static string NothingReplaced(TextReplaceResult result, string query, bool all)

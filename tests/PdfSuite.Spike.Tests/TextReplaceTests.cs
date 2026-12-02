@@ -229,6 +229,25 @@ public sealed class TextReplaceTests
         Assert.Null(none.Pdf);
     }
 
+    // Lines are not re-wrapped (Q74): a longer word on the page's longest line is counted as reaching
+    // past the text's right edge; one of the same width, or on a shorter line, is not.
+    [Fact]
+    public void ALongerText_PastTheRightEdge_IsCounted()
+    {
+        byte[] pdf = RawPdf.OnePage("""
+            BT /F1 12 Tf 72 700 Td (The longest line of this page ends here) Tj ET
+            BT /F1 12 Tf 72 680 Td (A short line) Tj ET
+            """);
+
+        TextReplaceResult longer = Replace(pdf, new TextReplaceRequest("ends", "finishes, at last,", MatchCase: true, WholeWords: true));
+        TextReplaceResult same = Replace(pdf, new TextReplaceRequest("ends", "stop", MatchCase: true, WholeWords: true));
+        TextReplaceResult shortLine = Replace(pdf, new TextReplaceRequest("short", "rather short", MatchCase: true, WholeWords: true));
+
+        Assert.Equal((1, 1), (longer.Replaced, longer.PastMargin));
+        Assert.Equal((1, 0), (same.Replaced, same.PastMargin));
+        Assert.Equal((1, 0), (shortLine.Replaced, shortLine.PastMargin));
+    }
+
     private static TextReplaceResult Replace(byte[] pdf, TextReplaceRequest request)
     {
         using var document = (PdfiumDocument)new PdfiumEngine().Open(pdf);

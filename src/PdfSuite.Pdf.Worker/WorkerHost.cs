@@ -682,12 +682,13 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         bool allowed = document.GetDocumentInfo().Permissions.Modify;
         var replace = new TextReplaceRequest(query, replacement, (flags & 1) != 0, (flags & 2) != 0, page >= 0 ? page : null, index >= 0 ? index : null);
         TextReplaceResult result = TextReplacer.Replace(document, new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: allowed), replace);
-        byte[] counts = new byte[16];
+        byte[] counts = new byte[20];
         var writer = new PayloadWriter(counts);
         writer.WriteInt32(result.Replaced);
         writer.WriteInt32(result.WithStandardFont);
         writer.WriteInt32(result.InHiddenText);
         writer.WriteInt32(result.NotReplaced);
+        writer.WriteInt32(result.PastMargin);
         MessageIO.Write(output, MessageKind.Replaced, request.RequestId, [.. counts, .. result.Pdf ?? []]);
     }
 
