@@ -52,6 +52,7 @@ internal sealed partial class MainWindow
             new Separator(),
             Item("_Find…", Run(OpenSearch), Shortcuts.Gesture(Key.F), Open),
             Item("R_eplace…", Run(OpenReplace), Shortcuts.Gesture(Key.H), Open),
+            Item("_Search Results", ShowSearchResultsAsync, null, Open),
             Item("Edit _Text…", EditTextAsync, Shortcuts.Gesture(Key.E), Open),
             new Separator(),
             Item("Pre_ferences…", ShowPreferencesAsync));

@@ -57,6 +57,9 @@ internal sealed class SearchPanel : Border
         _matchCase.IsCheckedChanged += (_, _) => OptionsChanged?.Invoke();
         _wholeWords = new CheckBox { Content = "Whole words", Margin = new Thickness(16, 0, 0, 0) };
         _wholeWords.IsCheckedChanged += (_, _) => OptionsChanged?.Invoke();
+        var listAll = new Button { Content = "List All", Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(listAll, "List every match in the Search Results panel");
+        listAll.Click += (_, _) => ListRequested?.Invoke();
 
         Button close = new Button().WithIcon("Close", FluentIcons.Dismiss, "Close find (Escape)", iconSize: 14);
         Ui.ShowLabel(close, false);
@@ -89,7 +92,7 @@ internal sealed class SearchPanel : Border
 
         // The query and its buttons, then the options, then the match count.
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { heading, _expand, _query, previous, next, close } };
-        var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(38, 6, 0, 0), Children = { _matchCase, _wholeWords } };
+        var options = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(38, 6, 0, 0), Children = { _matchCase, _wholeWords, listAll } };
         _status.Margin = new Thickness(38, 6, 0, 0);
         Child = new StackPanel { Children = { row, _replaceRow, options, _status } };
     }
@@ -102,6 +105,9 @@ internal sealed class SearchPanel : Border
     public event Action? OptionsChanged;
 
     public event Action? CloseRequested;
+
+    /// <summary>Raised to list every match in the Search Results panel.</summary>
+    public event Action? ListRequested;
 
     /// <summary>Raised to replace the match shown (false) or every match (true).</summary>
     public event Action<bool>? ReplaceRequested;

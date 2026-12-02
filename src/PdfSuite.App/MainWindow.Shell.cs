@@ -357,6 +357,7 @@ internal sealed partial class MainWindow
             ("Attachments", FluentIcons.Attach, AttachmentsTab),
             ("Signatures", FluentIcons.Signature, SignaturesTab),
             ("Form", FluentIcons.Textbox, FormTab),
+            ("Search Results", FluentIcons.Search, ResultsTab),
         ];
         var stack = new StackPanel { Spacing = 4, Margin = new Thickness(4, 8) };
         AutomationProperties.SetName(stack, "Panels");
@@ -451,6 +452,11 @@ internal sealed partial class MainWindow
 
         ShowRedactionMarks(session);
 
+        if (_sidebar.IsVisible && _sidebar.SelectedIndex == ResultsTab)
+        {
+            _ = RefreshSearchResultsAsync();
+        }
+
         // The form is read for every document shown, panel or not: the page tints its fields (Q59).
         if (_formFor != session)
         {
@@ -476,6 +482,7 @@ internal sealed partial class MainWindow
                 AttachmentsTab => "Attachments",
                 SignaturesTab => "Signatures",
                 FormTab => "Form",
+                ResultsTab => "Search Results",
                 _ => string.Empty,
             };
         }

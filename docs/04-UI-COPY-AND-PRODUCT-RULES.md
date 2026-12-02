@@ -536,6 +536,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 - We couldn't make a PDF of these images.
 - We couldn't read “photo.jpg”.
 
+## 5w. Search Results panel (as built 2026-12-02, for review; decisions for review, Q64)
+
+**Where:** List All in the find box ("List every match in the Search Results panel"); Edit, Search Results; the rail's Search Results button.
+
+**Summary, announced:** "Find text (Ctrl+F) to list every match here." / "Searching for “total”… 12 matches so far." / "No matches for “total”." / "4 matches for “the”." / "1,234 matches for “a”. Showing the first 1,000."
+
+**Each result:** "Page 1" over the line's text; for screen readers "Page 1: Dear Customer, thank you for your order. The total amount due".
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

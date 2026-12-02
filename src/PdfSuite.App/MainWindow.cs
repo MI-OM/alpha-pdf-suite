@@ -101,6 +101,7 @@ internal sealed partial class MainWindow : Window
                 new TabItem { Header = "Attachments", Content = _attachmentsPanel },
                 new TabItem { Header = "Signatures", Content = _signaturesPanel },
                 new TabItem { Header = "Form", Content = _formPanel },
+                new TabItem { Header = "Search Results", Content = _resultsPanel },
             },
         };
 
@@ -130,6 +131,8 @@ internal sealed partial class MainWindow : Window
         _searchPanel.OptionsChanged += OnSearchOptionsChanged;
         _searchPanel.CloseRequested += () => _ = CloseSearchAsync();
         _searchPanel.ReplaceRequested += all => _ = ReplaceAsync(all);
+        _searchPanel.ListRequested += () => _ = ShowSearchResultsAsync();
+        _resultsPanel.HitChosen += ChooseSearchResult;
 
         var root = new DockPanel();
         Menu menuBar = BuildMenuBar();
@@ -770,6 +773,7 @@ internal sealed partial class MainWindow : Window
             if (search == _search)
             {
                 UpdateSearchStatus();
+                _ = RefreshSearchResultsAsync();
             }
         }, DispatcherPriority.Background);
         _view.SetSearch(search);
@@ -782,6 +786,7 @@ internal sealed partial class MainWindow : Window
         _view.SetSearch(null);
         _search?.Dispose();
         _search = null;
+        _ = RefreshSearchResultsAsync();
     }
 
     // Typing a different query clears the old highlights, which no longer match what is in the box.
