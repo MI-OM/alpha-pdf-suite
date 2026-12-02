@@ -23,6 +23,33 @@ internal sealed partial class MainWindow
     private Button? _colourCommentButton;
     private Button? _moveCommentButton;
     private Button? _resizeCommentButton;
+    private Button? _replyButton;
+
+    // View, Hide Comments (Q81): the pages drawn without their comments, nothing in the document changed.
+    private readonly MenuItem _hideCommentsItem = new() { Header = "Hide _Comments", ToggleType = MenuItemToggleType.CheckBox };
+
+    private void InstallHideComments()
+    {
+        _hideCommentsItem.Click += (_, _) => ToggleHideComments();
+        _hideCommentsItem.AttachedToVisualTree += (_, _) => _hideCommentsItem.IsChecked = _view.Session?.HideComments == true;
+    }
+
+    private void ToggleHideComments()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            _hideCommentsItem.IsChecked = false;
+            return;
+        }
+
+        session.HideComments = !session.HideComments;
+        _hideCommentsItem.IsChecked = session.HideComments;
+        _view.RedrawPages();
+        ShowBriefly(session.HideComments
+            ? "Comments are hidden on the pages. View, Hide Comments again shows them; nothing in the document changed."
+            : "Comments are shown on the pages.");
+    }
+    private Button? _statusButton;
     private DocumentSession? _commentsLoadedFor;
 
     private bool CommentsShown => _sidebar.IsVisible && _sidebar.SelectedIndex == CommentsTab;
@@ -65,9 +92,24 @@ internal sealed partial class MainWindow
                 _comments.Select(comment);
             }
         };
+        // Replies and review status (Q81), as in Acrobat's comment list.
+        _replyButton = new Button { IsEnabled = false }.WithIcon("Reply…", FluentIcons.CommentMultiple, "Reply to the selected comment");
+        Avalonia.Controls.ToolTip.SetTip(_replyButton, "Reply to the selected comment; the reply is listed under it");
+        _replyButton.Click += async (_, _) => await ReplyToCommentAsync();
+        _statusButton = new Button { IsEnabled = false }.WithIcon("Set Status", FluentIcons.CheckmarkCircle, "Mark the selected comment Accepted, Rejected, Cancelled or Completed");
+        Avalonia.Controls.ToolTip.SetTip(_statusButton, "Mark the selected comment Accepted, Rejected, Cancelled or Completed");
+        _statusButton.Flyout = new MenuFlyout
+        {
+            ItemsSource = new[] { ReviewState.Accepted, ReviewState.Rejected, ReviewState.Cancelled, ReviewState.Completed, ReviewState.None }.Select(state =>
+            {
+                var item = new MenuItem { Header = state == ReviewState.None ? "No Status" : state.ToString() };
+                item.Click += async (_, _) => await SetCommentStatusAsync(state);
+                return item;
+            }).ToList(),
+        };
         _view.CommentMoved += (comment, dx, dy) => _ = MoveCommentAsync(comment, dx, dy);
         _view.DeleteChosenRequested += comment => _ = DeleteAnnotationAsync(comment);
-        return [_editCommentButton, _deleteCommentButton, _colourCommentButton, _moveCommentButton, _resizeCommentButton];
+        return [_editCommentButton, _replyButton, _statusButton, _deleteCommentButton, _colourCommentButton, _moveCommentButton, _resizeCommentButton];
     }
 
     private async Task MoveCommentFromDialogAsync()
@@ -139,6 +181,67 @@ internal sealed partial class MainWindow
         _colourCommentButton?.SetValue(IsEnabledProperty, chosen && CanRecolour(_comments.Selected!));
         _moveCommentButton?.SetValue(IsEnabledProperty, chosen && MoveAnnotation.CanMove(_comments.Selected!.Kind));
         _resizeCommentButton?.SetValue(IsEnabledProperty, chosen && ResizeAnnotation.CanResize(_comments.Selected!.Kind));
+        _replyButton?.SetValue(IsEnabledProperty, chosen);
+        _statusButton?.SetValue(IsEnabledProperty, chosen);
+    }
+
+    /// <summary>Annotate, Summarize Comments: a new PDF listing the comments, opened in its own tab, not saved (Q81).</summary>
+    private async Task SummarizeCommentsAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        ShowMessage("Summarizing the comments…");
+        byte[] summary;
+        try
+        {
+            summary = await session.SummarizeCommentsAsync(_documentName);
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
+        {
+            ShowBriefly("We couldn't summarize the comments.");
+            return;
+        }
+
+        string stem = Path.GetFileNameWithoutExtension(_documentPath ?? _documentName);
+        if (await OpenAsync(summary, $"{(stem.Length > 0 ? stem : "Document")} comments.pdf", path: null))
+        {
+            ShowBriefly("Made a summary of the comments, page by page. Save a copy to keep it, or print it.");
+        }
+    }
+
+    private async Task ReplyToCommentAsync()
+    {
+        if (_comments.Selected is not PageAnnotation chosen)
+        {
+            return;
+        }
+
+        if (await CommentDialog.AskAsync(this, "Reply", "Reply", string.Empty, label: "Reply", hint: "Your reply is listed under the comment, with your name; anyone you share the document with can read it.") is not string text
+            || text.Trim().Length == 0)
+        {
+            return;
+        }
+
+        string what = CommentsPanel.KindName(chosen.Kind).ToLowerInvariant();
+        await ApplyAnnotationsAsync([new AddReply(chosen.PageIndex, chosen.Index, text.Trim(), _preferences.AuthorName)],
+            $"Replied to the {what} on page {chosen.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it.");
+    }
+
+    private async Task SetCommentStatusAsync(ReviewState state)
+    {
+        if (_comments.Selected is not PageAnnotation chosen)
+        {
+            return;
+        }
+
+        string what = CommentsPanel.KindName(chosen.Kind).ToLowerInvariant();
+        await ApplyAnnotationsAsync([new SetReviewState(chosen.PageIndex, chosen.Index, state, _preferences.AuthorName)],
+            state == ReviewState.None
+                ? $"Cleared the status of the {what} on page {chosen.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it."
+                : $"Marked the {what} on page {chosen.PageIndex + 1} {state}. {Shortcuts.Label("Z")} undoes it.");
     }
 
     private async Task MarkUpAsync(AnnotationKind kind)

@@ -73,6 +73,7 @@ internal sealed partial class MainWindow
             new Separator(),
             Item("_Go to Page…", Run(_navigation.FocusPageNumber), Shortcuts.Gesture(Key.G), Open),
             Item("Pa_nels", Run(ToggleSidebar)),
+            _hideCommentsItem,
             new Separator(),
             Item("_Next Document", Run(() => CycleTabs(1)), new KeyGesture(Key.Tab, KeyModifiers.Control), () => _tabs.Count > 1),
             Item("P_revious Document", Run(() => CycleTabs(-1)), new KeyGesture(Key.Tab, KeyModifiers.Control | KeyModifiers.Shift), () => _tabs.Count > 1));
@@ -131,6 +132,7 @@ internal sealed partial class MainWindow
             Item("Draw _Freehand", () => ChooseToolAsync(DrawTool.Freehand), null, Open),
             Item("Add Text _Box…", () => ChooseToolAsync(DrawTool.TextBox), null, Open),
             Item("Add _Callout…", () => ChooseToolAsync(DrawTool.Callout), null, Open),
+            Item("Summari_ze Comments", SummarizeCommentsAsync, null, Open),
             StampMenu("Add S_tamp", Open),
             LineWidthMenu("_Line Width", Open),
             Item("F_inish Drawing", FinishDrawingAsync, null, () => _view.Tool != DrawTool.None),

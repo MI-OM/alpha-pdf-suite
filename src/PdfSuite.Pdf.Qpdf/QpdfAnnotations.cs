@@ -15,7 +15,9 @@ public sealed record QpdfAnnotation(
     string Contents,
     string Author,
     string? Modified,
-    int Flags);
+    int Flags,
+    int ReplyTo = -1,
+    string State = "");
 
 /// <summary>
 /// Reads and writes annotations with qpdf, the structural engine (ADR-0002). PDFium draws them.
@@ -80,6 +82,17 @@ public static class QpdfAnnotations
             }
 
             IReadOnlyList<QpdfObject> items = edit.Items(annots);
+
+            // Where each indirect annotation is on the page, for replies' /IRT (Q81).
+            var places = new Dictionary<int, int>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (edit.IsIndirect(items[i]))
+                {
+                    places.TryAdd(edit.ObjectId(items[i]), i);
+                }
+            }
+
             for (int i = 0; i < items.Count && result.Count < PageAnnotation.MaxListed; i++)
             {
                 QpdfObject annotation = items[i];
@@ -88,6 +101,11 @@ public static class QpdfAnnotations
                 {
                     continue;
                 }
+
+                QpdfObject inReplyTo = edit.Get(annotation, "/IRT");
+                int replyTo = edit.IsIndirect(inReplyTo) && places.TryGetValue(edit.ObjectId(inReplyTo), out int parent) && parent != i ? parent : -1;
+                QpdfObject state = edit.Get(annotation, "/State");
+                string stateText = replyTo >= 0 && edit.IsString(state) ? Text(edit, state) : string.Empty;
 
                 result.Add(new QpdfAnnotation(
                     p,
@@ -99,7 +117,9 @@ public static class QpdfAnnotations
                     Text(edit, edit.Get(annotation, "/Contents")),
                     Text(edit, edit.Get(annotation, "/T")),
                     edit.IsString(edit.Get(annotation, "/M")) ? Text(edit, edit.Get(annotation, "/M")) : null,
-                    edit.IsNumber(edit.Get(annotation, "/F")) ? (int)edit.NumberValue(edit.Get(annotation, "/F")) : 0));
+                    edit.IsNumber(edit.Get(annotation, "/F")) ? (int)edit.NumberValue(edit.Get(annotation, "/F")) : 0,
+                    replyTo,
+                    stateText));
             }
         }
 
@@ -171,6 +191,12 @@ public static class QpdfAnnotations
                     break;
                 case AddLine line:
                     Add(edit, page, Line(edit, page, geometry(change.PageIndex), line, date));
+                    break;
+                case AddReply reply:
+                    Add(edit, page, Reply(edit, page, reply.PageIndex, reply.Index, reply.Text, null, reply.Author, date));
+                    break;
+                case SetReviewState review:
+                    Add(edit, page, Reply(edit, page, review.PageIndex, review.Index, $"{review.State} set by {(review.Author.Length > 0 ? review.Author : "a reviewer")}", review.State, review.Author, date));
                     break;
                 case AddPicture picture:
                     Add(edit, page, PictureStamp(edit, page, geometry(change.PageIndex), picture, date));
@@ -1594,18 +1620,81 @@ public static class QpdfAnnotations
         QpdfObject target = Markup(edit, page, pageIndex, index);
         QpdfObject popup = edit.Get(target, "/Popup");
         int popupId = edit.IsDictionary(popup) ? edit.ObjectId(popup) : 0;
+        int targetId = edit.IsIndirect(target) ? edit.ObjectId(target) : 0;
+
+        // The comment's replies and review states go with it, as in Acrobat (Q81), and their pop-ups.
+        IReadOnlyList<QpdfObject> items = edit.Items(edit.Get(page, "/Annots"));
+        var gone = new HashSet<int> { index };
+        var goneIds = new HashSet<int>();
+        if (popupId != 0)
+        {
+            goneIds.Add(popupId);
+        }
+
+        for (int i = 0; i < items.Count && targetId != 0; i++)
+        {
+            QpdfObject inReplyTo = edit.IsDictionary(items[i]) ? edit.Get(items[i], "/IRT") : default;
+            if (i != index && edit.IsIndirect(inReplyTo) && edit.ObjectId(inReplyTo) == targetId)
+            {
+                gone.Add(i);
+                if (edit.IsDictionary(edit.Get(items[i], "/Popup")))
+                {
+                    goneIds.Add(edit.ObjectId(edit.Get(items[i], "/Popup")));
+                }
+            }
+        }
 
         QpdfObject updated = edit.NewArray();
-        IReadOnlyList<QpdfObject> items = edit.Items(edit.Get(page, "/Annots"));
         for (int i = 0; i < items.Count; i++)
         {
-            if (i != index && (popupId == 0 || edit.ObjectId(items[i]) != popupId))
+            if (!gone.Contains(i) && (goneIds.Count == 0 || !goneIds.Contains(edit.ObjectId(items[i]))))
             {
                 edit.Append(updated, items[i]);
             }
         }
 
         edit.Set(page, "/Annots", updated);
+    }
+
+    // A reply, or a review state with <paramref name="state"/>, to the comment at a place on the
+    // page (Q81): a /Text note in reply to it (/IRT, /RT /R), over its rectangle, with an appearance
+    // that draws nothing, so the comment's thread holds it and the page does not show it. The comment
+    // is made an indirect object first if it was not, as /IRT must refer to it.
+    private static QpdfObject Reply(QpdfEdit edit, QpdfObject page, int pageIndex, int index, string text, ReviewState? state, string author, string date)
+    {
+        QpdfObject parent = Markup(edit, page, pageIndex, index);
+        if (!edit.IsIndirect(parent))
+        {
+            parent = edit.MakeIndirect(parent);
+            IReadOnlyList<QpdfObject> items = edit.Items(edit.Get(page, "/Annots"));
+            QpdfObject updated = edit.NewArray();
+            for (int i = 0; i < items.Count; i++)
+            {
+                edit.Append(updated, i == index ? parent : items[i]);
+            }
+
+            edit.Set(page, "/Annots", updated);
+        }
+
+        string trimmed = text.Trim();
+        if (trimmed.Length == 0)
+        {
+            throw new ArgumentException("A reply needs some text.", nameof(text));
+        }
+
+        var rect = Rect(edit, edit.Get(parent, "/Rect")) ?? throw new ArgumentException($"Comment {index + 1} on page {pageIndex + 1} has no usable rectangle.", nameof(index));
+        QpdfObject reply = Annotation(edit, page, "/Text", rect, Color(edit, edit.Get(parent, "/C")) ?? AnnotationColor.Yellow, Limit(trimmed), author, date);
+        edit.Set(reply, "/IRT", parent);
+        edit.Set(reply, "/RT", edit.NewName("/R"));
+        edit.Set(reply, "/Name", edit.NewName("/Comment"));
+        if (state is ReviewState s)
+        {
+            edit.Set(reply, "/State", edit.NewText(s.ToString()));
+            edit.Set(reply, "/StateModel", edit.NewText("Review"));
+        }
+
+        SetAppearance(edit, reply, rect, string.Empty, null, null);
+        return edit.MakeIndirect(reply);
     }
 
     // The markup annotation at a place in the page's /Annots: links, form fields and pop-ups cannot be changed here.

@@ -67,6 +67,81 @@ public sealed class CommentToolsTests
         Assert.False(IsInkNear(moved, 150, 650), "Nothing should be left at the old spot.");
     }
 
+    // Replies and review status (Q81): linked to the comment by /IRT, drawn nowhere, and gone with it.
+    [Fact]
+    public async Task Replies_AndStatus_BelongToTheirComment_AndGoWithIt()
+    {
+        byte[] pdf = await EditAsync(Fixtures.SimpleText(), [new AddShape(0, AnnotationKind.Rectangle, new PageRect(400, 600, 500, 650), AnnotationColor.Blue, 2, Author: "Ada")]);
+        int parent = Assert.Single(await PlacesAsync(pdf)).Index;
+
+        byte[] replied = await EditAsync(pdf, [new AddReply(0, parent, "Agreed, move it up", "Grace"), new SetReviewState(0, parent, ReviewState.Accepted, "Grace")]);
+
+        IReadOnlyList<PageAnnotation> all = await PlacesAsync(replied);
+        Assert.Equal(3, all.Count);
+        PageAnnotation reply = Assert.Single(all, a => a.IsReply && a.State.Length == 0);
+        PageAnnotation status = Assert.Single(all, a => a.IsReply && a.State.Length > 0);
+        Assert.Equal((parent, "Agreed, move it up", "Grace"), (reply.ReplyTo, reply.Contents, reply.Author));
+        Assert.Equal((parent, "Accepted"), (status.ReplyTo, status.State));
+        Assert.Equal(Render(pdf), Render(replied));
+
+        byte[] deleted = await EditAsync(replied, [new RemoveAnnotation(0, parent)]);
+        Assert.Empty(await PlacesAsync(deleted));
+    }
+
+    // Hide Comments (Q81): the same page drawn without its comments, the document unchanged.
+    [Fact]
+    public async Task HidingComments_DrawsThePageWithoutThem()
+    {
+        byte[] pdf = await EditAsync(Fixtures.SimpleText(), [new AddShape(0, AnnotationKind.Rectangle, new PageRect(400, 600, 500, 650), AnnotationColor.Blue, 4)]);
+        using DocumentSession session = await DocumentSession.OpenAsync(StartWorker, pdf, null, Ct);
+
+        async Task<byte[]> EdgeAsync()
+        {
+            using RenderedTile tile = await session.RenderTileAsync(0, 1, new PixelRegion(400, 620, 4, 4), Ct);
+            return tile.Pixels.ToArray()[..4];
+        }
+
+        byte[] shown = await EdgeAsync();
+        session.HideComments = true;
+        byte[] hidden = await EdgeAsync();
+
+        Assert.True(shown[2] < 200 || shown[1] < 200, "The rectangle's edge should be drawn.");
+        Assert.Equal([255, 255, 255], hidden[..3]);
+    }
+
+    // Summarize Comments (Q81): a PDF listing the comments by page, with status and replies.
+    [Fact]
+    public async Task TheSummary_ListsComments_ByPage_WithStatusAndReplies()
+    {
+        List<AnnotationEdit> many = [.. Enumerable.Range(0, 60).Select(i => (AnnotationEdit)new AddNote(i % 3, 100, 100 + (i * 5 % 600), AnnotationColor.Yellow, $"Note number {i}", "Ada"))];
+        byte[] pdf = await EditAsync(Fixtures.SimpleText(), [new AddShape(0, AnnotationKind.Rectangle, new PageRect(400, 600, 500, 650), AnnotationColor.Blue, 2, "Move this up", "Ada"), .. many]);
+        int rectangle = (await PlacesAsync(pdf)).First(a => a.Kind == AnnotationKind.Rectangle).Index;
+        byte[] reviewed = await EditAsync(pdf, [new AddReply(0, rectangle, "Agreed", "Grace"), new SetReviewState(0, rectangle, ReviewState.Accepted, "Grace")]);
+        using DocumentSession session = await DocumentSession.OpenAsync(StartWorker, reviewed, null, Ct);
+
+        byte[] summary = await session.SummarizeCommentsAsync("contract.pdf", Ct);
+
+        using var document = (PdfiumDocument)new PdfiumEngine().Open(summary);
+        Assert.True(document.PageCount >= 2, "Sixty-one comments should take more than one page.");
+        string text = string.Join(' ', Enumerable.Range(0, document.PageCount).Select(document.GetPageText));
+        Assert.Contains("Comments on contract.pdf", text, StringComparison.Ordinal);
+        Assert.Contains("61 comments", text, StringComparison.Ordinal);
+        Assert.Contains("Page 3", text, StringComparison.Ordinal);
+        Assert.Contains("Rectangle", text, StringComparison.Ordinal);
+        Assert.Contains("Accepted", text, StringComparison.Ordinal);
+        Assert.Contains("Reply from Grace: Agreed", text, StringComparison.Ordinal);
+        Assert.Contains("Note number 59", text, StringComparison.Ordinal);
+        Assert.Contains($"Page 1 of {document.PageCount}", text, StringComparison.Ordinal);
+    }
+
+    private static byte[] Render(byte[] pdf)
+    {
+        using var document = (PdfiumDocument)new PdfiumEngine().Open(pdf);
+        byte[] bgra = new byte[300 * 200 * 4];
+        document.RenderRegion(0, 1, new PixelRegion(300, 550, 300, 200), bgra);
+        return bgra;
+    }
+
     // The pointed-at spot, from /CL, on the page as shown (the fixture's pages are upright, 792 high).
     private static (double X, double Y) Pointer(byte[] pdf)
     {

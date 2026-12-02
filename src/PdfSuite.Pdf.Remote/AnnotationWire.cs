@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13, AddPictureTag = 14, AddLineTag = 15;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13, AddPictureTag = 14, AddLineTag = 15, AddReplyTag = 16, SetReviewStateTag = 17;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -29,6 +29,8 @@ public static class AnnotationWire
             + 4 + (g.Picture is PlacedPicture p ? 8 + p.Rgb.Length + p.Alpha.Length : 0),
         AddRedactionMark r => 32 + PayloadWriter.SizeOf(r.Author),
         AddLine l => 32 + 24 + 8 + 4 + PayloadWriter.SizeOf(l.Comment) + PayloadWriter.SizeOf(l.Author),
+        AddReply r => 4 + PayloadWriter.SizeOf(r.Text) + PayloadWriter.SizeOf(r.Author),
+        SetReviewState s => 8 + PayloadWriter.SizeOf(s.Author),
         AddPicture p => 24 + PayloadWriter.SizeOf(p.Author) + 8 + p.Picture.Rgb.Length + p.Picture.Alpha.Length,
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
@@ -149,6 +151,20 @@ public static class AnnotationWire
                         writer.WriteBytes(picture.Alpha);
                     }
 
+                    break;
+                case AddReply reply:
+                    writer.WriteInt32(AddReplyTag);
+                    writer.WriteInt32(reply.PageIndex);
+                    writer.WriteInt32(reply.Index);
+                    writer.WriteString(reply.Text);
+                    writer.WriteString(reply.Author);
+                    break;
+                case SetReviewState review:
+                    writer.WriteInt32(SetReviewStateTag);
+                    writer.WriteInt32(review.PageIndex);
+                    writer.WriteInt32(review.Index);
+                    writer.WriteInt32((int)review.State);
+                    writer.WriteString(review.Author);
                     break;
                 case AddLine line:
                     writer.WriteInt32(AddLineTag);
@@ -328,6 +344,21 @@ public static class AnnotationWire
 
                     edits.Add(new AddSignature(page, signX, signY, signWidth, signStrokes, signText, signAuthor, signPicture));
                     break;
+                case AddReplyTag:
+                    int repliedTo = reader.ReadInt32();
+                    string replyText = reader.ReadString() ?? string.Empty;
+                    edits.Add(new AddReply(page, repliedTo, replyText, reader.ReadString() ?? string.Empty));
+                    break;
+                case SetReviewStateTag:
+                    int reviewed = reader.ReadInt32();
+                    var state = (ReviewState)reader.ReadInt32();
+                    if (!Enum.IsDefined(state))
+                    {
+                        throw new InvalidDataException("Unknown review state.");
+                    }
+
+                    edits.Add(new SetReviewState(page, reviewed, state, reader.ReadString() ?? string.Empty));
+                    break;
                 case AddLineTag:
                     var lineFrom = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
                     var lineTo = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
@@ -364,7 +395,8 @@ public static class AnnotationWire
 
     public static int SizeOf(IReadOnlyList<PageAnnotation> annotations) => 4 + annotations.Sum(a =>
         12 + PayloadWriter.SizeOf(a.Subtype) + 32 + 4 + 24 + PayloadWriter.SizeOf(a.Contents) + PayloadWriter.SizeOf(a.Author)
-        + PayloadWriter.SizeOf(a.Modified?.ToString("o", System.Globalization.CultureInfo.InvariantCulture)) + PayloadWriter.SizeOf(a.MarkedText) + 4);
+        + PayloadWriter.SizeOf(a.Modified?.ToString("o", System.Globalization.CultureInfo.InvariantCulture)) + PayloadWriter.SizeOf(a.MarkedText) + 4
+        + 4 + PayloadWriter.SizeOf(a.State));
 
     // [int32 n] then per annotation [page][index][kind][subtype][bounds][has colour][colour][contents][author][modified, ISO 8601 or null][marked text][hidden].
     public static void Write(ref PayloadWriter writer, IReadOnlyList<PageAnnotation> annotations)
@@ -384,6 +416,8 @@ public static class AnnotationWire
             writer.WriteString(a.Modified?.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
             writer.WriteString(a.MarkedText);
             writer.WriteInt32(a.Hidden ? 1 : 0);
+            writer.WriteInt32(a.ReplyTo);
+            writer.WriteString(a.State);
         }
     }
 
@@ -407,7 +441,9 @@ public static class AnnotationWire
             string? modified = reader.ReadString();
             string marked = reader.ReadString() ?? string.Empty;
             bool hidden = reader.ReadInt32() != 0;
-            if (page < 0 || page >= pageCount || index < 0 || !Enum.IsDefined((AnnotationKind)kind))
+            int replyTo = reader.ReadInt32();
+            string state = reader.ReadString() ?? string.Empty;
+            if (page < 0 || page >= pageCount || index < 0 || replyTo < -1 || !Enum.IsDefined((AnnotationKind)kind))
             {
                 throw new InvalidDataException("The worker sent an annotation that is not in the document.");
             }
@@ -416,7 +452,7 @@ public static class AnnotationWire
                 ? parsed
                 : null;
             result.Add(new PageAnnotation(page, index, (AnnotationKind)kind, subtype, bounds, hasColor ? color : null,
-                Limit(contents), Limit(author), when, Limit(marked), hidden));
+                Limit(contents), Limit(author), when, Limit(marked), hidden, replyTo, state.Length <= 32 ? state : state[..32]));
         }
 
         return result;

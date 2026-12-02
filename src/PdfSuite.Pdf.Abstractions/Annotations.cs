@@ -56,8 +56,13 @@ public sealed record PageAnnotation(
     string Author,
     DateTimeOffset? Modified,
     string MarkedText,
-    bool Hidden)
+    bool Hidden,
+    int ReplyTo = -1,
+    string State = "")
 {
+    /// <summary>Whether this is a reply to, or the review status of, another comment (its place on the page in <see cref="ReplyTo"/>; Q81).</summary>
+    public bool IsReply => ReplyTo >= 0;
+
     /// <summary>The most annotations listed for one document, so a hostile file cannot exhaust memory.</summary>
     public const int MaxListed = 10_000;
 
@@ -107,6 +112,25 @@ public sealed record AddLine(int PageIndex, PagePoint From, PagePoint To, Annota
     /// <summary>The shortest line, in points.</summary>
     public const double MinLength = 2;
 }
+
+/// <summary>A comment's review status, as Acrobat sets it (ISO 32000-2 §12.5.6.3, the Review state model; Q81).</summary>
+public enum ReviewState
+{
+    None,
+    Accepted,
+    Rejected,
+    Cancelled,
+    Completed,
+}
+
+/// <summary>
+/// Replies to the comment at <paramref name="Index"/> on the page (decisions for review, Q81): a note
+/// in reply to it (/IRT), drawn nowhere on the page, shown with the comment it answers.
+/// </summary>
+public sealed record AddReply(int PageIndex, int Index, string Text, string Author = "") : AnnotationEdit(PageIndex);
+
+/// <summary>Sets the review status of the comment at <paramref name="Index"/> on the page (Q81): a state note in reply to it, by <paramref name="Author"/>.</summary>
+public sealed record SetReviewState(int PageIndex, int Index, ReviewState State, string Author = "") : AnnotationEdit(PageIndex);
 
 /// <summary>
 /// Marks an area for redaction (decisions for review, Q75): a redaction annotation over

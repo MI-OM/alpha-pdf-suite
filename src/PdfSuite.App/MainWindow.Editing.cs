@@ -725,6 +725,7 @@ internal sealed partial class MainWindow
         int count = next.PageSizes.Count;
         int[] shown = [.. pages.Where(p => p >= 0 && p < count)];
         DocumentSession? previous = _view.Session;
+        next.HideComments = previous?.HideComments ?? false;
         bool sameLayout = previous is not null && previous.PageSizes.SequenceEqual(next.PageSizes);
         ClearSearch();
         _searchPanel.Status = string.Empty;

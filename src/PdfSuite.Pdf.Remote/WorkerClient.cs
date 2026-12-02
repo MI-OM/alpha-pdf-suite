@@ -233,12 +233,12 @@ public sealed class WorkerClient : IDisposable
     }
 
     public async Task<RenderedTile> RenderTileAsync(
-        int documentId, int pageIndex, double pixelsPerPoint, PixelRegion region, CancellationToken cancellationToken = default)
+        int documentId, int pageIndex, double pixelsPerPoint, PixelRegion region, CancellationToken cancellationToken = default, bool hideComments = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         int id = NextRequestId();
         Pending pending = Register(id);
-        SendRenderTile(id, documentId, pageIndex, pixelsPerPoint, region);
+        SendRenderTile(id, documentId, pageIndex, pixelsPerPoint, region, hideComments);
 
         Message response;
         using (cancellationToken.Register(() => CancelRequest(id)))
@@ -987,6 +987,16 @@ public sealed class WorkerClient : IDisposable
         return new RecognizedPage(OcrWire.Read(ref reader), used);
     }
 
+    /// <summary>A PDF listing the document's comments page by page (Q81).</summary>
+    public async Task<byte[]> SummarizeCommentsAsync(int documentId, string name, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4 + PayloadWriter.SizeOf(name)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteString(name);
+        return await ChangeAsync(MessageKind.SummarizeComments, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>A Word document (.docx) of the document's text and pictures (Q79).</summary>
     /// <exception cref="DocumentChangeNotAllowedException">The document's permissions do not allow copying its text.</exception>
     public async Task<byte[]> ExportWordAsync(int documentId, string title, TimeSpan timeout, CancellationToken cancellationToken = default)
@@ -1394,9 +1404,9 @@ public sealed class WorkerClient : IDisposable
         }
     }
 
-    private void SendRenderTile(int id, int documentId, int pageIndex, double pixelsPerPoint, PixelRegion region)
+    private void SendRenderTile(int id, int documentId, int pageIndex, double pixelsPerPoint, PixelRegion region, bool hideComments = false)
     {
-        Span<byte> payload = stackalloc byte[32];
+        Span<byte> payload = stackalloc byte[36];
         var writer = new PayloadWriter(payload);
         writer.WriteInt32(documentId);
         writer.WriteInt32(pageIndex);
@@ -1405,6 +1415,7 @@ public sealed class WorkerClient : IDisposable
         writer.WriteInt32(region.Top);
         writer.WriteInt32(region.Width);
         writer.WriteInt32(region.Height);
+        writer.WriteInt32(hideComments ? 1 : 0);
         Send(MessageKind.RenderTile, id, writer.Written);
     }
 

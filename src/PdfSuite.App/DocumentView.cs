@@ -153,6 +153,14 @@ internal sealed partial class DocumentView : Control
     /// <summary>Raised when the offset, the document's size in the view or the view's own size may have changed.</summary>
     public event Action? ScrollChanged;
 
+    /// <summary>Draws every page afresh, as after Hide Comments (Q81): the tiles drawn so far are dropped.</summary>
+    public void RedrawPages()
+    {
+        _cache.Clear();
+        _failed.Clear();
+        InvalidateAndUpdate();
+    }
+
     /// <summary>Raised when F7 turns reading line by line on (true) or off.</summary>
     public event Action<bool>? LineByLineChanged;
 

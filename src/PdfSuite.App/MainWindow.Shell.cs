@@ -196,6 +196,7 @@ internal sealed partial class MainWindow
                     ShowCommentsTab();
                     return Task.CompletedTask;
                 }),
+                Command("Summarize Comments", FluentIcons.TextBulletListTree, "Make a PDF listing every comment, page by page, with replies and status", SummarizeCommentsAsync),
                 Command("Flatten Comments…", FluentIcons.Layer, "Make the comments part of the pages", FlattenCommentsAsync),
             ],
             [ToolSet.Organize] =

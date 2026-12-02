@@ -175,6 +175,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.ExportWord:
                     ExportWord(request);
                     break;
+                case MessageKind.SummarizeComments:
+                    SummarizeComments(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -347,6 +350,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         double pixelsPerPoint = reader.ReadDouble();
         var region = new PixelRegion(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
 
+        // Optional: [int32 flags], bit 0 leaving comments out (Hide Comments, Q81).
+        bool annotations = reader.Remaining.Length < 4 || (reader.ReadInt32() & 1) == 0;
+
         // Tiles are capped so that one request cannot ask for an enormous allocation.
         if (region.Width is <= 0 or > 4096 || region.Height is <= 0 or > 4096)
         {
@@ -358,7 +364,15 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         try
         {
             long started = Stopwatch.GetTimestamp();
-            document.RenderRegion(pageIndex, pixelsPerPoint, region, pixels.AsSpan(0, byteCount));
+            if (document is PdfiumDocument pdfium)
+            {
+                pdfium.RenderRegion(pageIndex, pixelsPerPoint, region, pixels.AsSpan(0, byteCount), annotations);
+            }
+            else
+            {
+                document.RenderRegion(pageIndex, pixelsPerPoint, region, pixels.AsSpan(0, byteCount));
+            }
+
             long microseconds = (long)Stopwatch.GetElapsedTime(started).TotalMicroseconds;
 
             Span<byte> header = stackalloc byte[16];
@@ -486,6 +500,27 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         var query = new PayloadReader(request.Payload);
         int id = query.ReadInt32();
         bool withMarkedText = request.Payload.Length < 8 || (query.ReadInt32() & 1) != 0;
+        List<PageAnnotation> result = ListAnnotations(id, withMarkedText);
+        byte[] payload = new byte[AnnotationWire.SizeOf(result)];
+        var writer = new PayloadWriter(payload);
+        AnnotationWire.Write(ref writer, result);
+        MessageIO.Write(output, MessageKind.Annotations, request.RequestId, payload);
+    }
+
+    // Payload: [int32 document][the document's name]. Response: Transformed, a PDF listing its
+    // comments page by page (Summarize Comments, Q81).
+    private void SummarizeComments(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        string name = reader.ReadString() ?? "this document";
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, CommentSummary.Build(name, ListAnnotations(id, withMarkedText: true), Fonts.Value, DateTimeOffset.Now));
+    }
+
+    // The document's comments as the app lists them: each kind, place, text, author, date, and what
+    // it marks, replies to or says of another comment.
+    private List<PageAnnotation> ListAnnotations(int id, bool withMarkedText)
+    {
         var document = (PdfiumDocument)_documents[id];
         IReadOnlyList<QpdfAnnotation> found = QpdfAnnotations.List(document.Data, _passwords[id]);
         var result = new List<PageAnnotation>(found.Count);
@@ -523,13 +558,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 a.Author,
                 PdfDate.TryParse(a.Modified, out DateTimeOffset modified) ? modified : null,
                 marked,
-                (a.Flags & (2 | 32)) != 0));
+                (a.Flags & (2 | 32)) != 0,
+                a.ReplyTo,
+                a.State));
         }
 
-        byte[] payload = new byte[AnnotationWire.SizeOf(result)];
-        var writer = new PayloadWriter(payload);
-        AnnotationWire.Write(ref writer, result);
-        MessageIO.Write(output, MessageKind.Annotations, request.RequestId, payload);
+        return result;
     }
 
     // Payload: [docId]. Response: [int32 n] then n entries in document order, each

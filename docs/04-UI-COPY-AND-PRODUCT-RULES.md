@@ -634,6 +634,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Drag from where the line starts to where it ends, or click to place one 2 inches long. Enter places one at the top left of the page in view. Escape cancels." / "Drag from where the arrow starts to what it points at, or click to place one 2 inches long. …" / "Press on what the callout points at and drag to where its text goes, or click to place it. …" / window "Add Callout" (as Add Text Box) / "Added a line on page 2. Ctrl+Z undoes it." (or "an arrow", "a callout").
 
+## 5z10. Replies, status, hiding and summarizing comments (as built 2026-12-02, for review; decisions for review, Q81)
+
+**Comments panel:** Reply… ("Reply to the selected comment; the reply is listed under it"; window "Reply", label "Reply", hint "Your reply is listed under the comment, with your name; anyone you share the document with can read it."), Set Status ("Mark the selected comment Accepted, Rejected, Cancelled or Completed": Accepted, Rejected, Cancelled, Completed, No Status). An entry shows "Status: Accepted · Grace" and "↳ Grace: Agreed"; its name adds ". Status: Accepted, set by Grace. 1 reply: Grace: Agreed".
+
+**Messages:** "Replied to the rectangle on page 1. Ctrl+Z undoes it." / "Marked the rectangle on page 1 Accepted. Ctrl+Z undoes it." / "Cleared the status of the rectangle on page 1. Ctrl+Z undoes it." / View, Hide Comments: "Comments are hidden on the pages. View, Hide Comments again shows them; nothing in the document changed." / "Comments are shown on the pages." / Annotate, Summarize Comments (and the Comment tool set: "Make a PDF listing every comment, page by page, with replies and status"): "Summarizing the comments…" / "Made a summary of the comments, page by page. Save a copy to keep it, or print it." / "We couldn't summarize the comments."
+
+**The summary:** "Comments on contract.pdf"; "61 comments, summarized on 2 December 2026, 09:30."; "Page 3"; "Rectangle · Ada · 2 Dec 2026 09:30 · Accepted"; the marked text in quotation marks; the comment; "Reply from Grace: Agreed"; "Page 1 of 3" at the foot.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

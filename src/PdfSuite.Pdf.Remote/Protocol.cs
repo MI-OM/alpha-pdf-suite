@@ -51,6 +51,7 @@ public enum MessageKind : byte
     RecognizeText = 37,
     AddTextLayer = 38,
     ExportWord = 39,
+    SummarizeComments = 40,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 

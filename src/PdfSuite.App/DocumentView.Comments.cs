@@ -107,7 +107,7 @@ internal sealed partial class DocumentView
             IReadOnlyList<PageAnnotation> places = await session.GetAnnotationPlacesAsync();
             if (session == _session)
             {
-                _commentPlaces = [.. places.Where(p => MoveAnnotation.CanMove(p.Kind) && !p.Hidden)];
+                _commentPlaces = [.. places.Where(p => MoveAnnotation.CanMove(p.Kind) && !p.Hidden && !p.IsReply)];
                 if (_rechoose is (int page, int index) && _commentPlaces.FirstOrDefault(c => c.PageIndex == page && c.Index == index) is PageAnnotation again)
                 {
                     Choose(again);

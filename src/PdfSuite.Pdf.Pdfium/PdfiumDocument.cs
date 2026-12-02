@@ -985,7 +985,11 @@ public sealed unsafe partial class PdfiumDocument : IPdfDocument
         return (shown.Left, shown.Top, shown.Right, shown.Bottom);
     }
 
-    public void RenderRegion(int pageIndex, double pixelsPerPoint, PixelRegion region, Span<byte> bgra)
+    public void RenderRegion(int pageIndex, double pixelsPerPoint, PixelRegion region, Span<byte> bgra) =>
+        RenderRegion(pageIndex, pixelsPerPoint, region, bgra, annotations: true);
+
+    /// <summary>As <see cref="RenderRegion(int, double, PixelRegion, Span{byte})"/>; without <paramref name="annotations"/>, comments are left out (Q81) and form fields still drawn.</summary>
+    public void RenderRegion(int pageIndex, double pixelsPerPoint, PixelRegion region, Span<byte> bgra, bool annotations)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixelsPerPoint);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(region.Width);
@@ -1012,7 +1016,7 @@ public sealed unsafe partial class PdfiumDocument : IPdfDocument
                     // PDFium draw only the part that falls inside the bitmap.
                     PdfiumNative.FPDFBitmap_FillRect(bitmap, 0, 0, region.Width, region.Height, new CULong(0xFFFFFFFF));
                     PdfiumNative.FPDF_RenderPageBitmap(
-                        bitmap, page, -region.Left, -region.Top, pageWidth, pageHeight, 0, PdfiumNative.FPDF_ANNOT);
+                        bitmap, page, -region.Left, -region.Top, pageWidth, pageHeight, 0, annotations ? PdfiumNative.FPDF_ANNOT : 0);
                     if (_form != 0)
                     {
                         // Form fields, which the call above leaves out (Q59).

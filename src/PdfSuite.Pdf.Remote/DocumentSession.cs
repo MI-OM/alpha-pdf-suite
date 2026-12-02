@@ -80,11 +80,14 @@ public sealed class DocumentSession : IDisposable
         }
     }
 
+    /// <summary>Whether pages are drawn without their comments (View, Hide Comments; Q81). Form fields still show.</summary>
+    public bool HideComments { get; set; }
+
     public async Task<RenderedTile> RenderTileAsync(
         int pageIndex, double pixelsPerPoint, PixelRegion region, CancellationToken cancellationToken = default)
     {
         var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
-        return await client.RenderTileAsync(documentId, pageIndex, pixelsPerPoint, region, cancellationToken).ConfigureAwait(false);
+        return await client.RenderTileAsync(documentId, pageIndex, pixelsPerPoint, region, cancellationToken, HideComments).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<TextLine>> GetTextLinesAsync(int pageIndex, CancellationToken cancellationToken = default)
@@ -242,6 +245,13 @@ public sealed class DocumentSession : IDisposable
         var (client, _, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
         ReadOnlyMemory<byte> data = encrypted ? await client.DecryptAsync(_data, _password ?? string.Empty, cancellationToken).ConfigureAwait(false) : _data;
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A PDF listing this version's comments page by page (Q81).</summary>
+    public async Task<byte[]> SummarizeCommentsAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.SummarizeCommentsAsync(documentId, name, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>This version as a Word document (.docx) of its text and pictures (Q79).</summary>
