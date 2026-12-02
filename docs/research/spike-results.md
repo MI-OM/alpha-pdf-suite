@@ -1050,6 +1050,7 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 - **CI at `33f88c7`** (phase 4; CI run 46792658558, Package run 46792658421): both passed.
 
 - **CI at `7014652`** (CI run 46793017640, Package run 46793017650): both passed. The new informational job, Contrast theme, failed usefully: Windows turned on a contrast theme whose window colour is #202020, but none of fiypdf's window was that colour, so fiypdf had not seen the theme: Avalonia's contrast preference did not report one turned on with SPI_SETHIGHCONTRAST. fiypdf now also asks Windows itself (SPI_GETHIGHCONTRAST).
+- **The check was at fault (2026-12-02, finding 64).** It went on failing with 0 %. Logging the window's most common colours showed #0000FF 46 % and #000020 31 %: the script built each pixel's colour by shifting PowerShell [byte] values, which PowerShell shifts as bytes, losing red and green. The theme's #202020 read as #000020 and the white page as #0000FF. So fiypdf had been following the contrast theme, with about 31 % of the window in its window colour, above the 20 % asked. The bytes are now widened first (checked here: the old formula gives #000020 for #202020, the new #202020).
 
 ### Flatten Form (2026-12-02)
 - **Built** (decisions for review, Q66): `PdfiumDocument.SaveWithFieldAppearances`, `QpdfFlatten.FlattenFormFields` (Q39's method for widgets; signature fields kept), the flatten request's form option, and the commands.
@@ -1593,4 +1594,7 @@ The CI workflow (run 42204462513) and the Package workflow (run 42204462613) pas
     - `FPDF_RenderPageBitmap` with `FPDF_ANNOT` draws annotations but skips widgets: its code passes `bShowWidget = false`, leaving widgets to the form layer, `FPDF_FFLDraw`, which needs a form environment. `FPDF_RenderPage` on a printer does the same.
     - **Effect before the fix:** every form field fiypdf showed or printed was blank, filled in or not.
     - **The fix (Q59):** a form environment for each document with a form, `FPDF_FFLDraw` after each render, and printing from a copy flattened after its fields were given appearances.
+64. **PowerShell shifts a [byte] as a byte** (Windows PowerShell 5.1 and PowerShell 7).
+    - `($c.R -shl 16)` with `$c.R` a [byte] gives 0 for every value: the result keeps the operand's type. The contrast-theme check built colours this way, so it never saw the theme's window colour and failed for every run since it was added.
+    - **The fix:** `[int]$c.R -shl 16`. Fiypdf itself needed no change.
 

@@ -119,7 +119,8 @@ try {
             for ($x = 0; $x -lt $width; $x += 4) {
                 $c = $bitmap.GetPixel($x, $y)
                 $total++
-                $rgb = ($c.R -shl 16) -bor ($c.G -shl 8) -bor $c.B
+                # Widened first: PowerShell shifts a [byte] as a byte, which loses red and green.
+                $rgb = ([int]$c.R -shl 16) -bor ([int]$c.G -shl 8) -bor [int]$c.B
                 $colours[$rgb] = 1 + [int]$colours[$rgb]
                 if ($rgb -eq $window) { $same++ }
             }
