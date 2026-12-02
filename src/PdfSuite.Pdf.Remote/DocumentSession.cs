@@ -244,6 +244,13 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version with an unsigned signature, ready for the signer's key (Q67).</summary>
+    public async Task<PreparedSignature> PrepareSignatureAsync(DigitalSignatureRequest signature, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.PrepareSignatureAsync(documentId, signature, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version with a bookmark added after another (or at the end), to a page (Q65).</summary>
     public async Task<byte[]> AddBookmarkAsync(string title, int page, int? after, CancellationToken cancellationToken = default)
     {

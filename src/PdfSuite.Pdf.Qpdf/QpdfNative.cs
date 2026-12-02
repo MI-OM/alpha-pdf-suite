@@ -153,6 +153,13 @@ internal static unsafe partial class QpdfNative
     [LibraryImport(Library)]
     internal static partial nint qpdf_oh_get_name(nint qpdf, uint handle);
 
+    // An object's PDF syntax, the top level resolved (an indirect object gives its value, not "n g R").
+    [LibraryImport(Library)]
+    internal static partial nint qpdf_oh_unparse_resolved(nint qpdf, uint handle);
+
+    [LibraryImport(Library)]
+    internal static partial int qpdf_oh_get_generation(nint qpdf, uint handle);
+
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int qpdf_oh_has_key(nint qpdf, uint dictionary, string key);
 

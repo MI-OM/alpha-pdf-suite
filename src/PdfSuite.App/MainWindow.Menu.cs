@@ -96,6 +96,7 @@ internal sealed partial class MainWindow
             Item("_Fill In Form…", ShowFormAsync, null, Open),
             Item("Flatten F_orm…", FlattenFormAsync, null, Open),
             Item("S_ign…", SignAsync, null, Open),
+            Item("Sign with _Certificate…", SignWithCertificateAsync, null, Open),
             Item("Si_gnatures…", ShowSignaturesAsync, null, Open),
             new Separator(),
             Item("Mark for _Redaction", MarkForRedactionAsync, null, Open),

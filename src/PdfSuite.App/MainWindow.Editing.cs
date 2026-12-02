@@ -780,6 +780,16 @@ internal sealed partial class MainWindow
     /// </summary>
     private async Task<string?> SaveBytesAsync(byte[] data, string suggestedName, TopLevel? owner = null, string title = "Save a copy")
     {
+        // Test switch, as FIYPDF_SETTINGS_DIR: save under the suggested name in this folder without
+        // asking, so UI Automation checks need not drive Windows' save dialog.
+        if (Environment.GetEnvironmentVariable("FIYPDF_TEST_SAVE_DIR") is { Length: > 0 } testFolder && Directory.Exists(testFolder))
+        {
+            string testPath = Path.Combine(testFolder, Path.GetFileName(suggestedName));
+            await SafeFile.WriteReplacingAsync(testPath, data);
+            _lastSavedPath = testPath;
+            return Path.GetFileName(testPath);
+        }
+
         IStorageFile? file = await (owner ?? this).StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
@@ -820,6 +830,7 @@ internal sealed partial class MainWindow
             FillRecentMenu();
         }
 
+        _lastSavedPath = path;
         return file.Name;
     }
 

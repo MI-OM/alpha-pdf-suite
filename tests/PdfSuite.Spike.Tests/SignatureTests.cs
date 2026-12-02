@@ -185,7 +185,7 @@ public sealed class SignatureTests
     }
 
     // OpenSSL on PATH, or Git for Windows' copy; skipped where neither is, unless CI requires it.
-    private static string OpenSsl()
+    internal static string OpenSsl()
     {
         string file = OperatingSystem.IsWindows() ? "openssl.exe" : "openssl";
         string? found = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
@@ -217,7 +217,7 @@ public sealed class SignatureTests
         return output.Trim();
     }
 
-    private static void Run(string tool, string[] arguments)
+    internal static void Run(string tool, string[] arguments)
     {
         var start = new ProcessStartInfo(tool) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (string argument in arguments)

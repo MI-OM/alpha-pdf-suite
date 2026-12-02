@@ -46,6 +46,7 @@ public enum MessageKind : byte
     AddPageMarks = 32,
     ImagesToPdf = 33,
     EditOutline = 34,
+    PrepareSignature = 35,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -74,6 +75,7 @@ public enum MessageKind : byte
     Sanitized = 126,
     Replaced = 127,
     Form = 128,
+    PreparedSignature = 129,
     Error = 199,
 }
 

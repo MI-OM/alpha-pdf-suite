@@ -554,6 +554,16 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Added the bookmark “Introduction” for page 1. Ctrl+Z undoes it." / "Renamed the bookmark to “Overview”. Ctrl+Z undoes it." / "Deleted the bookmark “Chapter 1” and the 2 bookmarks under it. Ctrl+Z undoes it." / "We couldn't add the bookmark." / "This document's permissions do not allow changing it."
 
+## 5y. Sign with Certificate (as built 2026-12-02, for review; decisions for review, Q67)
+
+**Where:** Protect, Sign with Certificate…; the Protect tool set ("Sign digitally with your certificate: it shows who signed, and that nothing has changed since").
+
+**Window "Sign with Certificate":** "A digital signature shows who signed, with their certificate, and that the document has not changed since. fiypdf works offline, so it adds no trusted time and does not check whether the certificate has been revoked." A list named "Certificates", each "Ada Lovelace, issued by Example CA, valid until 1 Dec 2027" (or "self-signed"); Use a Certificate File… ("A .pfx or .p12 file holding a certificate and its private key"), then "Password for signer.pfx" (masked) and Open; Reason ("Optional, such as I approve this document"); Location ("Optional, such as Lagos"); "Show the signature on the page" (ticked). Buttons Sign… and Cancel.
+
+**Messages:** "No certificate on this device can sign. Use a certificate file, or ask your organisation or a certification authority for one." / "Added Ada Lovelace, self-signed, valid until 1 Jan 2027." / "That certificate has no private key fiypdf can sign with." / "We couldn't open that certificate file. Check the password." / "Drag where the signature goes, or click to place a box 2 by 1 inches. Escape cancels." / "Signed by Ada Lovelace and saved as contract (signed).pdf. A change made after this shows in the Signatures panel as made after signing." / "The signed document was not saved, so nothing was signed." / "The certificate's key could not sign. If it is on a card or token, check it is connected and unlocked." / "A password-protected document can't be signed here yet. Save a copy without its password, then sign that."
+
+**Shown signature:** a blue-bordered box: "Digitally signed by Ada Lovelace", "Date: 2026.12.02 09:30:00 +01:00", "Reason: …", "Location: …".
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

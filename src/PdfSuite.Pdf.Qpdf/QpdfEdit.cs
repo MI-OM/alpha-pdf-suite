@@ -259,6 +259,20 @@ public sealed unsafe class QpdfEdit : IDisposable
     public void AddPage(QpdfEdit from, QpdfObject page) => Checked(QpdfNative.qpdf_add_page(Handle, from.Handle, page.Handle, 0));
 
     /// <summary>Writes the edited document as a complete new file (deterministic ID unless encrypted).</summary>
+    /// <summary>Whether the document is encrypted.</summary>
+    public bool IsEncrypted => _file.IsEncrypted;
+
+    /// <summary>An object's value in PDF syntax, as Latin-1 bytes (strings may hold any byte); indirect objects inside it as "n g R".</summary>
+    public byte[] Unparse(QpdfObject value)
+    {
+        nint text = QpdfNative.qpdf_oh_unparse_resolved(Handle, value.Handle);
+        _file.ThrowIfError();
+        // The C string's bytes as they are: qpdf writes strings that hold other bytes in hex.
+        return text == 0 ? [] : MemoryMarshal.CreateReadOnlySpanFromNullTerminated((byte*)text).ToArray();
+    }
+
+    public int Generation(QpdfObject value) => Checked(QpdfNative.qpdf_oh_get_generation(Handle, value.Handle));
+
     public byte[] Save(bool inspectable = false) => _file.Write(_ => { }, encryptedOutput: _file.IsEncrypted, inspectable);
 
     public void Dispose() => _file.Dispose();

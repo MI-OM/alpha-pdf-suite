@@ -160,6 +160,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.EditOutline:
                     EditOutline(request);
                     break;
+                case MessageKind.PrepareSignature:
+                    PrepareSignature(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -790,6 +793,30 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
             _ => throw new ArgumentException("Unknown bookmark change."),
         };
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 document][int32 page][int32 shown][4 doubles: the box as shown][name][reason]
+    // [location][int64 UTC ticks][int32 offset minutes]. Response: PreparedSignature, [int64 contents
+    // start][int64 contents end] then the document with the signature's placeholder. The app signs
+    // it: the private key never comes here. Q67.
+    private void PrepareSignature(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), page = reader.ReadInt32();
+        bool shown = reader.ReadInt32() != 0;
+        var bounds = new PageRect(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
+        string name = reader.ReadString() ?? string.Empty, reason = reader.ReadString() ?? string.Empty, location = reader.ReadString() ?? string.Empty;
+        long ticks = reader.ReadInt64();
+        int offset = reader.ReadInt32();
+        var time = new DateTimeOffset(ticks, TimeSpan.Zero).ToOffset(TimeSpan.FromMinutes(offset));
+        var document = (PdfiumDocument)_documents[id];
+        var signature = new DigitalSignatureRequest(page, shown ? bounds : null, name, reason, location, time);
+        PreparedSignature prepared = QpdfSign.Prepare(document.Data.ToArray(), signature, document.GetPageGeometry(page), Fonts.Value.Regular);
+        byte[] header = new byte[16];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt64(prepared.ContentsStart);
+        writer.WriteInt64(prepared.ContentsEnd);
+        MessageIO.Write(output, MessageKind.PreparedSignature, request.RequestId, header, prepared.Pdf);
     }
 
     private static byte[] Counts(HiddenFindings found)

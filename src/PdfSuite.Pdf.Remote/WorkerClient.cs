@@ -960,6 +960,38 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.EditOutline, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document with an unsigned signature in an incremental update, ready to sign (Q67).</summary>
+    public async Task<PreparedSignature> PrepareSignatureAsync(int documentId, DigitalSignatureRequest signature, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[12 + 32 + PayloadWriter.SizeOf(signature.SignerName) + PayloadWriter.SizeOf(signature.Reason) + PayloadWriter.SizeOf(signature.Location) + 12];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(signature.Page);
+        writer.WriteInt32(signature.Bounds is null ? 0 : 1);
+        PageRect bounds = signature.Bounds ?? default;
+        writer.WriteDouble(bounds.Left);
+        writer.WriteDouble(bounds.Top);
+        writer.WriteDouble(bounds.Right);
+        writer.WriteDouble(bounds.Bottom);
+        writer.WriteString(signature.SignerName);
+        writer.WriteString(signature.Reason);
+        writer.WriteString(signature.Location);
+        writer.WriteInt64(signature.Time.UtcTicks);
+        writer.WriteInt32((int)signature.Time.Offset.TotalMinutes);
+        using Message response = await RequestAsync(MessageKind.PrepareSignature, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.PreparedSignature);
+        var reader = new PayloadReader(response.Payload);
+        long start = reader.ReadInt64(), end = reader.ReadInt64();
+        byte[] pdf = reader.Remaining.ToArray();
+        if (start <= 0 || end <= start || end > pdf.Length || pdf[start] != (byte)'<' || pdf[end - 1] != (byte)'>')
+        {
+            throw new InvalidDataException("The worker's signature placeholder is not where it says.");
+        }
+
+        return new PreparedSignature(pdf, start, end);
+    }
+
     /// <summary>A PDF of one page for each image (Q63).</summary>
     public async Task<byte[]> ImagesToPdfAsync(IReadOnlyList<ImageInput> images, CancellationToken cancellationToken = default)
     {
