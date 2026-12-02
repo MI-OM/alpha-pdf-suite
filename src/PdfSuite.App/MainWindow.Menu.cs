@@ -25,6 +25,7 @@ internal sealed partial class MainWindow
         MenuItem file = Top("_File",
             Item("_Open PDF…", PickAndOpenAsync, Shortcuts.Gesture(Key.O)),
             _recentMenu,
+            Item("Create PDF from Office _File…", CreatePdfFromOfficeAsync),
             new Separator(),
             Item("_Save a Copy…", async () => await SaveCopyAsync(), new KeyGesture(Key.S, shift), Open),
             Item("Compress P_DF…", CompressAsync, null, Open),

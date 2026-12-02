@@ -604,6 +604,12 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Reading contract-v1.pdf: page 11 of 40…" / "Comparing…" / "3 differences from contract-v1.pdf, marked on the pages and listed in the Compare window." / "No differences in the text from contract-v1.pdf." / "One of the documents has no text to compare. If it is scanned, use Recognize Text on it first." / "contract-v1.pdf and this document are too different to compare word by word." / "This difference is in the version that was compared. Go back to it, or compare again." / "We couldn't compare these documents."
 
+## 5z5. Office files (as built 2026-12-02, for review; decisions for review, Q73)
+
+**Where:** File, Create PDF from Office File… (picker titled "Create a PDF from a Word, Excel or PowerPoint file", type "Word, Excel and PowerPoint files"); File, Open PDF… also lists them; dropping one on the window; opening fiypdf with one.
+
+**Messages:** "Making a PDF of letter.docx with Microsoft Word…" / "Made a PDF of letter.docx with Microsoft Word. Save a copy to keep it." / "To open letter.docx, fiypdf uses Microsoft Office or LibreOffice, and neither is installed. Save it as PDF from the program that made it, then open that." / "letter.docx has a password. Open it in Microsoft Word, remove the password or save it as PDF there." / "Microsoft Word took too long to make a PDF of letter.docx." / "Microsoft Word could not make a PDF of letter.docx."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

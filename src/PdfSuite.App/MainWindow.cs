@@ -271,6 +271,13 @@ internal sealed partial class MainWindow : Window
 
     public async Task<bool> OpenFileAsync(string path)
     {
+        // A Word, Excel or PowerPoint file becomes a new PDF, not saved anywhere yet (Q73).
+        if (OfficeConversion.IsOfficeName(path))
+        {
+            await OpenOfficeAsPdfAsync(path);
+            return _view.Session is not null;
+        }
+
         byte[] data;
         try
         {
@@ -338,13 +345,24 @@ internal sealed partial class MainWindow : Window
                     AppleUniformTypeIdentifiers = ["com.adobe.pdf"],
                 },
 
-                // An image opens as a new PDF of one page (Q63).
+                // An image opens as a new PDF of one page (Q63); an Office file as a new PDF (Q73).
                 ImageLoader.ImageFiles,
+                OfficeFiles,
             ],
         });
 
         if (files.Count == 0)
         {
+            return;
+        }
+
+        if (OfficeConversion.IsOfficeName(files[0].Name))
+        {
+            if (files[0].TryGetLocalPath() is string officePath)
+            {
+                await OpenOfficeAsPdfAsync(officePath);
+            }
+
             return;
         }
 
