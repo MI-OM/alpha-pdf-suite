@@ -55,6 +55,7 @@ internal sealed partial class MainWindow
             Item("R_eplace…", Run(OpenReplace), Shortcuts.Gesture(Key.H), Open),
             Item("_Search Results", ShowSearchResultsAsync, null, Open),
             Item("Edit _Text…", EditTextAsync, Shortcuts.Gesture(Key.E), Open),
+            Item("Recognize Te_xt (OCR)…", RecognizeTextAsync, null, Open),
             new Separator(),
             Item("Pre_ferences…", ShowPreferencesAsync));
 

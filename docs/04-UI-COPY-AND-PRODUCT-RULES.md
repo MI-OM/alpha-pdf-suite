@@ -588,6 +588,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Compressing this document…" / "Compressed from 10.9 MB to 59.2 KB, 99% smaller. One picture was made smaller. Save to keep it; Ctrl+Z undoes it." (or "12 pictures were made smaller.", or nothing about pictures) / "This document is already as small as fiypdf can make it with that choice, so nothing was changed." / "This document's permissions do not allow changing it." / "We couldn't compress this document."
 
+## 5z3. Recognize Text (as built 2026-12-02, for review; decisions for review, Q71)
+
+**Where:** Edit, Recognize Text (OCR)…; the Home tool set ("Find the words in scanned pages, so they can be searched and copied (OCR)").
+
+**Window "Recognize Text":** "Finds the words in scanned pages, so you can search, select and copy them, and screen readers can read them. The pages look the same. fiypdf uses Windows' own text recognition: nothing leaves this computer." Then "All 3 pages have no text, so they will be read." (or "The page has no text, so it will be read.", or "5 of 20 pages have no text, so they will be read. Pages that already have text are left as they are."); "Language of the text" with a list of Windows' recognition languages. Buttons Recognize and Cancel.
+
+**Messages:** on opening, "This document looks scanned, so its words can't be searched yet. Edit, Recognize Text… reads them." / "Recognizing text: page 7, 3 of 12…" / "Recognized 1026 words on 3 pages, in English (United States). They can now be found, selected and copied. Save to keep them; Ctrl+Z undoes it." / "Every page already has text, so there is nothing to recognize." / "No text was found on those 3 pages." / "Windows has no text recognition languages installed. Add a language with its optical character recognition in Windows Settings, Time & language." / "Recognizing text needs Windows 10 or later." / "We couldn't recognize text in this document."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

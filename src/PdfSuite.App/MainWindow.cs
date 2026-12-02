@@ -398,6 +398,7 @@ internal sealed partial class MainWindow : Window
 
             // A new tab: the documents already open stay open (Q30).
             AddTab(session, data, name, path);
+            _ = SuggestRecognizingTextAsync(session);
             return true;
         }
         catch (Exception ex) when (ex is PdfOpenException or WorkerException)

@@ -48,6 +48,8 @@ public enum MessageKind : byte
     EditOutline = 34,
     PrepareSignature = 35,
     Compress = 36,
+    RecognizeText = 37,
+    AddTextLayer = 38,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -78,6 +80,7 @@ public enum MessageKind : byte
     Form = 128,
     PreparedSignature = 129,
     Compressed = 130,
+    Recognized = 131,
     Error = 199,
 }
 
@@ -109,6 +112,9 @@ public enum WorkerErrorCode
 
     /// <summary>A form field is read-only, not a kind filled here, or not there (Q59).</summary>
     FieldNotFillable = 13,
+
+    /// <summary>Text recognition is not available here, or not for that language (Q71).</summary>
+    OcrUnavailable = 14,
 }
 
 /// <summary>The whole-file operations a <see cref="MessageKind.Transform"/> request performs with qpdf.</summary>

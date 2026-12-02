@@ -166,6 +166,12 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.Compress:
                     Compress(request);
                     break;
+                case MessageKind.RecognizeText:
+                    RecognizeText(request);
+                    break;
+                case MessageKind.AddTextLayer:
+                    AddTextLayer(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -224,6 +230,10 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         catch (FormFieldNotFillableException ex)
         {
             SendError(request.RequestId, WorkerErrorCode.FieldNotFillable, 0, ex.Message);
+        }
+        catch (OcrUnavailableException ex)
+        {
+            SendError(request.RequestId, WorkerErrorCode.OcrUnavailable, 0, ex.Message);
         }
         catch (UnreadableMetadataException ex)
         {
@@ -795,6 +805,60 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
             3 => QpdfOutline.Delete(source, ordinal),
             _ => throw new ArgumentException("Unknown bookmark change."),
         };
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 document][int32 page][language tag, empty for the reader's own]. Response:
+    // Recognized, [language used] then the words (OcrWire), in points on the page as shown. The page
+    // is drawn at 300 pixels an inch, or less if Windows' recognizer needs. Q71.
+    private void RecognizeText(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), page = reader.ReadInt32();
+        string language = reader.ReadString() ?? string.Empty;
+        if (!WindowsOcr.IsSupported)
+        {
+            throw new OcrUnavailableException("Text recognition needs Windows 10 or later.");
+        }
+
+        var document = (PdfiumDocument)_documents[id];
+        PageSize size = document.GetPageSize(page);
+        double scale = OcrSettings.PixelsPerInch / 72;
+        int limit = WindowsOcr.MaxImageDimension();
+        scale = Math.Min(scale, (limit - 1) / Math.Max(size.Width, size.Height));
+        var (width, height) = size.ToPixels(scale);
+        byte[] pixels = new byte[(long)width * height * 4 <= int.MaxValue ? width * height * 4 : throw new ArgumentException("The page is too large to read.")];
+        document.RenderRegion(page, scale, new PixelRegion(0, 0, width, height), pixels);
+        var (words, used) = WindowsOcr.Recognize(pixels, width, height, width * 4, language.Length > 0 ? language : null);
+        List<RecognizedWord> shown = [.. words.Select(w => w with { Left = w.Left / scale, Top = w.Top / scale, Right = w.Right / scale, Bottom = w.Bottom / scale })];
+        byte[] payload = new byte[PayloadWriter.SizeOf(used) + OcrWire.SizeOf(shown)];
+        var writer = new PayloadWriter(payload);
+        writer.WriteString(used);
+        OcrWire.Write(ref writer, shown);
+        MessageIO.Write(output, MessageKind.Recognized, request.RequestId, payload);
+    }
+
+    // Payload: [int32 document][int32 pages] then per page [int32 page] and its words (OcrWire).
+    // Response: Transformed, the document with the words as invisible text. Q71.
+    private void AddTextLayer(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), count = reader.ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        if (count < 0 || count > document.PageCount)
+        {
+            throw new ArgumentException("Too many pages.");
+        }
+
+        var pages = new List<PageWords>(count);
+        for (int i = 0; i < count; i++)
+        {
+            int page = reader.ReadInt32();
+            pages.Add(new PageWords(page, OcrWire.Read(ref reader)));
+        }
+
+        var source = new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: document.GetDocumentInfo().Permissions.Modify);
+        byte[] result = QpdfTextLayer.Add(source, pages, document.GetPageGeometry);
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
     }
 

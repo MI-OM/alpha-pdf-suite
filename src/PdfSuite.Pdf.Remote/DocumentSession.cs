@@ -244,6 +244,20 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The words Windows recognizes on a page of this version (Q71).</summary>
+    public async Task<RecognizedPage> RecognizeTextAsync(int page, string? language, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.RecognizeTextAsync(documentId, page, language, TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version with recognized words added as invisible text (Q71).</summary>
+    public async Task<byte[]> AddTextLayerAsync(IReadOnlyList<PageWords> pages, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.AddTextLayerAsync(documentId, pages, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version compressed (Q70).</summary>
     public async Task<CompressionResult> CompressAsync(CompressionStrength strength, CancellationToken cancellationToken = default)
     {

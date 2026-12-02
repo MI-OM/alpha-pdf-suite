@@ -960,6 +960,49 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.EditOutline, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The words Windows recognizes on a page, in points on the page as shown, and the language used (Q71).</summary>
+    /// <exception cref="OcrUnavailableException">Text recognition is not available, or not for the language.</exception>
+    public async Task<RecognizedPage> RecognizeTextAsync(int documentId, int page, string? language, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8 + PayloadWriter.SizeOf(language ?? string.Empty)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(page);
+        writer.WriteString(language ?? string.Empty);
+        using Message response = await RequestAsync(MessageKind.RecognizeText, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error)
+        {
+            var error = new PayloadReader(response.Payload);
+            if ((WorkerErrorCode)error.ReadInt32() == WorkerErrorCode.OcrUnavailable)
+            {
+                error.ReadInt32();
+                throw new OcrUnavailableException(System.Text.Encoding.UTF8.GetString(error.Remaining));
+            }
+        }
+
+        ThrowIfError(response);
+        Expect(response, MessageKind.Recognized);
+        var reader = new PayloadReader(response.Payload);
+        string used = reader.ReadString() ?? string.Empty;
+        return new RecognizedPage(OcrWire.Read(ref reader), used);
+    }
+
+    /// <summary>The document with recognized words added to their pages as invisible text (Q71).</summary>
+    public async Task<byte[]> AddTextLayerAsync(int documentId, IReadOnlyList<PageWords> pages, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8 + pages.Sum(p => 4 + OcrWire.SizeOf(p.Words))];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(pages.Count);
+        foreach (PageWords page in pages)
+        {
+            writer.WriteInt32(page.PageIndex);
+            OcrWire.Write(ref writer, page.Words);
+        }
+
+        return await ChangeAsync(MessageKind.AddTextLayer, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document compressed: streams packed tighter and, with a strength that allows it, pictures made smaller (Q70).</summary>
     public async Task<CompressionResult> CompressAsync(int documentId, CompressionStrength strength, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
