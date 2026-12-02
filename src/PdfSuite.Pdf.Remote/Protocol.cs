@@ -52,6 +52,7 @@ public enum MessageKind : byte
     AddTextLayer = 38,
     ExportWord = 39,
     SummarizeComments = 40,
+    EditFormFields = 41,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 
@@ -117,6 +118,9 @@ public enum WorkerErrorCode
 
     /// <summary>Text recognition is not available here, or not for that language (Q71).</summary>
     OcrUnavailable = 14,
+
+    /// <summary>A field of that name is already in the form (Q82).</summary>
+    FieldNameTaken = 15,
 }
 
 /// <summary>The whole-file operations a <see cref="MessageKind.Transform"/> request performs with qpdf.</summary>

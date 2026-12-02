@@ -175,6 +175,7 @@ internal sealed partial class MainWindow
                 _editTextButton,
                 Command("Add Text", FluentIcons.Textbox, "Click where new text goes, or drag to set its width", () => ChooseToolAsync(DrawTool.TextBox)),
                 Command("Add Image…", FluentIcons.ImageArrowForward, "Place a picture on the page; then move it, resize it or delete it", AddImageAsync),
+                BuildFieldButton(),
                 Command("Export to Word…", FluentIcons.DocumentArrowRight, "Save as a Word document to edit in your word processor", ExportToWordAsync),
                 Ui.Separator(),
                 Command("Recognize Text…", FluentIcons.Search, "Make the words in scanned pages editable as found text: searchable and copyable (OCR)", RecognizeTextAsync),

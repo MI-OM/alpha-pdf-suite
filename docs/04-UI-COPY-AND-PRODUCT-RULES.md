@@ -642,6 +642,14 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **The summary:** "Comments on contract.pdf"; "61 comments, summarized on 2 December 2026, 09:30."; "Page 3"; "Rectangle · Ada · 2 Dec 2026 09:30 · Accepted"; the marked text in quotation marks; the comment; "Reply from Grace: Agreed"; "Page 1 of 3" at the foot.
 
+## 5z11. Prepare Form (as built 2026-12-02, for review; decisions for review, Q82)
+
+**Where:** the Edit tool set, Add Form Field ("Add a text field, check box, radio button, dropdown or signature field to the page"); Edit, Prepare Form: Add Text Field, Add Check Box, Add Radio Button, Add Dropdown, Add Signature Field, Remove Field….
+
+**Windows:** "Add Text Field" (Name, "Several lines"), "Add Check Box", "Add Radio Button" ("Group name (buttons with the same group name are one choice)", "This button's choice"), "Add Dropdown" ("Choices, one on each line"), "Add Signature Field"; buttons Add and Cancel; problems "Give the field a name." / "A field's name can be at most 100 characters." / "A field's name cannot have a full stop in it." / "A field named “Email” is already in the form." / "Give the dropdown at least one choice." "Remove Field": "Choose the field to remove. What was filled in it goes with it; Ctrl+Z undoes it." (a list named "Fields"), Remove and Cancel.
+
+**Messages:** "Drag where the text field goes, or click to place one. Enter places one at the top left of the page in view. Escape cancels." / "Added the text field “Full name” on page 1. Fill it in the Form panel or on the page; Ctrl+Z undoes it." / "A field named “Email” is already in the form. Choose another name." / "Removed the field “Email”. Ctrl+Z undoes it." / "This document has no form fields to remove."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

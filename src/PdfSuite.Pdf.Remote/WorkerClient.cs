@@ -987,6 +987,38 @@ public sealed class WorkerClient : IDisposable
         return new RecognizedPage(OcrWire.Read(ref reader), used);
     }
 
+    /// <summary>The document with a form field added (Q82), or, with <paramref name="remove"/>, the field of that name removed.</summary>
+    /// <exception cref="FieldNameTakenException">A field of that name is already in the form.</exception>
+    public async Task<byte[]> EditFormFieldsAsync(int documentId, NewFormField field, bool remove, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[16 + 32 + PayloadWriter.SizeOf(field.Name) + 8 + field.Options.Sum(PayloadWriter.SizeOf) + PayloadWriter.SizeOf(field.ExportValue)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(remove ? 2 : 1);
+        writer.WriteInt32((int)field.Kind);
+        writer.WriteInt32(field.Page);
+        writer.WriteDouble(field.Bounds.Left);
+        writer.WriteDouble(field.Bounds.Top);
+        writer.WriteDouble(field.Bounds.Right);
+        writer.WriteDouble(field.Bounds.Bottom);
+        writer.WriteString(field.Name);
+        writer.WriteInt32(field.Multiline ? 1 : 0);
+        writer.WriteInt32(field.Options.Count);
+        foreach (string option in field.Options)
+        {
+            writer.WriteString(option);
+        }
+
+        writer.WriteString(field.ExportValue);
+        using Message response = await RequestAsync(MessageKind.EditFormFields, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        if (response.Kind == MessageKind.Error && (WorkerErrorCode)new PayloadReader(response.Payload).ReadInt32() == WorkerErrorCode.FieldNameTaken)
+        {
+            throw new FieldNameTakenException(field.Name);
+        }
+
+        return ExpectChange(response);
+    }
+
     /// <summary>A PDF listing the document's comments page by page (Q81).</summary>
     public async Task<byte[]> SummarizeCommentsAsync(int documentId, string name, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

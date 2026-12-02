@@ -99,10 +99,10 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 
 | Capability | Release | Status | Notes |
 |---|---|---|---|
-| Create PDFs from images | v1 | Not started | — |
-| Create PDFs from office documents through a user-installed LibreOffice | v1 | Not started | LibreOffice is never bundled |
+| Create PDFs from images | v1 | Prototyped | Images to PDF, and images opened or dropped (Q63) |
+| Create PDFs from office documents through a user-installed LibreOffice | v1 | Prototyped | Microsoft Office or LibreOffice, whichever is installed; neither is bundled (Q73) |
 | Export pages to images; export text | v1 | Partly prototyped | File, Export Pages as Images… saves PNG images of all, selected or the current page at 72, 150 or 300 dpi into a folder, never replacing a file. Ordinary pages are one render; very large ones are tiled. Exporting text is not started |
-| Convert scanned documents through OCR | v1 | Not started | See 4.6 |
+| Convert scanned documents through OCR | v1 | Prototyped | Recognize Text (Q71); see 4.6 |
 | Batch processing | v1 | Not started | — |
 
 ## 4.5 Editing
@@ -110,8 +110,8 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Capability | Release | Status | Notes |
 |---|---|---|---|
 | Edit title, author, subject, keywords | v1 | Prototyped (no user interface) | Through qpdf's object API, in the worker, with Unicode checked by PDFium (S4) |
-| Add images to pages | v1 | Not started | — |
-| Explain why content cannot be edited; offer Save As | v1 | Not started | — |
+| Add images to pages | v1 | Prototyped | Add Image… in the Edit tool set (Q78) |
+| Explain why content cannot be edited; offer Save As | v1 | Partly prototyped | A click on words that are part of a picture says so, and points to Recognize Text (Q78); Edit Text's own refusals explain themselves (Q61) |
 | Replace or delete existing images | v2 | Not started | — |
 | Replace text within one text object, no reflow | v2 | Prototyped (ahead of plan) | Edit Text (Ctrl+E; Q61) changes the selected text on one line in place, with the same engine. Find and Replace (Ctrl+H; Q58): Replace and Replace All with Find's matching, each with Undo. Only the text operators that change are rewritten, in the same font; the rest of the line follows the replacement, nothing else on the page moves; letters a subset font lacks come from a standard font; every change is read back by PDFium and a page that does not check out is left as it was. Not: text not shown (scans' recognized text), form XObjects, Type 3 fonts, vertical text, matches across lines; no paragraph re-wrapping |
 | Paragraph editing with reflow | Later | Not started | — |
@@ -120,9 +120,9 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 
 | Capability | Release | Status | Notes |
 |---|---|---|---|
-| Detect scanned pages; OCR with an invisible text layer | v1 | Not started | Tesseract 5.x is planned |
-| Several languages, downloaded only with consent | v1 | Not started | — |
-| Progress, cancellation, error details; local processing | v1 | Not started | — |
+| Detect scanned pages; OCR with an invisible text layer | v1 | Prototyped | Windows' own recognizer instead of Tesseract, so nothing is bundled or downloaded; a scanned document says so when opened (Q71) |
+| Several languages, downloaded only with consent | v1 | Partly prototyped | The languages Windows has installed; adding one is done in Windows Settings, by the reader (Q71) |
+| Progress, cancellation, error details; local processing | v1 | Partly prototyped | Local, with progress page by page and clear errors (Q71); no cancel button yet |
 | Review and correct OCR results | v2 | Not started | — |
 
 ## 4.7 Security and document protection
@@ -148,7 +148,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Show signer certificate details | v1 | Partly prototyped | The signer and issuer names and the validity dates; the full certificate is not shown yet (Q42) |
 | Show trust, revocation and timestamp as "Not evaluated" | v1 | Prototyped | The Signatures dialog says first that trust, revocation and timestamps are not checked, and a timestamp is reported as not checked (Q42) |
 | Validate chain, revocation, timestamps; DocMDP and FieldMDP analysis | v2 | Not started | — |
-| PAdES B-B and B-T signing | v2 | Not started | — |
+| PAdES B-B and B-T signing | v2 | Partly prototyped | B-B (Q67); B-T needs a time-stamp server, which would break working offline: the maintainer's decision |
 | Long-term validation | Later | Not started | — |
 
 ## 4.9 Accessibility and standards
@@ -185,7 +185,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 |---|---|---|---|
 | Fill text fields, checkboxes, radio buttons and lists; save; flatten | v1 | Prototyped | Form panel and page clicks (Q59): text (several lines, password), check boxes, radio groups, drop-down lists and lists, read-only shown and refused, each change a new version with Undo, saved as an incremental update by PDFium's form engine, which draws the new appearances. Fields are now drawn on screen, in thumbnails, exported images and print (they were not before). Scripted and XFA forms are detected and explained. Flatten Form… makes the fields part of the pages, signature fields aside (Q66). Not yet: typing a new entry into an editable drop-down |
 | Detect scripted forms and explain that scripts do not run | v1 | Not started | The PDFium build has no JavaScript engine |
-| Create and edit form fields | v2 | Not started | — |
+| Create and edit form fields | v2 | Partly prototyped | Prepare Form (Q82): text fields, check boxes, radio groups, dropdowns and signature fields added by a drag or a click and named, and removed; not yet moved or resized afterwards, or detected automatically |
 | XFA forms | Later | Not started | To be detected and explained, not supported |
 
 ## Not supported in v1

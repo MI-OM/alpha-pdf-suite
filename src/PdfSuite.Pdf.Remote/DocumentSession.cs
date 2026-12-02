@@ -247,6 +247,21 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version with a form field added (Q82).</summary>
+    public async Task<byte[]> AddFormFieldAsync(NewFormField field, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.EditFormFieldsAsync(documentId, field, remove: false, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version without the form field of that name (Q82).</summary>
+    public async Task<byte[]> RemoveFormFieldAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        var field = new NewFormField(NewFieldKind.Text, 0, default, name, []);
+        return await client.EditFormFieldsAsync(documentId, field, remove: true, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>A PDF listing this version's comments page by page (Q81).</summary>
     public async Task<byte[]> SummarizeCommentsAsync(string name, CancellationToken cancellationToken = default)
     {

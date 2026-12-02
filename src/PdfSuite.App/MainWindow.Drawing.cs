@@ -97,7 +97,7 @@ internal sealed partial class MainWindow
         _view.ToolChanged += OnToolChangedForRedaction;
         _view.Drawn += drawing =>
         {
-            if (!TakeRedactionDrawing(drawing) && !TakeCertificateDrawing(drawing))
+            if (!TakeRedactionDrawing(drawing) && !TakeCertificateDrawing(drawing) && !TakeFieldDrawing(drawing))
             {
                 _ = AddDrawingAsync(drawing);
             }

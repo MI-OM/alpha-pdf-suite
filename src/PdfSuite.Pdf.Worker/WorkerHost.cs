@@ -178,6 +178,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.SummarizeComments:
                     SummarizeComments(request);
                     break;
+                case MessageKind.EditFormFields:
+                    EditFormFields(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -240,6 +243,10 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         catch (OcrUnavailableException ex)
         {
             SendError(request.RequestId, WorkerErrorCode.OcrUnavailable, 0, ex.Message);
+        }
+        catch (FieldNameTakenException ex)
+        {
+            SendError(request.RequestId, WorkerErrorCode.FieldNameTaken, 0, ex.Name);
         }
         catch (UnreadableMetadataException ex)
         {
@@ -505,6 +512,42 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         var writer = new PayloadWriter(payload);
         AnnotationWire.Write(ref writer, result);
         MessageIO.Write(output, MessageKind.Annotations, request.RequestId, payload);
+    }
+
+    // Payload: [int32 document][int32 operation: 1 add, 2 remove][int32 kind][int32 page][4 doubles:
+    // the box as shown][name][int32 multiline][int32 n options][options][export value]. Response:
+    // Transformed, the document with the field added or removed (Prepare Form, Q82).
+    private void EditFormFields(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), operation = reader.ReadInt32();
+        var kind = (NewFieldKind)reader.ReadInt32();
+        int page = reader.ReadInt32();
+        var bounds = new PageRect(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
+        string name = reader.ReadString() ?? string.Empty;
+        bool multiline = reader.ReadInt32() != 0;
+        int count = reader.ReadInt32();
+        if (count < 0 || count > NewFormField.MaxOptions || !Enum.IsDefined(kind))
+        {
+            throw new ArgumentException("A form field change that does not hold together.");
+        }
+
+        var options = new List<string>(count);
+        for (int i = 0; i < count; i++)
+        {
+            options.Add(reader.ReadString() ?? string.Empty);
+        }
+
+        string exportValue = reader.ReadString() ?? string.Empty;
+        var document = (PdfiumDocument)_documents[id];
+        var source = new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: document.GetDocumentInfo().Permissions.Modify);
+        byte[] result = operation switch
+        {
+            1 => QpdfFormFields.Add(source, new NewFormField(kind, page, bounds, name, options, exportValue, multiline), document.GetPageGeometry(Math.Clamp(page, 0, Math.Max(0, document.PageCount - 1)))),
+            2 => QpdfFormFields.Remove(source, name),
+            _ => throw new ArgumentException("Unknown form field change."),
+        };
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
     }
 
     // Payload: [int32 document][the document's name]. Response: Transformed, a PDF listing its

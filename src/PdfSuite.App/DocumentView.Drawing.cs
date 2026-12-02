@@ -45,6 +45,9 @@ internal sealed partial class DocumentView
 {
     public const double DefaultShapeWidth = 144;
 
+    /// <summary>While set, a click with the rectangle tool places a box of this size, as a form field of a kind takes (Q82).</summary>
+    public (double Width, double Height)? ClickSize { get; set; }
+
     // A text box one 12-point line tall; it grows to its text when added.
     private const double TextBoxMinimum = (2 * AddTextBox.Padding) + (AddTextBox.DefaultFontSize * 1.2);
     public const double DefaultShapeHeight = 72;
@@ -388,8 +391,8 @@ internal sealed partial class DocumentView
         }
         else if (Math.Abs(end.X - start.X) < ClickSlop && Math.Abs(end.Y - start.Y) < ClickSlop)
         {
-            double width = Math.Min(textBox ? AddTextBox.DefaultWidth : DefaultShapeWidth, size.Width);
-            double height = Math.Min(textBox ? TextBoxMinimum : DefaultShapeHeight, size.Height);
+            double width = Math.Min(ClickSize?.Width ?? (textBox ? AddTextBox.DefaultWidth : DefaultShapeWidth), size.Width);
+            double height = Math.Min(ClickSize?.Height ?? (textBox ? TextBoxMinimum : DefaultShapeHeight), size.Height);
             double left = Math.Clamp(start.X, 0, size.Width - width), top = Math.Clamp(start.Y, 0, size.Height - height);
             bounds = new PageRect(left, top, left + width, top + height);
         }
