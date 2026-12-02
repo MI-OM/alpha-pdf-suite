@@ -156,6 +156,7 @@ internal sealed partial class MainWindow
                 Ui.Separator(),
                 Command("Add Note…", FluentIcons.Comment, "Add a note beside the selected text, or on the page in view", AddNoteAsync),
                 drawing,
+                Command("Sign…", FluentIcons.Signature, "Draw or type your signature and place it on the page. This is not a digital signature", SignAsync),
                 BuildColourButton(),
                 Ui.Separator(),
                 Command("Show Comments", FluentIcons.CommentMultiple, "List every comment in the panel", () =>
@@ -182,6 +183,7 @@ internal sealed partial class MainWindow
             ],
             [ToolSet.Protect] =
             [
+                Command("Sign…", FluentIcons.InkingTool, "Draw or type your signature and place it on the page. This is not a digital signature", SignAsync),
                 Command("Signatures…", FluentIcons.Signature, "Check whether each signature is intact", ShowSignaturesAsync),
                 Command("Remove Hidden Information…", FluentIcons.EyeOff, "Remove details, attached files, comments or scripts before sharing", RemoveHiddenInformationAsync),
                 Command("Attachments…", FluentIcons.Attach, "List the files attached to this document, and save one", ShowAttachmentsAsync),

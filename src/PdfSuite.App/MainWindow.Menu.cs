@@ -84,6 +84,7 @@ internal sealed partial class MainWindow
             Item("_Merge PDFs…", MergeFilesAsync));
 
         MenuItem protect = Top("Pro_tect",
+            Item("S_ign…", SignAsync, null, Open),
             Item("Si_gnatures…", ShowSignaturesAsync, null, Open),
             Item("Remo_ve Hidden Information…", RemoveHiddenInformationAsync, null, Open),
             Item("Attac_hments…", ShowAttachmentsAsync, null, Open),
@@ -97,6 +98,7 @@ internal sealed partial class MainWindow
             Item("_Strikethrough", () => MarkUpAsync(AnnotationKind.StrikeOut), null, Open),
             Item("S_quiggly Underline", () => MarkUpAsync(AnnotationKind.Squiggly), null, Open),
             Item("Add _Note…", AddNoteAsync, null, Open),
+            Item("Add Si_gnature…", SignAsync, null, Open),
             new Separator(),
             Item("Draw _Rectangle", () => ChooseToolAsync(DrawTool.Rectangle), null, Open),
             Item("Draw _Ellipse", () => ChooseToolAsync(DrawTool.Ellipse), null, Open),

@@ -78,11 +78,15 @@ public static class Stamps
 /// </summary>
 public sealed record AddStamp(int PageIndex, StampKind Kind, double X, double Y, string Author = "") : AnnotationEdit(PageIndex);
 
-/// <summary>The standard fonts annotations are drawn in: Helvetica for text boxes, Helvetica-Bold for stamps.</summary>
-public sealed record AnnotationFonts(TextBoxFont Regular, TextBoxFont Bold)
+/// <summary>
+/// The standard fonts annotations are drawn in: Helvetica for text boxes, Helvetica-Bold for stamps,
+/// Times Italic for typed signatures (Q56).
+/// </summary>
+public sealed record AnnotationFonts(TextBoxFont Regular, TextBoxFont Bold, TextBoxFont? Script = null)
 {
-    /// <summary>Both fonts, their widths read by <paramref name="widths"/> (a font's name, then the code points).</summary>
+    /// <summary>The fonts, their widths read by <paramref name="widths"/> (a font's name, then the code points).</summary>
     public static AnnotationFonts From(Func<string, IReadOnlyList<int>, double[]> widths) => new(
         new TextBoxFont(widths(TextBoxFont.BaseFont, TextBoxFont.Characters)),
-        new TextBoxFont(widths(TextBoxFont.BoldFont, TextBoxFont.Characters), TextBoxFont.BoldFont));
+        new TextBoxFont(widths(TextBoxFont.BoldFont, TextBoxFont.Characters), TextBoxFont.BoldFont),
+        new TextBoxFont(widths(TextBoxFont.ScriptFont, TextBoxFont.Characters), TextBoxFont.ScriptFont));
 }

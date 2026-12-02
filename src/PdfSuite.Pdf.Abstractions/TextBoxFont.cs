@@ -14,6 +14,9 @@ public sealed class TextBoxFont
 {
     public const string BaseFont = "Helvetica";
     public const string BoldFont = "Helvetica-Bold";
+
+    /// <summary>Typed signatures (Q56).</summary>
+    public const string ScriptFont = "Times-Italic";
     public const int FirstCode = 32;
     public const int LastCode = 255;
 
@@ -34,7 +37,7 @@ public sealed class TextBoxFont
     /// <param name="name">The standard font's name: <see cref="BaseFont"/> or <see cref="BoldFont"/>.</param>
     public TextBoxFont(IReadOnlyList<double> widths, string name = BaseFont)
     {
-        Name = name is BaseFont or BoldFont ? name : throw new ArgumentException($"{name} is not a font text is drawn in here.", nameof(name));
+        Name = name is BaseFont or BoldFont or ScriptFont ? name : throw new ArgumentException($"{name} is not a font text is drawn in here.", nameof(name));
         if (widths.Count != Characters.Count || widths.Any(w => !double.IsFinite(w) || w < 0 || w > 2000))
         {
             throw new ArgumentException($"A width is needed for each of the font's {Characters.Count} characters.", nameof(widths));

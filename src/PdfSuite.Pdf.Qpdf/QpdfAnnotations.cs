@@ -153,6 +153,9 @@ public static class QpdfAnnotations
                 case AddStamp stamp:
                     Add(edit, page, Stamp(edit, page, geometry(change.PageIndex), stamp, FontsFor(fonts).Bold, date));
                     break;
+                case AddSignature signature:
+                    Add(edit, page, Signature(edit, page, geometry(change.PageIndex), signature, fonts, date));
+                    break;
                 case SetAnnotationComment comment:
                     QpdfObject target = Markup(edit, page, comment.PageIndex, comment.Index);
 
@@ -928,6 +931,90 @@ public static class QpdfAnnotations
         QpdfObject resources = edit.NewDictionary();
         edit.Set(resources, "/Font", fonts);
         SetAppearance(edit, annotation, (0, 0, w, h), content.ToString(), resources, RotationMatrix(geometry));
+        return annotation;
+    }
+
+    // A signature drawn or typed by the reader (Q56): a stamp whose appearance is the strokes, fitted to
+    // its width, or the name in Times Italic, in a pen's dark blue, upright as the reader sees the page.
+    private static QpdfObject Signature(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddSignature signature, AnnotationFonts? fonts, string date)
+    {
+        if (!double.IsFinite(signature.X) || !double.IsFinite(signature.Y) || !double.IsFinite(signature.Width) || signature.Width < AddSignature.MinWidth)
+        {
+            throw new ArgumentException($"A signature needs a place on the page, and to be at least {AddSignature.MinWidth} points wide.", nameof(signature));
+        }
+
+        PageSize shown = geometry.DisplaySize;
+        double width = Math.Min(signature.Width, shown.Width), height;
+        string text = string.Join(' ', TextBoxFont.Normalize(signature.Text).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        (double X, double Y)[][] strokes = [.. signature.Strokes
+            .Select(s => s.Where(p => double.IsFinite(p.X) && double.IsFinite(p.Y)).Select(p => (p.X, p.Y)).ToArray())
+            .Where(s => s.Length > 0)];
+        var content = new StringBuilder();
+        QpdfObject? resources = null;
+        if (strokes.Length > 0)
+        {
+            if (strokes.Sum(s => s.Length) > AddInk.MaxPoints)
+            {
+                throw new ArgumentException("A signature can have at most 10,000 points.", nameof(signature));
+            }
+
+            // The strokes fitted to the width, a pen's line around them; shrunk to the page's height if need be.
+            double minX = strokes.Min(s => s.Min(p => p.X)), maxX = strokes.Max(s => s.Max(p => p.X));
+            double minY = strokes.Min(s => s.Min(p => p.Y)), maxY = strokes.Max(s => s.Max(p => p.Y));
+            double spanX = Math.Max(maxX - minX, 1), spanY = Math.Max(maxY - minY, 1);
+            double line = Math.Clamp(width / 120, 0.75, 4), pad = line;
+            double scale = (width - (2 * pad)) / spanX;
+            height = (spanY * scale) + (2 * pad);
+            if (height > shown.Height)
+            {
+                scale = (shown.Height - (2 * pad)) / spanY;
+                height = shown.Height;
+                width = (spanX * scale) + (2 * pad);
+            }
+
+            content.Append(Rgb(AddSignature.Ink)).Append(" RG ").Append(Number(line)).Append(" w 1 J 1 j\n");
+            foreach ((double X, double Y)[] stroke in strokes)
+            {
+                (double X, double Y) At((double X, double Y) p) => (pad + ((p.X - minX) * scale), height - pad - ((p.Y - minY) * scale));
+                content.Append(Xy(At(stroke[0]))).Append(" m");
+                foreach (var point in stroke.Length == 1 ? stroke : stroke.Skip(1))
+                {
+                    content.Append(' ').Append(Xy(At(point))).Append(" l");
+                }
+
+                content.Append(" S\n");
+            }
+        }
+        else if (text.Length > 0)
+        {
+            TextBoxFont font = fonts?.Script ?? throw new ArgumentException("A typed signature needs the fonts' widths to be laid out.", nameof(fonts));
+            if (text.Length > AddSignature.MaxTextLength || TextBoxFont.Unsupported(text).Count > 0)
+            {
+                throw new ArgumentException("A typed signature needs a name of at most 100 characters the font can draw.", nameof(signature));
+            }
+
+            // As large as fits the width, up to 48 points, with room below the baseline for descenders.
+            double size = Math.Min(48, (width - 8) / Math.Max(font.Measure(text, 1), 0.01));
+            height = Math.Min(shown.Height, size * 1.35);
+            content.Append(Rgb(AddSignature.Ink)).Append(" rg\n");
+            content.Append($"BT /Sig {Number(size)} Tf 4 {Number(size * 0.3)} Td {PdfString(TextBoxFont.Encode(text))} Tj ET\n");
+            QpdfObject fontsUsed = edit.NewDictionary();
+            edit.Set(fontsUsed, "/Sig", StandardFont(edit, font));
+            QpdfObject signatureResources = edit.NewDictionary();
+            edit.Set(signatureResources, "/Font", fontsUsed);
+            resources = signatureResources;
+        }
+        else
+        {
+            throw new ArgumentException("A signature needs to be drawn or typed.", nameof(signature));
+        }
+
+        double x = Math.Clamp(signature.X, 0, Math.Max(0, shown.Width - width)), y = Math.Clamp(signature.Y, 0, Math.Max(0, shown.Height - height));
+        var bounds = geometry.ToPage(new PageRect(x, y, x + width, y + height));
+        string comment = text.Length > 0 && strokes.Length == 0 ? $"Signature: {text}" : "Signature";
+        QpdfObject annotation = Annotation(edit, page, "/Stamp", bounds, AddSignature.Ink, comment, signature.Author, date);
+        edit.Set(annotation, "/Name", edit.NewName("/Signature"));
+        SetAppearance(edit, annotation, (0, 0, width, height), content.ToString(), resources, RotationMatrix(geometry));
         return annotation;
     }
 

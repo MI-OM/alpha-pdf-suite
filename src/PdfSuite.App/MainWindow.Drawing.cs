@@ -28,8 +28,30 @@ internal sealed partial class MainWindow
     private readonly SemaphoreSlim _versionGate = new(1, 1);
     private ToggleButton? _drawButton;
 
-    // The stamp the Stamp tool places, chosen with it.
+    // The stamp the Stamp tool places, chosen with it; or a signature it places instead (Q56).
     private StampKind _stampKind;
+    private SignatureChoice? _pendingSignature;
+
+    /// <summary>
+    /// Sign… (Q56): draw or type a signature, then click where it goes, as a stamp is placed. Enter
+    /// places it at the top left of the page in view; Escape cancels.
+    /// </summary>
+    private async Task SignAsync()
+    {
+        if (_view.Session is null)
+        {
+            return;
+        }
+
+        await FinishDrawingAsync();
+        if (await SignatureDialog.AskAsync(this, RecentFiles.DefaultDirectory()) is not SignatureChoice signature)
+        {
+            return;
+        }
+
+        _pendingSignature = signature;
+        await ChooseToolAsync(DrawTool.Stamp);
+    }
 
     /// <summary>
     /// The edit bar's Draw button: a menu of the tools, pressed while one is chosen. One button rather
@@ -117,6 +139,7 @@ internal sealed partial class MainWindow
         }
 
         _stampKind = kind;
+        _pendingSignature = null;
         await ChooseToolAsync(DrawTool.Stamp);
     }
 
@@ -158,13 +181,15 @@ internal sealed partial class MainWindow
             DrawTool.Stamp => AnnotationKind.Stamp,
             _ => AnnotationKind.Drawing,
         };
-        _view.StartTool(tool, tool == DrawTool.Stamp ? Stamps.Color(_stampKind) : _commentColour.For(drawn), DrawingLineWidth);
+        AnnotationColor toolColour = tool != DrawTool.Stamp ? _commentColour.For(drawn) : _pendingSignature is not null ? AddSignature.Ink : Stamps.Color(_stampKind);
+        _view.StartTool(tool, toolColour, DrawingLineWidth);
         ShowTool();
         ShowBriefly(tool switch
         {
             DrawTool.Rectangle => "Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.Ellipse => "Drag on the page to draw an ellipse, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.TextBox => "Click where the text box goes, or drag to set its width. Enter places it at the top left of the page in view. Escape cancels.",
+            DrawTool.Stamp when _pendingSignature is not null => "Click where your signature goes. Enter places it at the top left of the page in view. Escape cancels.",
             DrawTool.Stamp => $"Click where the {Stamps.Title(_stampKind)} stamp goes. Enter places it at the top left of the page in view. Escape cancels.",
             _ => "Draw on the page. Press Enter, or choose Freehand again, to add the drawing.",
         });
@@ -202,6 +227,14 @@ internal sealed partial class MainWindow
                 }
 
                 edit = new AddTextBox(drawing.Page, drawing.Bounds, text, drawing.Color, Author: _preferences.AuthorName);
+            }
+            else if (drawing.Kind == AnnotationKind.Stamp && _pendingSignature is SignatureChoice signature)
+            {
+                _pendingSignature = null;
+                await ApplyAnnotationsAsync(
+                    [new AddSignature(drawing.Page, drawing.Bounds.Left, drawing.Bounds.Top, AddSignature.DefaultWidth, signature.Strokes, signature.Text, _preferences.AuthorName)],
+                    $"Signed page {drawing.Page + 1}. Drag the signature to move it, or its handles to resize it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
+                return;
             }
             else if (drawing.Kind == AnnotationKind.Stamp)
             {

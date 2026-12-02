@@ -521,6 +521,7 @@ public sealed class AnnotationTests
             new AddTextBox(2, new PageRect(5, 6, 70, 80), "Text\nbox", AnnotationColor.Green, 9, "Writer"),
             new AddStamp(3, StampKind.ForComment, 11, 12, "Stamper"),
             new ResizeAnnotation(4, 2, new PageRect(10, 20, 130, 140)),
+            new AddSignature(5, 50, 60, 180, [[new PagePoint(1, 2), new PagePoint(3, 4)]], "Typed", "Signer"),
         ];
         buffer = new byte[AnnotationWire.SizeOf(fine)];
         writer = new PayloadWriter(buffer);
@@ -533,6 +534,8 @@ public sealed class AnnotationTests
         Assert.Equal(fine[2], back[2]);
         Assert.Equal(fine[3], back[3]);
         Assert.Equal(fine[4], back[4]);
+        var signature = Assert.IsType<AddSignature>(back[5]);
+        Assert.Equal((50d, 60d, 180d, "Typed", "Signer", 2), (signature.X, signature.Y, signature.Width, signature.Text, signature.Author, signature.Strokes[0].Count));
     }
 
     [Theory]
@@ -619,6 +622,53 @@ public sealed class AnnotationTests
         byte[] kept = Apply(first, new ResizeAnnotation(0, 2, new PageRect(500, 700, 900, 1200)));
         QpdfAnnotation ellipse = QpdfAnnotations.List(kept)[2];
         Assert.Equal((500d, 612d, 0d), (Math.Round(ellipse.Rect.Left, 3), Math.Round(ellipse.Rect.Right, 3), Math.Round(ellipse.Rect.Bottom, 3)));
+    }
+
+    [Fact]
+    public void ADrawnSignature_IsAStampOfItsStrokes_FittedToItsWidth()
+    {
+        // A zigzag 120 by 50 units on the pad; at 180 points wide, a 1.5-point line and 1.475 points a unit.
+        PagePoint[] stroke = [new(0, 50), new(40, 0), new(80, 50), new(120, 25)];
+        byte[] signed = Apply(BlankPage(0), new AddSignature(0, 100, 600, 180, [stroke], string.Empty, "Jane"));
+
+        QpdfAnnotation signature = Assert.Single(QpdfAnnotations.List(signed));
+        Assert.Equal("/Stamp", signature.Subtype);
+        Assert.Equal((100d, 192d, 280d, 115.25), (Math.Round(signature.Rect.Left, 2), Math.Round(signature.Rect.Top, 2), Math.Round(signature.Rect.Right, 2), Math.Round(signature.Rect.Bottom, 2)));
+        using (QpdfEdit edit = QpdfEdit.Open(signed))
+        {
+            QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            Assert.True(edit.IsName(edit.Get(annotation, "/Name"), "/Signature"));
+            Assert.Equal("Signature", edit.Text(edit.Get(annotation, "/Contents")));
+        }
+
+        // Drawn in the pen's dark blue.
+        using var document = (PdfiumDocument)_pdfium.Open(signed);
+        Assert.Contains(Pixels(Render(document, new PageRect(100, 600, 280, 677))), p => p.B > p.R + 40 && p.R < 90);
+    }
+
+    [Fact]
+    public void ATypedSignature_IsSetInTimesItalic_SaysWhose_AndNeedsSomethingToShow()
+    {
+        byte[] signed = Apply(BlankPage(0), new AddSignature(0, 100, 600, 180, [], "Jane Q. Doe"));
+
+        QpdfAnnotation signature = Assert.Single(QpdfAnnotations.List(signed));
+        Assert.Equal(180, Math.Round(signature.Rect.Right - signature.Rect.Left, 3));
+        using (QpdfEdit edit = QpdfEdit.Open(signed))
+        {
+            QpdfObject annotation = edit.Items(edit.Get(edit.Page(0), "/Annots"))[0];
+            Assert.Equal("Signature: Jane Q. Doe", edit.Text(edit.Get(annotation, "/Contents")));
+            QpdfObject appearance = edit.StreamDictionary(edit.Get(edit.Get(annotation, "/AP"), "/N"));
+            QpdfObject font = edit.Get(edit.Get(edit.Get(appearance, "/Resources"), "/Font"), "/Sig");
+            Assert.True(edit.IsName(edit.Get(font, "/BaseFont"), "/Times-Italic"));
+        }
+
+        using var document = (PdfiumDocument)_pdfium.Open(signed);
+        PageRect box = document.GetPageGeometry(0).ToDisplay(signature.Rect.Left, signature.Rect.Bottom, signature.Rect.Right, signature.Rect.Top);
+        Assert.Contains(Pixels(Render(document, box)), p => p.B > p.R + 40 && p.R < 90);
+
+        Assert.Throws<ArgumentException>(() => Apply(BlankPage(0), new AddSignature(0, 100, 600, 180, [], "  ")));
+        Assert.Throws<ArgumentException>(() => Apply(BlankPage(0), new AddSignature(0, 100, 600, 10, [], "Jane")));
+        Assert.Throws<ArgumentException>(() => Apply(BlankPage(0), new AddSignature(0, 100, 600, 180, [], "名前")));
     }
 
     [Fact]

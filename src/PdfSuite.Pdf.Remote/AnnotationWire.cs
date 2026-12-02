@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -25,6 +25,7 @@ public static class AnnotationWire
         AddStamp s => 4 + 16 + PayloadWriter.SizeOf(s.Author),
         MoveAnnotation => 4 + 16,
         ResizeAnnotation => 4 + 32,
+        AddSignature g => 24 + PayloadWriter.SizeOf(g.Text) + PayloadWriter.SizeOf(g.Author) + 4 + g.Strokes.Sum(s => 4 + (16 * s.Count)),
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -122,6 +123,16 @@ public static class AnnotationWire
                     writer.WriteInt32(m.Index);
                     writer.WriteDouble(m.Dx);
                     writer.WriteDouble(m.Dy);
+                    break;
+                case AddSignature g:
+                    writer.WriteInt32(AddSignatureTag);
+                    writer.WriteInt32(g.PageIndex);
+                    writer.WriteDouble(g.X);
+                    writer.WriteDouble(g.Y);
+                    writer.WriteDouble(g.Width);
+                    writer.WriteString(g.Text);
+                    writer.WriteString(g.Author);
+                    WriteStrokes(ref writer, g.Strokes);
                     break;
                 case ResizeAnnotation r:
                     writer.WriteInt32(ResizeTag);
@@ -243,6 +254,12 @@ public static class AnnotationWire
                     double dx = reader.ReadDouble(), dy = reader.ReadDouble();
                     edits.Add(new MoveAnnotation(page, moved, dx, dy));
                     break;
+                case AddSignatureTag:
+                    double signX = reader.ReadDouble(), signY = reader.ReadDouble(), signWidth = reader.ReadDouble();
+                    string signText = reader.ReadString() ?? string.Empty;
+                    string signAuthor = reader.ReadString() ?? string.Empty;
+                    edits.Add(new AddSignature(page, signX, signY, signWidth, ReadStrokes(ref reader), signText, signAuthor));
+                    break;
                 case ResizeTag:
                     int resized = reader.ReadInt32();
                     edits.Add(new ResizeAnnotation(page, resized, ReadRect(ref reader)));
@@ -327,6 +344,52 @@ public static class AnnotationWire
         writer.WriteDouble(r.Top);
         writer.WriteDouble(r.Right);
         writer.WriteDouble(r.Bottom);
+    }
+
+    private static void WriteStrokes(ref PayloadWriter writer, IReadOnlyList<IReadOnlyList<PagePoint>> strokes)
+    {
+        writer.WriteInt32(strokes.Count);
+        foreach (IReadOnlyList<PagePoint> stroke in strokes)
+        {
+            writer.WriteInt32(stroke.Count);
+            foreach (PagePoint point in stroke)
+            {
+                writer.WriteDouble(point.X);
+                writer.WriteDouble(point.Y);
+            }
+        }
+    }
+
+    // Strokes, refused when they hold more points than a drawing may.
+    private static List<IReadOnlyList<PagePoint>> ReadStrokes(ref PayloadReader reader)
+    {
+        int count = reader.ReadInt32();
+        if (count is < 0 or > AddInk.MaxPoints)
+        {
+            throw new InvalidDataException("Too many strokes.");
+        }
+
+        var strokes = new List<IReadOnlyList<PagePoint>>(count);
+        int total = 0;
+        for (int s = 0; s < count; s++)
+        {
+            int points = reader.ReadInt32();
+            total += points;
+            if (points < 0 || total > AddInk.MaxPoints)
+            {
+                throw new InvalidDataException("Too many points.");
+            }
+
+            var stroke = new PagePoint[points];
+            for (int p = 0; p < points; p++)
+            {
+                stroke[p] = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
+            }
+
+            strokes.Add(stroke);
+        }
+
+        return strokes;
     }
 
     private static PageRect ReadRect(ref PayloadReader reader) => new(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
