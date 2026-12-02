@@ -46,6 +46,7 @@ $components = @(
     @{ Name = 'SkiaSharp and HarfBuzzSharp, with Skia and HarfBuzz'; Version = 'SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.3'; Licence = 'MIT, and the notices it lists'; Files = @('skiasharp-LICENSE.txt', 'skiasharp-THIRD-PARTY-NOTICES.txt') }
     @{ Name = 'MicroCom.Runtime'; Version = '0.11.6'; Licence = 'MIT'; Files = @('microcom.txt') }
     @{ Name = 'Tmds.DBus.Protocol'; Version = '0.94.1'; Licence = 'MIT'; Files = @('tmds-dbus.txt') }
+    @{ Name = 'Fluent UI System Icons (the command icons)'; Version = 'commit a3de632, 2026-11-22'; Licence = 'MIT'; Files = @('fluentui-system-icons.txt') }
 )
 
 $rule = '=' * 78

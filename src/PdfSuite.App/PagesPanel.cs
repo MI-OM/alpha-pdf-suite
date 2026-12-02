@@ -172,7 +172,7 @@ internal sealed class PagesPanel : DockPanel
         {
             _owner = owner;
             HorizontalAlignment = HorizontalAlignment.Center;
-            Children.Add(new Border { Child = _image, Background = Brushes.White, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) });
+            Children.Add(new Border { Child = _image, Background = Brushes.White, BorderThickness = new Thickness(1) }.UseBrush(Border.BorderBrushProperty, Appearance.ControlBorder));
             Children.Add(_number);
         }
 

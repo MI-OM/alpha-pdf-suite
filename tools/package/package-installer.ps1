@@ -46,5 +46,10 @@ finally {
 
 $installer = Join-Path $OutputDirectory "fiypdf-setup-$Version-x64.exe"
 if (-not (Test-Path $installer)) { throw "Inno Setup finished, but $installer is not there." }
-$version = (Get-Item $compiler).VersionInfo.ProductVersion
+# ISCC.exe carries no version in its file details; Inno Setup's own uninstall entry does.
+$version = @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1',
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1',
+    'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1') |
+    ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).DisplayVersion } | Where-Object { $_ } | Select-Object -First 1
+if (-not $version) { $version = '6 (version not recorded)' }
 Write-Notice 'Installer' ("{0}: {1}, built with Inno Setup {2}; not signed" -f (Split-Path $installer -Leaf), (Format-Megabytes (Get-Item $installer).Length), $version)

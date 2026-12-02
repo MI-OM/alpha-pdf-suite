@@ -31,6 +31,9 @@ internal sealed class Preferences
 
     public DefaultZoom DefaultZoom { get; set; } = DefaultZoom.ActualSize;
 
+    /// <summary>Light, dark, or as Windows is set (decisions for review, Q49).</summary>
+    public AppTheme Theme { get; set; } = AppTheme.System;
+
     public static Preferences Load(string directory)
     {
         var preferences = new Preferences(Path.Combine(directory, "preferences.json"));
@@ -46,6 +49,11 @@ internal sealed class Preferences
                 if (json["rememberRecent"] is JsonValue remember && remember.TryGetValue(out bool on))
                 {
                     preferences.RememberRecent = on;
+                }
+
+                if (json["theme"] is JsonValue theme && theme.TryGetValue(out string? t) && Enum.TryParse(t, out AppTheme chosen) && Enum.IsDefined(chosen))
+                {
+                    preferences.Theme = chosen;
                 }
 
                 if (json["defaultZoom"] is JsonValue zoom && zoom.TryGetValue(out string? z) && Enum.TryParse(z, out DefaultZoom parsed) && Enum.IsDefined(parsed))
@@ -70,6 +78,7 @@ internal sealed class Preferences
             ["authorName"] = AuthorName,
             ["rememberRecent"] = RememberRecent,
             ["defaultZoom"] = DefaultZoom.ToString(),
+            ["theme"] = Theme.ToString(),
         };
         try
         {

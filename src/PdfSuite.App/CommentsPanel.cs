@@ -205,9 +205,8 @@ internal sealed class CommentsPanel : DockPanel
                 Height = 12,
                 VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Color.FromRgb((byte)(c.R * 255), (byte)(c.G * 255), (byte)(c.B * 255))),
-                BorderBrush = Brushes.Gray,
                 BorderThickness = new Thickness(1),
-            });
+            }.UseBrush(Border.BorderBrushProperty, Appearance.ControlBorder));
         }
 
         top.Children.Add(heading);

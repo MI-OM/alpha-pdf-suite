@@ -102,8 +102,9 @@ internal sealed class PageElement : Control
 /// </summary>
 internal sealed class ReadingLine : Control
 {
-    private static readonly IBrush FocusFill = new ImmutableSolidColorBrush(Color.FromArgb(0x30, 0x00, 0x67, 0xC0));
-    private static readonly IPen FocusPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x00, 0x67, 0xC0)), 2);
+    // The line being read: the accent, on white paper in every theme (Palette.PageAccent).
+    private static readonly IBrush FocusFill = new ImmutableSolidColorBrush(Color.FromArgb(0x30, 0x0F, 0x6E, 0x62));
+    private static readonly IPen FocusPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x0F, 0x6E, 0x62)), 2);
 
     public ReadingLine(int pageIndex, int index, TextLine line, IReadOnlyList<PageLink> links)
     {

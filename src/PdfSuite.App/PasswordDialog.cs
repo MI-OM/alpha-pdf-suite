@@ -47,9 +47,9 @@ internal sealed class PasswordDialog : Window
             Text = "The password could not unlock this document. Check the password and try again.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
-            Foreground = new SolidColorBrush(Color.FromRgb(0xA4, 0x00, 0x00)),
             IsVisible = false,
         };
+        _error.UseBrush(TextBlock.ForegroundProperty, Appearance.Error);
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
 
         _unlock = new Button { Content = "Unlock PDF", IsDefault = true };

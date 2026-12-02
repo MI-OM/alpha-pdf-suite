@@ -717,12 +717,13 @@ Suggested sections:
 
 Do not expose a privacy toggle for telemetry or network behaviour that is not actually implemented.
 
-**As built (2026-12-01, for review; decisions for review, Q31):** Edit, Preferences…, with three sections.
+**As built (2026-12-01, for review; decisions for review, Q31 and Q49):** Edit, Preferences…, with four sections.
+- **Appearance:** "Theme": Use Windows setting, Light, Dark, with "Pages keep their own colours in every theme. When Windows uses a contrast theme, fiypdf follows it." It applies when saved.
 - **Comments:** "Your name on new comments" (empty: "No name"), with "Saved with each new comment, where anyone you share the document with can read it. Leave it empty to add no name."
 - **Recent documents:** "Remember recently opened documents" (on), with "Only their names and locations are kept, on this device. Turning this off clears the list.", and a Clear Recent History button ("The recent documents list is cleared.").
 - **Zoom:** "Open documents at": Actual size, Fit width, Fit page.
 - **Buttons:** Reset to Defaults, Save, Cancel. **Messages:** "Preferences saved." or "We couldn't save your preferences. They apply until you close the app."
-- Not offered until built: theme, page layout, the other sections above.
+- Not offered until built: page layout, the other sections above.
 
 ## 15. About screen
 

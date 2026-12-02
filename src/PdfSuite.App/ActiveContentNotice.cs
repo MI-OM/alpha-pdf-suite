@@ -22,11 +22,12 @@ internal sealed class ActiveContentNotice : Border
     public ActiveContentNotice()
     {
         IsVisible = false;
-        Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF4, 0xCE));
-        BorderBrush = new SolidColorBrush(Color.FromRgb(0xC8, 0xA4, 0x00));
+        this.UseBrush(BackgroundProperty, Appearance.NoticeBackground);
+        this.UseBrush(BorderBrushProperty, Appearance.NoticeBorder);
         BorderThickness = new Thickness(0, 1);
         Padding = new Thickness(12, 6);
-        _summary = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Black };
+        _summary = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        _summary.UseBrush(TextBlock.ForegroundProperty, Appearance.Text);
         AutomationProperties.SetLiveSetting(_summary, AutomationLiveSetting.Polite);
 
         var details = new Button { Content = "Details…", Margin = new Thickness(12, 0, 0, 0) };

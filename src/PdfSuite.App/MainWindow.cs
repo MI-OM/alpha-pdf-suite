@@ -44,10 +44,24 @@ internal sealed partial class MainWindow : Window
         _options = options;
         Title = Product.Name;
         Icon = Product.Icon;
+        Appearance.Apply(_preferences.Theme);
+
+        // Windows 11's Mica backdrop behind the menus and toolbars, or a solid colour where it is not
+        // available, transparency is off, or a contrast theme is on (Q49).
+        Appearance.Changed += UpdateBackdrop;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ActualTransparencyLevelProperty)
+            {
+                UpdateBackdrop();
+            }
+        };
+        UpdateBackdrop();
         Width = 1000;
         Height = 800;
 
         _view = new DocumentView { TileSize = options.TileSize, ReadingElementsEnabled = !options.NoReadingElements };
+        _view.UseBrush(DocumentView.CanvasBrushProperty, Appearance.Canvas);
         _view.StatusChanged += QueueStatus;
 
         // The toolbar keeps the most-used commands; every command is in the menu bar (Q26).
@@ -160,9 +174,9 @@ internal sealed partial class MainWindow : Window
         var statusBar = new Border
         {
             Child = statusRow,
-            BorderBrush = Avalonia.Media.Brushes.LightGray,
             BorderThickness = new Thickness(0, 1, 0, 0),
         };
+        statusBar.UseBrush(Border.BorderBrushProperty, Appearance.Stroke);
         DockPanel.SetDock(statusBar, Dock.Bottom);
         root.Children.Add(statusBar);
         DockPanel.SetDock(_sidebar, Dock.Left);
@@ -182,6 +196,7 @@ internal sealed partial class MainWindow : Window
         Closing += OnWindowClosing;
         Closed += (_, _) =>
         {
+            Appearance.Changed -= UpdateBackdrop;
             ClearSearch();
             _view.Session?.Dispose();
             foreach (DocumentTab tab in _tabs.Where(t => t.Session != _view.Session))
@@ -193,6 +208,28 @@ internal sealed partial class MainWindow : Window
     }
 
     public DocumentView View => _view;
+
+    private IDisposable? _backgroundBinding;
+
+    private void UpdateBackdrop()
+    {
+        WindowTransparencyLevel[] wanted = Appearance.IsHighContrast ? [WindowTransparencyLevel.None] : [WindowTransparencyLevel.Mica, WindowTransparencyLevel.None];
+        if (!TransparencyLevelHint.SequenceEqual(wanted))
+        {
+            TransparencyLevelHint = wanted;
+        }
+
+        if (ActualTransparencyLevel == WindowTransparencyLevel.Mica)
+        {
+            _backgroundBinding?.Dispose();
+            _backgroundBinding = null;
+            Background = Avalonia.Media.Brushes.Transparent;
+        }
+        else
+        {
+            _backgroundBinding ??= this.Bind(BackgroundProperty, this.GetResourceObservable(Appearance.WindowBackground));
+        }
+    }
 
     public SearchPanel SearchBar => _searchPanel;
 

@@ -47,8 +47,27 @@ internal sealed partial class DocumentView : Control
     private const double PreviewPixelsPerPoint = 0.3;
     private const int MaxRequestsInFlight = 24;
 
-    private static readonly IBrush Background = new ImmutableSolidColorBrush(Color.FromRgb(0x52, 0x56, 0x59));
+    /// <summary>The colour around the pages, from the theme (Appearance.Canvas).</summary>
+    public static readonly StyledProperty<IBrush?> CanvasBrushProperty = AvaloniaProperty.Register<DocumentView, IBrush?>(nameof(CanvasBrush));
+
+    private static readonly IBrush DefaultCanvas = new ImmutableSolidColorBrush(Color.FromRgb(0xE9, 0xEA, 0xEC));
     private static readonly IBrush PageBrush = new ImmutableSolidColorBrush(Colors.White);
+
+    // A soft shadow under each page, so white pages stand out from a light canvas (docs/fiypdf-plan.md §3).
+    private static readonly BoxShadows PageShadows = new(
+        new BoxShadow { OffsetY = 1, Blur = 3, Color = Color.FromArgb(0x30, 0, 0, 0) },
+        [new BoxShadow { OffsetY = 4, Blur = 12, Color = Color.FromArgb(0x1C, 0, 0, 0) }]);
+
+    // The selection and outlines drawn on pages: the accent, on white paper in every theme (Palette.PageAccent).
+    private static readonly Color PageAccent = Color.FromRgb(0x0F, 0x6E, 0x62);
+
+    static DocumentView() => AffectsRender<DocumentView>(CanvasBrushProperty);
+
+    public IBrush? CanvasBrush
+    {
+        get => GetValue(CanvasBrushProperty);
+        set => SetValue(CanvasBrushProperty, value);
+    }
     private static readonly IBrush MatchBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xD5, 0x00));
     private static readonly IBrush CurrentMatchBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x80, 0xFF, 0x8C, 0x00));
     private static readonly IPen CurrentMatchPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0xB3, 0x40, 0x00)), 2);
@@ -78,7 +97,7 @@ internal sealed partial class DocumentView : Control
     private int _searchRedrawQueued;
 
     // Text selection: carets (page, position between characters) at each end, in the order made.
-    private static readonly IBrush SelectionBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x60, 0x2B, 0x6C, 0xD9));
+    private static readonly IBrush SelectionBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x50, PageAccent.R, PageAccent.G, PageAccent.B));
     private const int CharacterCacheSize = 48;
     private readonly Dictionary<int, PageCharacters> _characters = [];
     private readonly HashSet<int> _characterRequests = [];
@@ -93,7 +112,7 @@ internal sealed partial class DocumentView : Control
 
     // The comment chosen in the Comments list, outlined so it can be found on the page.
     private (int Page, PageRect Bounds)? _commentFocus;
-    private static readonly IPen CommentFocusPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x2B, 0x6C, 0xD9)), 2);
+    private static readonly IPen CommentFocusPen = new ImmutablePen(new ImmutableSolidColorBrush(PageAccent), 2);
 
     public DocumentView()
     {
@@ -456,7 +475,7 @@ internal sealed partial class DocumentView : Control
     {
         long started = Stopwatch.GetTimestamp();
         _frame++;
-        context.FillRectangle(Background, new Rect(Bounds.Size));
+        context.FillRectangle(CanvasBrush ?? DefaultCanvas, new Rect(Bounds.Size));
         if (_session is null)
         {
             return;
@@ -471,7 +490,7 @@ internal sealed partial class DocumentView : Control
         foreach (int page in VisiblePages())
         {
             Rect pageRect = PageRect(page);
-            context.FillRectangle(PageBrush, pageRect);
+            context.DrawRectangle(PageBrush, null, new RoundedRect(pageRect), PageShadows);
 
             var key = new TileKey(page, TileKey.ToScaleKey(PreviewPixelsPerPoint), -1, -1);
             bool hasPreview = _cache.TryGet(key, _frame, out WriteableBitmap preview) || TryGetPrevious(key, out preview);

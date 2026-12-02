@@ -8,9 +8,9 @@ using PdfSuite.Pdf.Abstractions;
 namespace PdfSuite.App;
 
 /// <summary>
-/// Edit, Preferences (docs/04-UI-COPY-AND-PRODUCT-RULES.md §14; decisions for review, Q31): the author
-/// name for comments, the recent-documents list, and the zoom documents open at. Closes with true
-/// when the reader chose Save.
+/// Edit, Preferences (docs/04-UI-COPY-AND-PRODUCT-RULES.md §14; decisions for review, Q31 and Q49):
+/// the theme, the author name for comments, the recent-documents list, and the zoom documents open
+/// at. Closes with true when the reader chose Save.
 /// </summary>
 internal sealed class PreferencesDialog : Window
 {
@@ -18,6 +18,7 @@ internal sealed class PreferencesDialog : Window
     private readonly TextBox _author;
     private readonly CheckBox _remember;
     private readonly ComboBox _zoom;
+    private readonly ComboBox _theme;
 
     public PreferencesDialog(Preferences preferences, Action clearRecent)
     {
@@ -30,6 +31,24 @@ internal sealed class PreferencesDialog : Window
 
         var content = new StackPanel { Margin = new Thickness(20) };
         content.Children.Add(new TextBlock { Text = "Preferences", FontSize = 16, FontWeight = FontWeight.SemiBold });
+
+        content.Children.Add(Heading("Appearance"));
+        var themeLabel = new TextBlock { Text = "Theme", Margin = new Thickness(0, 0, 0, 4) };
+        _theme = new ComboBox
+        {
+            ItemsSource = new[] { "Use Windows setting", "Light", "Dark" },
+            SelectedIndex = (int)preferences.Theme,
+        };
+        AutomationProperties.SetLabeledBy(_theme, themeLabel);
+        content.Children.Add(themeLabel);
+        content.Children.Add(_theme);
+        content.Children.Add(new TextBlock
+        {
+            Text = "Pages keep their own colours in every theme. When Windows uses a contrast theme, fiypdf follows it.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Margin = new Thickness(0, 4, 0, 0),
+        });
 
         content.Children.Add(Heading("Comments"));
         var authorLabel = new TextBlock { Text = "Your name on new comments", Margin = new Thickness(0, 0, 0, 4) };
@@ -85,6 +104,7 @@ internal sealed class PreferencesDialog : Window
             _author.Text = string.Empty;
             _remember.IsChecked = true;
             _zoom.SelectedIndex = (int)DefaultZoom.ActualSize;
+            _theme.SelectedIndex = (int)AppTheme.System;
         };
         var save = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
         save.Click += (_, _) => SaveAndClose();
@@ -99,7 +119,7 @@ internal sealed class PreferencesDialog : Window
         buttons.Children.Add(right);
         content.Children.Add(buttons);
         Content = content;
-        Opened += (_, _) => _author.Focus();
+        Opened += (_, _) => _theme.Focus();
     }
 
     private static TextBlock Heading(string text)
@@ -114,6 +134,7 @@ internal sealed class PreferencesDialog : Window
         _preferences.AuthorName = Preferences.Clean(_author.Text);
         _preferences.RememberRecent = _remember.IsChecked == true;
         _preferences.DefaultZoom = (DefaultZoom)Math.Clamp(_zoom.SelectedIndex, 0, 2);
+        _preferences.Theme = (AppTheme)Math.Clamp(_theme.SelectedIndex, 0, 2);
         Close(true);
     }
 }

@@ -17,7 +17,7 @@ namespace PdfSuite.App;
 internal sealed partial class DocumentView
 {
     private static readonly Cursor MoveCursor = new(StandardCursorType.SizeAll);
-    private static readonly IPen DragPen = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x2B, 0x6C, 0xD9)), 2, new ImmutableDashStyle([3, 2], 0));
+    private static readonly IPen DragPen = new ImmutablePen(new ImmutableSolidColorBrush(PageAccent), 2, new ImmutableDashStyle([3, 2], 0));
 
     private IReadOnlyList<PageAnnotation> _commentPlaces = [];
     private (PageAnnotation Comment, Point Start, Point Now)? _commentDrag;

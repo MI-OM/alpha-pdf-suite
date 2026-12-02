@@ -25,7 +25,7 @@ internal sealed class SearchPanel : Border
     {
         Padding = new Thickness(8, 4);
         BorderThickness = new Thickness(0, 1, 0, 1);
-        BorderBrush = Brushes.Gray;
+        this.UseBrush(BorderBrushProperty, Appearance.Stroke);
         AutomationProperties.SetName(this, "Find in document");
 
         var heading = new TextBlock { Text = "Find in document", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };

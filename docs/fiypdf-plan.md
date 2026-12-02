@@ -2,7 +2,9 @@
 
 Status: **approved by the maintainer on 2026-12-01** ("Approve all": A1 to A8). Phase 1 is built:
 the name, the icon and the installer ([decisions-for-review.md](decisions-for-review.md), Q46 to
-Q48). Phases 2 to 5 follow.
+Q48), published as the pre-release "fiypdf 0.1.0 preview 1". Phase 2 is built: light, dark and
+"Use Windows setting", contrast themes, Mica and the font (Q49); the icons are added, and are put
+to use with the command bar in phase 3. Phases 3 to 5 follow.
 
 The plan has three parts:
 

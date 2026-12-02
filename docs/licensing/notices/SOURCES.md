@@ -33,6 +33,7 @@ Collected 2026-12-01 for the Windows package, with the maintainer's approval to 
 | `avalonia.txt` | NuGet package metadata avalonia/12.1.4/avalonia.nuspec: licence expression MIT | the package's declared copyright, with the MIT text from SkiaSharp's LICENSE.txt | `9bff2394857c2523…` |
 | `microcom.txt` | NuGet package metadata microcom.runtime/0.11.6/microcom.runtime.nuspec: licence expression MIT | the package's declared copyright, with the MIT text from SkiaSharp's LICENSE.txt | `a3c048c2f6cd7ddc…` |
 | `tmds-dbus.txt` | NuGet package metadata tmds.dbus.protocol/0.94.1/tmds.dbus.protocol.nuspec: licence expression MIT | the package's declared copyright, with the MIT text from SkiaSharp's LICENSE.txt | `11c9be8283640237…` |
+| `fluentui-system-icons.txt` | https://raw.githubusercontent.com/microsoft/fluentui-system-icons/a3de63245b4fa49c30e20d9838593a105affe774/LICENSE (sha256 69bc45dc42b9acb96a69823adbc6ae538374e3c0bde169b855b32c48eaaef52f) | as is; also in assets/icons/fluent/LICENSE | `69bc45dc42b9acb9…` |
 
 FreeType's version, 2.14.3 with copyright to 2026, comes from its `README` at the same pinned revision (https://chromium.googlesource.com/chromium/src/third_party/freetype2/+/891f904e2e7b4289f615598cd4b69832f87d2f3a/README). The FreeType Licence asks for that year in the credit line, and the IJG licence for its sentence; both are at the top of `THIRD-PARTY-NOTICES.txt`.
 

@@ -262,6 +262,7 @@ internal sealed partial class MainWindow
             ClearRecent();
         }
 
+        Appearance.Apply(_preferences.Theme);
         ShowBriefly(_preferences.Save()
             ? "Preferences saved."
             : "We couldn't save your preferences. They apply until you close the app.");

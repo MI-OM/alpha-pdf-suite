@@ -12,7 +12,7 @@
 ## What the app stores
 
 - **A list of recently opened documents,** unless you turn it off in Preferences: their names and locations, at most 10, kept so Open Recent can show them. It is stored in your user profile's application data folder, and nowhere else. Clear recent history, in the Open Recent menu, removes it. [`RecentFiles`; on Windows `%APPDATA%\fiypdf\recent-files.json`, or the package's own copy of that folder when installed from the MSIX.]
-- **Your preferences:** your name for comments if you enter one, whether to remember recent documents, and the zoom documents open at, in the same folder. [`Preferences`; `preferences.json`.]
+- **Your preferences:** your name for comments if you enter one, whether to remember recent documents, the zoom documents open at, and the theme, in the same folder. [`Preferences`; `preferences.json`.]
 - **What the installer adds:** the program in `%LOCALAPPDATA%\Programs\fiypdf`, a Start menu shortcut, and entries that list fiypdf under "Open with" and in Default apps, for your Windows account only. Uninstalling removes them, and keeps your settings folder until you delete it. [`tools/package/fiypdf.iss`; Q47.]
 - **Nothing else.** No usage statistics, no crash reports, no identifiers, no account. An attachment you save is written only where you choose, and on Windows marked as coming from the internet, as downloads are. [Q37.]
 

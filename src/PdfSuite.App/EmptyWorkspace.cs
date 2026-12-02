@@ -18,7 +18,7 @@ internal sealed class EmptyWorkspace : Border
 
     public EmptyWorkspace(Func<Task> open)
     {
-        Background = Brushes.WhiteSmoke;
+        this.UseBrush(BackgroundProperty, Appearance.Canvas);
         var content = new StackPanel { MaxWidth = 520, Margin = new Thickness(32), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var heading = new TextBlock { Text = "Start with a document", FontSize = 24, FontWeight = FontWeight.SemiBold };
         AutomationProperties.SetHeadingLevel(heading, 1);

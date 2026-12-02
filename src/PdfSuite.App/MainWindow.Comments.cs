@@ -56,9 +56,8 @@ internal sealed partial class MainWindow
                         Height = 12,
                         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
                         Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb((byte)(c.R * 255), (byte)(c.G * 255), (byte)(c.B * 255))),
-                        BorderBrush = Avalonia.Media.Brushes.Gray,
                         BorderThickness = new Avalonia.Thickness(1),
-                    });
+                    }.UseBrush(Border.BorderBrushProperty, Appearance.ControlBorder));
                 }
 
                 row.Children.Add(new TextBlock { Text = colour?.Name ?? string.Empty, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });

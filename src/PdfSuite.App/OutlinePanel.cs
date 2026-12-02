@@ -22,7 +22,7 @@ internal sealed class OutlinePanel : Border
     {
         Width = 260;
         BorderThickness = new Thickness(0, 0, 1, 0);
-        BorderBrush = Brushes.Gray;
+        this.UseBrush(BorderBrushProperty, Appearance.Stroke);
         AutomationProperties.SetName(this, "Document outline");
 
         var heading = new TextBlock { Text = "Document outline", FontWeight = FontWeight.SemiBold, Margin = new Thickness(8, 6) };
@@ -74,7 +74,7 @@ internal sealed class OutlinePanel : Border
         if (item.PageIndex is null)
         {
             // Only these are greyed. Setting null for the others would draw their text in no colour.
-            node.Foreground = Brushes.DimGray;
+            node.UseBrush(TreeViewItem.ForegroundProperty, Appearance.TextSecondary);
         }
         AutomationProperties.SetName(node, title);
         foreach (OutlineItem child in item.Children)

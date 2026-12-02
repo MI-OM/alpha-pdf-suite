@@ -55,6 +55,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Recently opened files | v1 | Prototyped | Open Recent lists the last 10 documents, newest first; Clear recent history forgets them. Only paths are kept, in a local file (decisions for review, D8). A document that has gone gets the usual message and leaves the list. Preferences can turn it off, which clears it |
 | Password-protected documents | v1 | Prototyped | A password prompt (copy rules §6) that stays open after a wrong password and says so. The password is kept in memory only while the document is open, so a restarted worker can reopen it; it is never logged or saved (decisions for review, D2) |
 | Clear error messages | v1 | Prototyped | Messages for unreadable files and worker restarts, from the UI copy rules |
+| Light and dark themes | v1 | Prototyped | Preferences, Appearance: as Windows is set, light or dark; pages stay white. Mica behind the toolbars on Windows 11 (Q49) |
 
 ## 4.2 Annotation and review
 
@@ -142,6 +143,8 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Capability | Release | Status | Notes |
 |---|---|---|---|
 | Keyboard navigation and accessible controls | v1 | Prototyped (reader keys) | Reading keys and standard buttons only |
+| Windows contrast themes | v1 | Prototyped | fiypdf's own colours become the contrast theme's; Fluent's control fills are not all covered yet, to be checked in phase 5 of docs/fiypdf-plan.md (Q49) |
+| Colour contrast | v1 | Prototyped | Every text, control and state colour in both themes is tested against WCAG 2.2 AA (`PaletteTests`; Q49) |
 | Screen-reader access to document text | v1 goal | Prototyped (Windows) | A focusable element per line. Verified with UI Automation; real screen readers pending (S2). No "say all", character navigation or selection (finding 17). Tagged pages are read in their structure order; untagged pages in the order the file draws them (finding 16). Text in layers that are off by default is not read, except in a few rare structures (finding 32) |
 | Basic tagged-PDF checks | v1 | Not started | — |
 | PDF/A and PDF/UA validation with veraPDF (optional) | v1 | Not started | Machine checks only; needs Java |

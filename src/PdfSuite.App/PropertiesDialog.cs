@@ -58,7 +58,7 @@ internal sealed class PropertiesDialog : Window
         for (int i = 0; i < rows.Count; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var label = new TextBlock { Text = rows[i].Label, Margin = new Thickness(0, 3, 16, 3), Foreground = Brushes.DimGray };
+            var label = new TextBlock { Text = rows[i].Label, Margin = new Thickness(0, 3, 16, 3) }.UseBrush(TextBlock.ForegroundProperty, Appearance.TextSecondary);
             var value = new SelectableTextBlock { Text = rows[i].Value, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3) };
             AutomationProperties.SetLabeledBy(value, label);
             Grid.SetRow(label, i);
