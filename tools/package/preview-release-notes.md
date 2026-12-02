@@ -21,17 +21,20 @@ A Windows 11 design: light and dark themes, or as Windows is set (Edit › Prefe
 
 ## What it does
 
-Read and search PDFs, which open fitted to the window; **edit text** in place (Ctrl+E) and **replace text** (Ctrl+H) in the document's own fonts, the rest of the line moving to fit; **fill in forms** from the Form panel or by clicking fields, and flatten them; **sign** with a signature you draw or type; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; add page numbers, headers, footers and watermarks; make PDFs from photos and scans; add, rename and delete bookmarks; attach files and save or remove attached ones; redact; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print from fiypdf's own Print window, with a preview of each sheet. Every change can be undone until you save a copy. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
+Read and search PDFs, which open fitted to the window, scrolling with the wheel, the arrow keys or the scroll bars; **recognize text in scanned pages** (OCR, with Windows' own recognizer, offline); **compress** PDFs; **compare** a document with an older version; open **Word, Excel and PowerPoint files** as PDFs (with Microsoft Office or LibreOffice installed); **sign with a certificate** (PAdES); **edit text** in place (Ctrl+E) and **replace text** (Ctrl+H) in the document's own fonts, the rest of the line moving to fit; **fill in forms** from the Form panel or by clicking fields, and flatten them; **sign** with a signature you draw or type; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; add page numbers, headers, footers and watermarks; make PDFs from photos and scans; add, rename and delete bookmarks; attach files and save or remove attached ones; redact; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print from fiypdf's own Print window, with a preview of each sheet. Every change can be undone until you save a copy. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
 
 ## New in this preview
 
-- **Page numbers, headers, footers and watermarks** (Pages › Add Page Numbers…, Header & Footer…, Watermark…).
-- **Images**: make a PDF of photos or scans (Pages › Create PDF from Images…, or just open an image); drop PDFs or images on the Pages panel to insert them.
-- **Search Results**: List All in the find box shows every match with its line; choose one to go to it.
-- **Bookmarks**: add, rename and delete them in the Outline panel.
-- **Flatten Form** (Protect › Flatten Form…): make a filled form's answers part of the pages.
+- **Scrolling**: the wheel, the arrow keys, Page Up and Page Down, Home and End scroll through the pages, and scroll bars show beside the document. Left and Right go to the previous and next page. F7 reads line by line (on by itself with a screen reader).
+- **Delete** removes the signature, stamp or comment chosen on the page; a signature or stamp you just placed is chosen at once.
+- **Compress PDF** (File › Compress PDF…): keep picture quality, balanced or smallest file.
+- **Recognize Text (OCR)** (Edit › Recognize Text…): scanned pages get searchable, selectable text, read by Windows' own recognizer; nothing leaves your computer.
+- **Compare with Older Version** (File): every added, removed or changed word, marked on the pages and listed.
+- **Word, Excel and PowerPoint files** open as new PDFs, made by the Office or LibreOffice installed on your computer, with macros switched off.
+- **Sign with Certificate** (Protect): a digital signature with your certificate (PAdES B-B).
+- Edit Text and Replace now say when a longer text runs past the right edge (paragraphs are not re-wrapped yet).
 
-Earlier previews added Edit Text, Find and Replace, forms, redaction, Sign, the Print window and attachments.
+Earlier previews added page numbers and watermarks, images to PDF, bookmarks, Flatten Form, Edit Text, Find and Replace, forms, redaction, Sign, the Print window and attachments.
 
 ## Report a problem
 

@@ -325,6 +325,12 @@ scanned pages, digital signing with a certificate (an identity and legal questio
 maintainer), converting Office documents, comparing two documents, and re-wrapping paragraphs when
 text is edited.
 
+**Then (2026-12-02), the gaps closed, released as preview 6:** signing with a certificate (Q67),
+scrolling with the keys, wheel and scroll bars (Q68), Delete on the page (Q69), Compress PDF (Q70),
+Recognize Text with Windows' own OCR (Q71), Compare with Older Version (Q72) and Office files made
+into PDFs by the installed Office or LibreOffice (Q73). Re-wrapping paragraphs is deferred, and a
+longer edit past the right edge is reported (Q74).
+
 ## 7. Risks
 
 | Risk | What I will do |
