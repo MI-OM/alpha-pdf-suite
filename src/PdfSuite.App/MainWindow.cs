@@ -18,6 +18,7 @@ internal sealed partial class MainWindow : Window
 {
     private readonly AppOptions _options;
     private readonly DocumentView _view;
+    private readonly DocumentScrollBars _scrollBars;
     private readonly TextBlock _status;
     private readonly TextBlock _announcement;
     private readonly SearchPanel _searchPanel;
@@ -71,6 +72,7 @@ internal sealed partial class MainWindow : Window
         }
 
         _view = new DocumentView { TileSize = options.TileSize, ReadingElementsEnabled = !options.NoReadingElements };
+        _scrollBars = new DocumentScrollBars(_view);
         _view.UseBrush(DocumentView.CanvasBrushProperty, Appearance.Canvas);
         _view.StatusChanged += QueueStatus;
 
@@ -118,6 +120,9 @@ internal sealed partial class MainWindow : Window
         _outline.RenameRequested += (bookmark, title) => _ = RenameBookmarkAsync(bookmark, title);
         _outline.DeleteRequested += (bookmark, item) => _ = DeleteBookmarkAsync(bookmark, item);
         _view.CopyRequested += () => _ = CopyAsync();
+        _view.LineByLineChanged += on => ShowBriefly(on
+            ? "Reading line by line: Down and Up arrows move from line to line. Press F7 again to scroll with them."
+            : "The arrow keys scroll. Press F7 to read line by line.");
         _view.LinkActivated += (links, fromKeyboard) => _ = FollowLinksAsync(links, fromKeyboard);
         _view.FieldActivated += OnFieldActivated;
         _formPanel.EditRequested += (edit, label) => _ = FillFieldAsync(edit, label);
@@ -205,6 +210,8 @@ internal sealed partial class MainWindow : Window
         InstallDrop();
         var workspace = new Grid();
         workspace.Children.Add(_view);
+        workspace.Children.Add(_scrollBars.Vertical);
+        workspace.Children.Add(_scrollBars.Horizontal);
         workspace.Children.Add(_emptyWorkspace);
         workspace.Children.Add(_fullScreenHint);
 

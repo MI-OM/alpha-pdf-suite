@@ -242,6 +242,25 @@ internal static partial class Appearance
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SystemParametersInfo(int action, int param, ref HighContrast value, int flags);
 
+    /// <summary>
+    /// Whether a screen reader is running: Narrator, NVDA and JAWS say so with SPI_SETSCREENREADER.
+    /// The document's arrow keys then move line by line, which screen readers read (Q68).
+    /// </summary>
+    public static bool ScreenReaderRunning()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        int on = 0;
+        return SystemParametersInfoFlag(0x0046, 0, ref on, 0) && on != 0;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SystemParametersInfoFlag(int action, int param, ref int value, int flags);
+
     // GetSysColor gives 0x00BBGGRR.
     private static uint SystemColour(int index)
     {

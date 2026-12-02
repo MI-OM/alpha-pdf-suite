@@ -49,10 +49,12 @@ internal sealed class ShortcutsDialog : Window
                 ("Close the find box", "Escape"),
             ]),
             ("Moving through the document", [
-                ("Read the next or previous line", "Down arrow, Up arrow"),
-                ("Next or previous page", "Page Down, Page Up"),
-                ("First or last page", $"{C("Home")}, {C("End")}"),
-                ("Scroll down or up a screen", "Space, Shift+Space"),
+                ("Scroll down or up", "Down arrow, Up arrow, or the wheel"),
+                ("Scroll down or up a screen", "Page Down, Page Up, Space, Shift+Space"),
+                ("Previous or next page, when the page fits across", "Left arrow, Right arrow"),
+                ("Top or end of the document", "Home, End"),
+                ("Read line by line with the arrow keys, or scroll again", "F7"),
+                ("When reading line by line: next or previous page, first or last page", $"Page Down, Page Up, {C("Home")}, {C("End")}"),
                 ("Go to a page", C("G")),
             ]),
             ("Zoom", [

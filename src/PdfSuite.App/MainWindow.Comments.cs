@@ -157,7 +157,7 @@ internal sealed partial class MainWindow
         };
         if (targets.Count == 0)
         {
-            ShowBriefly($"Select the text to {verb} first, or move to a line with the arrow keys.");
+            ShowBriefly($"Select the text to {verb} first, or press F7 and move to a line with the arrow keys.");
             return;
         }
 

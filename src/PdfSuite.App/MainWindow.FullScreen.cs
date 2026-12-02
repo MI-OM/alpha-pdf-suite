@@ -102,6 +102,7 @@ internal sealed partial class MainWindow
         }
 
         WindowState = WindowState.FullScreen;
+        _scrollBars.Enabled = false;
         _view.Arrangement = PageArrangement.OnePage;
 
         // After the window has its full-screen size, one page fits it.
@@ -136,6 +137,7 @@ internal sealed partial class MainWindow
         }
 
         WindowState = state == WindowState.FullScreen ? WindowState.Normal : state;
+        _scrollBars.Enabled = true;
         _view.Arrangement = arrangement;
         Dispatcher.UIThread.Post(() =>
         {

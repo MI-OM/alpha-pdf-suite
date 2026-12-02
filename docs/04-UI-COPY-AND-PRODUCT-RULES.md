@@ -564,6 +564,16 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Shown signature:** a blue-bordered box: "Digitally signed by Ada Lovelace", "Date: 2026.12.02 09:30:00 +01:00", "Reason: …", "Location: …".
 
+## 5z. Scrolling (as built 2026-12-02, for review; decisions for review, Q68)
+
+**Keys:** Down and Up arrows scroll; Page Down, Page Up, Space and Shift+Space scroll a screen; Home and End go to the top and end; Left and Right go to the previous and next page when the page fits across, else scroll sideways. F7 turns reading line by line on and off.
+
+**Messages:** "Reading line by line: Down and Up arrows move from line to line. Press F7 again to scroll with them." / "The arrow keys scroll. Press F7 to read line by line." / "Select the text to highlight first, or press F7 and move to a line with the arrow keys."
+
+**Keyboard Shortcuts, Moving through the document:** "Scroll down or up" (Down arrow, Up arrow, or the wheel); "Scroll down or up a screen" (Page Down, Page Up, Space, Shift+Space); "Previous or next page, when the page fits across" (Left arrow, Right arrow); "Top or end of the document" (Home, End); "Read line by line with the arrow keys, or scroll again" (F7); "When reading line by line: next or previous page, first or last page" (Page Down, Page Up, Ctrl+Home, Ctrl+End); "Go to a page" (Ctrl+G).
+
+**Scroll bars:** named "Vertical" and "Horizontal" for assistive technology.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

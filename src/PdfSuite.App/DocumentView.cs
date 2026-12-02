@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
@@ -134,6 +137,45 @@ internal sealed partial class DocumentView : Control
                 _lastReadLine = (line.PageIndex, line.Index);
             }
         });
+
+        // The wheel scrolls wherever the pointer is over the document, even over a line or a page
+        // element that handled the event on its way up.
+        AddHandler(PointerWheelChangedEvent, (_, e) => Wheel(e), RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // Up and Down scroll by a step, as in Acrobat and browsers; the wheel by a larger one a notch (Q68).
+    private const double LineStep = 40;
+    private const double WheelStep = 100;
+
+    /// <summary>How big the document is in the view, in device-independent pixels: all its pages and the gaps.</summary>
+    public Size Extent => new(_extentWidth, _extentHeight);
+
+    /// <summary>Raised when the offset, the document's size in the view or the view's own size may have changed.</summary>
+    public event Action? ScrollChanged;
+
+    /// <summary>Raised when F7 turns reading line by line on (true) or off.</summary>
+    public event Action<bool>? LineByLineChanged;
+
+    // F7, as caret browsing in browsers: the arrow keys move from line to line instead of scrolling.
+    private bool _lineByLine;
+
+    /// <summary>Turns reading line by line on or off; on, it starts at the top of the page in view.</summary>
+    public void ToggleLineByLine()
+    {
+        _lineByLine = !_lineByLine;
+        if (_lineByLine)
+        {
+            if (CurrentReadingPosition() is null)
+            {
+                _ = FocusPositionAsync(CurrentPage, 0);
+            }
+        }
+        else if (CurrentReadingPosition() is not null)
+        {
+            Focus();
+        }
+
+        LineByLineChanged?.Invoke(_lineByLine);
     }
 
     /// <summary>How far the view is scrolled, in device-independent pixels.</summary>
@@ -1052,19 +1094,54 @@ internal sealed partial class DocumentView : Control
         }
     }
 
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    /// <summary>
+    /// The wheel, over the document or its scroll bars: it scrolls through the pages; with Shift,
+    /// sideways; with Ctrl (Cmd on macOS), it zooms.
+    /// </summary>
+    public void Wheel(PointerWheelEventArgs e)
     {
-        base.OnPointerWheelChanged(e);
-        if (e.KeyModifiers.HasFlag(Shortcuts.Command))
+        e.Handled = true;
+        if (_session is null)
         {
-            SetZoom(_zoom * (e.Delta.Y > 0 ? 1.25 : 0.8));
-        }
-        else
-        {
-            ScrollTo(_offset - new Vector(e.Delta.X * 100, e.Delta.Y * 100));
+            return;
         }
 
-        e.Handled = true;
+        if (e.KeyModifiers.HasFlag(Shortcuts.Command))
+        {
+            if (e.Delta.Y != 0)
+            {
+                SetZoom(_zoom * (e.Delta.Y > 0 ? 1.25 : 0.8));
+            }
+
+            return;
+        }
+
+        Vector delta = e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Delta.X == 0 ? new Vector(e.Delta.Y, 0) : e.Delta;
+        ScrollTo(_offset - (delta * WheelStep));
+    }
+
+    // Left and Right: sideways when the pages are wider than the view; otherwise the previous or
+    // next page (or two-page row), as in Acrobat.
+    private void Sideways(int direction)
+    {
+        if (_extentWidth > Bounds.Width)
+        {
+            ScrollTo(_offset + new Vector(direction * LineStep, 0));
+            return;
+        }
+
+        int count = _session?.PageSizes.Count ?? 0;
+        IReadOnlyList<int> row = PageLayout.RowOf(CurrentPage, count, _arrangement);
+        if (row.Count == 0)
+        {
+            return;
+        }
+
+        int target = direction > 0 ? row.Max() + 1 : row.Min() - 1;
+        if (target >= 0 && target < count)
+        {
+            ScrollToPage(target);
+        }
     }
 
     // Keys reach here from the focused line or page too, because key events bubble.
@@ -1084,15 +1161,28 @@ internal sealed partial class DocumentView : Control
 
         bool control = e.KeyModifiers.HasFlag(Shortcuts.Command);
         int readingPage = CurrentReadingPosition()?.Page ?? CurrentPage;
+
+        // Reading line by line: F7 turned it on, a line already has focus (from Find, a link or
+        // F7), or a screen reader is running. Otherwise the keys scroll, as in Acrobat (Q68).
+        bool reading = _lineByLine || CurrentReadingPosition() is not null || Appearance.ScreenReaderRunning();
         e.Handled = true;
         switch (e.Key)
         {
-            case Key.Down when !control: _ = MoveReadingAsync(+1); break;
-            case Key.Up when !control: _ = MoveReadingAsync(-1); break;
-            case Key.PageDown: _ = FocusPositionAsync(Math.Min(readingPage + 1, _session.PageSizes.Count - 1), 0); break;
-            case Key.PageUp: _ = FocusPositionAsync(Math.Max(readingPage - 1, 0), 0); break;
-            case Key.Home when control: _ = FocusPositionAsync(0, 0); break;
-            case Key.End when control: _ = FocusPositionAsync(_session.PageSizes.Count - 1, 0); break;
+            case Key.F7 when e.KeyModifiers == KeyModifiers.None: ToggleLineByLine(); break;
+            case Key.Down when !control && reading: _ = MoveReadingAsync(+1); break;
+            case Key.Up when !control && reading: _ = MoveReadingAsync(-1); break;
+            case Key.PageDown when reading: _ = FocusPositionAsync(Math.Min(readingPage + 1, _session.PageSizes.Count - 1), 0); break;
+            case Key.PageUp when reading: _ = FocusPositionAsync(Math.Max(readingPage - 1, 0), 0); break;
+            case Key.Home when control && reading: _ = FocusPositionAsync(0, 0); break;
+            case Key.End when control && reading: _ = FocusPositionAsync(_session.PageSizes.Count - 1, 0); break;
+            case Key.Down when !control: ScrollBy(LineStep); break;
+            case Key.Up when !control: ScrollBy(-LineStep); break;
+            case Key.Right when !control && !reading: Sideways(+1); break;
+            case Key.Left when !control && !reading: Sideways(-1); break;
+            case Key.PageDown: ScrollBy(Bounds.Height * 0.9); break;
+            case Key.PageUp: ScrollBy(-Bounds.Height * 0.9); break;
+            case Key.Home when !reading: ScrollTo(new Vector(_offset.X, 0)); break;
+            case Key.End when !reading: ScrollTo(new Vector(_offset.X, _extentHeight)); break;
             case Key.Space: ScrollBy(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -Bounds.Height * 0.9 : Bounds.Height * 0.9); break;
             case Key.OemPlus or Key.Add when control: SetZoom(_zoom * 1.25); break;
             case Key.OemMinus or Key.Subtract when control: SetZoom(_zoom * 0.8); break;
@@ -1327,9 +1417,40 @@ internal sealed partial class DocumentView : Control
         }
     }
 
-    private sealed class DocumentViewPeer(DocumentView owner) : ControlAutomationPeer(owner)
+    // The document scrolls for assistive technology too (UI Automation's Scroll pattern), as a
+    // browser's page does.
+    private sealed class DocumentViewPeer(DocumentView owner) : ControlAutomationPeer(owner), IScrollProvider
     {
+        public bool HorizontallyScrollable => owner._extentWidth > owner.Bounds.Width;
+
+        public bool VerticallyScrollable => owner._extentHeight > owner.Bounds.Height;
+
+        public double HorizontalScrollPercent => HorizontallyScrollable ? 100 * owner._offset.X / (owner._extentWidth - owner.Bounds.Width) : -1;
+
+        public double VerticalScrollPercent => VerticallyScrollable ? 100 * owner._offset.Y / (owner._extentHeight - owner.Bounds.Height) : -1;
+
+        public double HorizontalViewSize => owner._extentWidth <= 0 ? 100 : Math.Min(100, 100 * owner.Bounds.Width / owner._extentWidth);
+
+        public double VerticalViewSize => owner._extentHeight <= 0 ? 100 : Math.Min(100, 100 * owner.Bounds.Height / owner._extentHeight);
+
+        public void Scroll(ScrollAmount horizontalAmount, ScrollAmount verticalAmount) =>
+            owner.ScrollTo(owner._offset + new Vector(Step(horizontalAmount, owner.Bounds.Width), Step(verticalAmount, owner.Bounds.Height)));
+
+        public void SetScrollPercent(double horizontalPercent, double verticalPercent) =>
+            owner.ScrollTo(new Vector(
+                horizontalPercent < 0 ? owner._offset.X : horizontalPercent / 100 * Math.Max(0, owner._extentWidth - owner.Bounds.Width),
+                verticalPercent < 0 ? owner._offset.Y : verticalPercent / 100 * Math.Max(0, owner._extentHeight - owner.Bounds.Height)));
+
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Document;
+
+        private static double Step(ScrollAmount amount, double viewport) => amount switch
+        {
+            ScrollAmount.SmallIncrement => LineStep,
+            ScrollAmount.SmallDecrement => -LineStep,
+            ScrollAmount.LargeIncrement => viewport * 0.9,
+            ScrollAmount.LargeDecrement => -viewport * 0.9,
+            _ => 0,
+        };
     }
 
     private double RenderScaling => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
@@ -1416,6 +1537,7 @@ internal sealed partial class DocumentView : Control
         }
 
         StatusChanged?.Invoke();
+        ScrollChanged?.Invoke();
         if (!_updateQueued)
         {
             _updateQueued = true;
