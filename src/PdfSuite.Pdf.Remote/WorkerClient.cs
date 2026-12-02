@@ -987,6 +987,17 @@ public sealed class WorkerClient : IDisposable
         return new RecognizedPage(OcrWire.Read(ref reader), used);
     }
 
+    /// <summary>A Word document (.docx) of the document's text and pictures (Q79).</summary>
+    /// <exception cref="DocumentChangeNotAllowedException">The document's permissions do not allow copying its text.</exception>
+    public async Task<byte[]> ExportWordAsync(int documentId, string title, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4 + PayloadWriter.SizeOf(title)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteString(title);
+        return await ChangeAsync(MessageKind.ExportWord, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document with recognized words added to their pages as invisible text (Q71).</summary>
     public async Task<byte[]> AddTextLayerAsync(int documentId, IReadOnlyList<PageWords> pages, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

@@ -32,6 +32,7 @@ internal sealed partial class MainWindow
             Item("Compare _with Older Version…", CompareAsync, null, Open),
             Item("_Merge PDFs…", MergeFilesAsync),
             Item("_Export Pages as Images…", ExportImagesAsync, null, Open),
+            Item("Export to _Word…", ExportToWordAsync, null, Open),
             new Separator(),
             Item("_Print…", PrintAsync, Shortcuts.Gesture(Key.P), Open),
             Item("Document Propert_ies", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open),

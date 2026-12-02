@@ -295,6 +295,34 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     internal static partial int FPDFText_CountRects(nint textPage, int startIndex, int count);
 
+    // The size in points of the font a character is drawn in (Q79).
+    [LibraryImport(Library)]
+    internal static partial double FPDFText_GetFontSize(nint textPage, int index);
+
+    // The weight of a character's font, 400 normal and 700 bold; -1 if unknown.
+    [LibraryImport(Library)]
+    internal static partial int FPDFText_GetFontWeight(nint textPage, int index);
+
+    // A character's font name and flags (ISO 32000-2 Table 121: 64 italic, 262144 force bold).
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFText_GetFontInfo(nint textPage, int index, byte* buffer, CULong length, int* flags);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFPageObj_GetBounds(nint pageObject, float* left, float* bottom, float* right, float* top);
+
+    // The image's own pixels, without its mask or placement.
+    [LibraryImport(Library)]
+    internal static partial nint FPDFImageObj_GetBitmap(nint imageObject);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFBitmap_GetWidth(nint bitmap);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFBitmap_GetHeight(nint bitmap);
+
+    [LibraryImport(Library)]
+    internal static partial int FPDFBitmap_GetFormat(nint bitmap);
+
     [LibraryImport(Library)]
     internal static partial int FPDFText_GetRect(nint textPage, int rectIndex, double* left, double* top, double* right, double* bottom);
 

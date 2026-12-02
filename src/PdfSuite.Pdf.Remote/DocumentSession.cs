@@ -244,6 +244,13 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version as a Word document (.docx) of its text and pictures (Q79).</summary>
+    public async Task<byte[]> ExportWordAsync(string title, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.ExportWordAsync(documentId, title, WorkerClient.CompressTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The words Windows recognizes on a page of this version (Q71).</summary>
     public async Task<RecognizedPage> RecognizeTextAsync(int page, string? language, CancellationToken cancellationToken = default)
     {

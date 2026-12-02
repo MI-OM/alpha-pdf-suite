@@ -622,6 +622,12 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Click a line of text to edit it. Escape, or another tool set, stops editing." / "Stopped editing text." / "There is no text there. Click a line of text to edit it." / "The words on this page are part of a picture, so they can't be edited as text. Recognize Text makes them searchable and copyable; to change them, edit the original document." / "Click where the picture goes. Enter places it at the top left of the page in view. Escape cancels." / "Added the picture on page 2. Drag it to move it, or its handles to resize it; Delete removes it. Ctrl+Z undoes it." / "Deleted the picture on page 2. Ctrl+Z undoes it." / "We couldn't read the image “logo.png”. It may be damaged, too large, or of a kind fiypdf does not read."
 
+## 5z8. Export to Word (as built 2026-12-02, for review; decisions for review, Q79)
+
+**Where:** File, Export to Word…; the Organize tool set ("Save as a Word document to edit: the text, its sizes, bold and italic, and the pictures") and the Edit tool set ("Save as a Word document to edit in your word processor"). The save window is titled "Export to Word", type "Word documents", suggesting "report.docx".
+
+**Messages:** "Making a Word document…" (or "… with LibreOffice…") / "Exported to report.docx. It opens in your word processor, to edit. Text, its sizes, bold and italic, and pictures are kept; columns, tables and exact layout are not." (the last sentence only when fiypdf made it; "Open it in your word processor to edit it." when it could not be opened) / "The Word document was not saved." / "This document's permissions do not allow copying its text, so it can't be exported to Word." / "We couldn't export this document to Word."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

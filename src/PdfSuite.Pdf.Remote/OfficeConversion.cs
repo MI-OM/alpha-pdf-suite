@@ -55,15 +55,29 @@ public static class OfficeConversion
         return Extensions.Contains(extension) && LibreOffice() is string soffice ? new OfficeConverter("LibreOffice", "libreoffice", soffice) : null;
     }
 
+    /// <summary>
+    /// LibreOffice, if installed, to make Word documents of PDFs (Q79). Microsoft Word is not used:
+    /// it asks before converting a PDF, which an unseen Word cannot show, so it would wait forever.
+    /// </summary>
+    public static OfficeConverter? ForPdfToWord() => LibreOffice() is string soffice ? new OfficeConverter("LibreOffice", "libreoffice", soffice) : null;
+
+    /// <summary>A PDF made into a Word document (.docx) by LibreOffice.</summary>
+    /// <exception cref="OfficeConversionException">LibreOffice failed, took too long, or made no document.</exception>
+    public static Task<byte[]> PdfToWordAsync(string path, OfficeConverter converter, CancellationToken cancellationToken = default) =>
+        ConvertAsync(path, converter, cancellationToken, toWord: true);
+
     /// <summary>The file as a PDF, made by the program.</summary>
     /// <exception cref="OfficeConversionException">The program failed, took too long, or made no PDF.</exception>
-    public static async Task<byte[]> ConvertAsync(string path, OfficeConverter converter, CancellationToken cancellationToken = default)
+    public static async Task<byte[]> ConvertAsync(string path, OfficeConverter converter, CancellationToken cancellationToken = default) =>
+        await ConvertAsync(path, converter, cancellationToken, toWord: false).ConfigureAwait(false);
+
+    private static async Task<byte[]> ConvertAsync(string path, OfficeConverter converter, CancellationToken cancellationToken, bool toWord)
     {
         string folder = Path.Combine(Path.GetTempPath(), "fiypdf-convert-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            string output = Path.Combine(folder, Path.GetFileNameWithoutExtension(path) + ".pdf");
+            string output = Path.Combine(folder, Path.GetFileNameWithoutExtension(path) + (toWord ? ".docx" : ".pdf"));
             var start = new ProcessStartInfo(converter.Program)
             {
                 UseShellExecute = false,
@@ -75,7 +89,8 @@ public static class OfficeConversion
             if (converter.Kind == "libreoffice")
             {
                 // A profile of its own, so a LibreOffice the reader has open is not used or changed.
-                foreach (string argument in new[] { "--headless", "--norestore", "--nolockcheck", "--nodefault", "-env:UserInstallation=" + new Uri(Path.Combine(folder, "profile")).AbsoluteUri, "--convert-to", "pdf", "--outdir", folder, path })
+                string[] convert = toWord ? ["--infilter=writer_pdf_import", "--convert-to", "docx:MS Word 2007 XML"] : ["--convert-to", "pdf"];
+                foreach (string argument in new[] { "--headless", "--norestore", "--nolockcheck", "--nodefault", "-env:UserInstallation=" + new Uri(Path.Combine(folder, "profile")).AbsoluteUri }.Concat(convert).Concat(["--outdir", folder, path]))
                 {
                     start.ArgumentList.Add(argument);
                 }
@@ -90,6 +105,9 @@ public static class OfficeConversion
                 }
             }
 
+            // Office programs started for this conversion, found afterwards if it hangs (Q79).
+            HashSet<int> before = OfficeProcesses().Select(p => p.Id).ToHashSet();
+            DateTime started = DateTime.Now;
             using var process = Process.Start(start) ?? throw new OfficeConversionException($"{converter.Name} could not be started.");
             Task<string> errors = process.StandardError.ReadToEndAsync(cancellationToken);
             _ = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -102,6 +120,7 @@ public static class OfficeConversion
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
+                StopStarted(before, started);
                 throw cancellationToken.IsCancellationRequested
                     ? new OperationCanceledException(cancellationToken)
                     : new OfficeConversionException($"{converter.Name} took too long to make a PDF of {Path.GetFileName(path)}.");
@@ -129,6 +148,34 @@ public static class OfficeConversion
             }
             catch (UnauthorizedAccessException)
             {
+            }
+        }
+    }
+
+    private static readonly string[] OfficeProgramNames = ["WINWORD", "EXCEL", "POWERPNT", "soffice.bin", "soffice"];
+
+    private static Process[] OfficeProcesses() => [.. OfficeProgramNames.SelectMany(Process.GetProcessesByName)];
+
+    // An Office program this conversion started and that has no window of its own is waiting on
+    // something no one can see; it is stopped, so it does not stay behind. Programs the reader has
+    // open, or opened during the conversion with a window, are left alone.
+    private static void StopStarted(HashSet<int> before, DateTime started)
+    {
+        foreach (Process program in OfficeProcesses())
+        {
+            using (program)
+            {
+                try
+                {
+                    if (!before.Contains(program.Id) && program.StartTime >= started.AddSeconds(-1) && program.MainWindowHandle == 0)
+                    {
+                        program.Kill();
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                {
+                    // Gone already, or not ours to stop.
+                }
             }
         }
     }

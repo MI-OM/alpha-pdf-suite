@@ -549,6 +549,188 @@ public sealed unsafe partial class PdfiumDocument : IPdfDocument
         }
     }
 
+    /// <summary>
+    /// A page's text, line by line in reading order, each in runs of one size and style, and the
+    /// pictures drawn on it at its top level (decisions for review, Q79). Text that is not shown
+    /// (render mode 3, such as recognized text over a scan) is left out, as the scan's picture is in.
+    /// </summary>
+    public PageContent GetPageContent(int pageIndex)
+    {
+        lock (PdfiumLibrary.Sync)
+        {
+            nint page = GetLoadedPage(pageIndex);
+            PageGeometry geometry = Geometry(page);
+            var lines = new List<PageTextLine>();
+            nint textPage = PdfiumNative.FPDFText_LoadPage(page);
+            if (textPage != 0)
+            {
+                try
+                {
+                    int count = PdfiumNative.FPDFText_CountChars(textPage);
+                    bool[]? hidden = count > 0 ? FindHiddenCharacters(textPage, count) : null;
+                    var runs = new List<PageRun>();
+                    var run = new System.Text.StringBuilder();
+                    (double Size, bool Bold, bool Italic) style = default;
+                    double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
+
+                    void EndRun()
+                    {
+                        if (run.Length > 0)
+                        {
+                            runs.Add(new PageRun(run.ToString(), style.Size, style.Bold, style.Italic));
+                            run.Clear();
+                        }
+                    }
+
+                    void EndLine()
+                    {
+                        EndRun();
+                        if (runs.Count > 0 && string.Concat(runs.Select(r => r.Text)).Trim().Length > 0 && left <= right)
+                        {
+                            lines.Add(new PageTextLine(new PageRect(left, top, right, bottom), [.. runs]));
+                        }
+
+                        runs.Clear();
+                        left = top = double.MaxValue;
+                        right = bottom = double.MinValue;
+                    }
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        char c = (char)PdfiumNative.FPDFText_GetUnicode(textPage, i);
+                        if (hidden is not null && hidden[i])
+                        {
+                            continue;
+                        }
+
+                        if (c == '\n')
+                        {
+                            EndLine();
+                            continue;
+                        }
+
+                        if (c is '\r' or '\0')
+                        {
+                            continue;
+                        }
+
+                        int flags = 0;
+                        PdfiumNative.FPDFText_GetFontInfo(textPage, i, null, new CULong(0), &flags);
+                        int weight = PdfiumNative.FPDFText_GetFontWeight(textPage, i);
+                        double size = Math.Round(PdfiumNative.FPDFText_GetFontSize(textPage, i), 1);
+                        var now = (size > 0 ? size : style.Size, weight >= 600 || (flags & 0x40000) != 0, (flags & 0x40) != 0);
+                        if (char.IsWhiteSpace(c) && run.Length > 0)
+                        {
+                            // A space keeps the style around it.
+                            run.Append(' ');
+                            continue;
+                        }
+
+                        if (now != style)
+                        {
+                            EndRun();
+                            style = now;
+                        }
+
+                        run.Append(c);
+                        FS_RECTF box;
+                        if (PdfiumNative.FPDFText_GetLooseCharBox(textPage, i, &box) != 0 && box.Right > box.Left && box.Top > box.Bottom)
+                        {
+                            PageRect shown = geometry.ToDisplay(box.Left, box.Bottom, box.Right, box.Top);
+                            left = Math.Min(left, shown.Left);
+                            top = Math.Min(top, shown.Top);
+                            right = Math.Max(right, shown.Right);
+                            bottom = Math.Max(bottom, shown.Bottom);
+                        }
+                    }
+
+                    EndLine();
+                }
+                finally
+                {
+                    PdfiumNative.FPDFText_ClosePage(textPage);
+                }
+            }
+
+            return new PageContent(GetPageSize(pageIndex), lines, Pictures(page, geometry));
+        }
+    }
+
+    // The page's top-level pictures, in the order drawn, each with its own pixels as BGRA.
+    private static List<PagePicture> Pictures(nint page, PageGeometry geometry)
+    {
+        var pictures = new List<PagePicture>();
+        int objects = PdfiumNative.FPDFPage_CountObjects(page);
+        for (int i = 0; i < objects && pictures.Count < PageContent.MaxPictures; i++)
+        {
+            nint item = PdfiumNative.FPDFPage_GetObject(page, i);
+            if (PdfiumNative.FPDFPageObj_GetType(item) != 3)
+            {
+                continue;
+            }
+
+            float l, b, r, t;
+            if (PdfiumNative.FPDFPageObj_GetBounds(item, &l, &b, &r, &t) == 0 || r - l < 12 || t - b < 12)
+            {
+                continue;
+            }
+
+            nint bitmap = PdfiumNative.FPDFImageObj_GetBitmap(item);
+            if (bitmap == 0)
+            {
+                continue;
+            }
+
+            try
+            {
+                int width = PdfiumNative.FPDFBitmap_GetWidth(bitmap), height = PdfiumNative.FPDFBitmap_GetHeight(bitmap);
+                int format = PdfiumNative.FPDFBitmap_GetFormat(bitmap), stride = PdfiumNative.FPDFBitmap_GetStride(bitmap);
+                if (width <= 0 || height <= 0 || (long)width * height > PageContent.MaxPicturePixels || format is < 1 or > 4)
+                {
+                    continue;
+                }
+
+                byte* pixels = (byte*)PdfiumNative.FPDFBitmap_GetBuffer(bitmap);
+                byte[] bgra = new byte[width * height * 4];
+                for (int y = 0; y < height; y++)
+                {
+                    byte* row = pixels + ((long)y * stride);
+                    for (int x = 0; x < width; x++)
+                    {
+                        int o = ((y * width) + x) * 4;
+                        switch (format)
+                        {
+                            case 1:
+                                bgra[o] = bgra[o + 1] = bgra[o + 2] = row[x];
+                                bgra[o + 3] = 255;
+                                break;
+                            case 2:
+                                bgra[o] = row[x * 3];
+                                bgra[o + 1] = row[(x * 3) + 1];
+                                bgra[o + 2] = row[(x * 3) + 2];
+                                bgra[o + 3] = 255;
+                                break;
+                            default:
+                                bgra[o] = row[x * 4];
+                                bgra[o + 1] = row[(x * 4) + 1];
+                                bgra[o + 2] = row[(x * 4) + 2];
+                                bgra[o + 3] = format == 4 ? row[(x * 4) + 3] : (byte)255;
+                                break;
+                        }
+                    }
+                }
+
+                pictures.Add(new PagePicture(geometry.ToDisplay(l, b, r, t), width, height, bgra));
+            }
+            finally
+            {
+                PdfiumNative.FPDFBitmap_Destroy(bitmap);
+            }
+        }
+
+        return pictures;
+    }
+
     // The text rectangles of a character range, as they appear on the page as shown.
     private static PageRect[] Rectangles(nint textPage, int start, int count, PageGeometry geometry)
     {

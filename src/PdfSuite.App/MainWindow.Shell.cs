@@ -175,6 +175,7 @@ internal sealed partial class MainWindow
                 _editTextButton,
                 Command("Add Text", FluentIcons.Textbox, "Click where new text goes, or drag to set its width", () => ChooseToolAsync(DrawTool.TextBox)),
                 Command("Add Image…", FluentIcons.ImageArrowForward, "Place a picture on the page; then move it, resize it or delete it", AddImageAsync),
+                Command("Export to Word…", FluentIcons.DocumentArrowRight, "Save as a Word document to edit in your word processor", ExportToWordAsync),
                 Ui.Separator(),
                 Command("Recognize Text…", FluentIcons.Search, "Make the words in scanned pages editable as found text: searchable and copyable (OCR)", RecognizeTextAsync),
             ],
@@ -214,6 +215,7 @@ internal sealed partial class MainWindow
                 Command("Split PDF…", FluentIcons.SplitVertical, "Divide this document into new files", SplitDocumentAsync),
                 Command("Merge PDFs…", FluentIcons.Merge, "Combine PDFs into a new one", MergeFilesAsync, needsDocument: false),
                 Command("Export as Images…", FluentIcons.ImageArrowForward, "Save pages as PNG images", ExportImagesAsync),
+                Command("Export to Word…", FluentIcons.DocumentArrowRight, "Save as a Word document to edit: the text, its sizes, bold and italic, and the pictures", ExportToWordAsync),
                 Command("Compress PDF…", FluentIcons.DocumentPdf, "Make the file smaller; text, links and comments stay as they are", CompressAsync),
             ],
             [ToolSet.Protect] =

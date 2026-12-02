@@ -172,6 +172,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.AddTextLayer:
                     AddTextLayer(request);
                     break;
+                case MessageKind.ExportWord:
+                    ExportWord(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -837,6 +840,28 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         writer.WriteString(used);
         OcrWire.Write(ref writer, shown);
         MessageIO.Write(output, MessageKind.Recognized, request.RequestId, payload);
+    }
+
+    // Payload: [int32 document][title]. Response: Transformed, a Word document (.docx) of the pages'
+    // text and pictures. Q79.
+    private void ExportWord(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32();
+        string title = reader.ReadString() ?? string.Empty;
+        var document = (PdfiumDocument)_documents[id];
+        if (!document.GetDocumentInfo().Permissions.CopyText)
+        {
+            throw new DocumentChangeNotAllowedException();
+        }
+
+        var pages = new List<PageContent>(document.PageCount);
+        for (int page = 0; page < document.PageCount; page++)
+        {
+            pages.Add(document.GetPageContent(page));
+        }
+
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, WordExport.Write(pages, title));
     }
 
     // Payload: [int32 document][int32 pages] then per page [int32 page] and its words (OcrWire).

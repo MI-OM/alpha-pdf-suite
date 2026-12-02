@@ -778,7 +778,11 @@ internal sealed partial class MainWindow
     /// Asks where to save, then writes through <see cref="SafeFile"/>. Returns the file's name, or null
     /// if cancelled or failed (after showing the copy rules' "Save failed" message).
     /// </summary>
-    private async Task<string?> SaveBytesAsync(byte[] data, string suggestedName, TopLevel? owner = null, string title = "Save a copy")
+    private Task<string?> SaveBytesAsync(byte[] data, string suggestedName, TopLevel? owner = null, string title = "Save a copy") =>
+        SaveFileAsync(data, suggestedName, PdfFiles, "pdf", owner, title, remember: true);
+
+    // Saves bytes through the save window, as a file of the given type; a PDF goes on the recent list.
+    private async Task<string?> SaveFileAsync(byte[] data, string suggestedName, FilePickerFileType type, string extension, TopLevel? owner, string title, bool remember)
     {
         // Test switch, as FIYPDF_SETTINGS_DIR: save under the suggested name in this folder without
         // asking, so UI Automation checks need not drive Windows' save dialog.
@@ -794,9 +798,9 @@ internal sealed partial class MainWindow
         {
             Title = title,
             SuggestedFileName = suggestedName,
-            DefaultExtension = "pdf",
+            DefaultExtension = extension,
             ShowOverwritePrompt = true,
-            FileTypeChoices = [PdfFiles],
+            FileTypeChoices = [type],
         });
         if (file is null)
         {
@@ -824,7 +828,7 @@ internal sealed partial class MainWindow
             return null;
         }
 
-        if (path is not null && _preferences.RememberRecent)
+        if (remember && path is not null && _preferences.RememberRecent)
         {
             _recent.Add(path);
             FillRecentMenu();
