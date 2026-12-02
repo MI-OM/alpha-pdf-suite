@@ -1024,6 +1024,8 @@ Work done after the spike, which the go/no-go section carried into Milestone 1. 
 - **Draw, Line Width** and **Annotate, Line Width** (decisions for review, Q45): Thin, Medium, Thick and Heavy (1, 2, 4 and 8 points) for rectangles, ellipses and freehand drawings, for the session; **Annotate, Squiggly Underline** marks the selected text or the line being read.
 - **Evidence (Windows), through UI Automation,** on simple-text.pdf: Annotate, Line Width, Thick gave "Lines will be drawn thick (4 pt)."; a rectangle round the heading then had 2,130 red pixels round it, where the 2-point one had 1,192; Annotate, Squiggly Underline on the heading gave "Underlined text on page 1 with a squiggle. Ctrl+Z undoes it." (first worded "Underlined with a squiggle text on page 1", now fixed). The engine's widths and squiggles were already covered by tests.
 - **CI at `9befb4c`** (Remove Hidden Information; CI run 46781485219, Package run 46781485111): both runs passed.
+- **CI at `8d53821`** (View Signed Version; CI run 46781954323, Package run 46781954340): both runs passed.
+- **CI at `ca6c236`** (line widths and squiggly underline; CI run 46782453919, Package run 46782453925): both runs passed.
 
 ### View Signed Version (2026-12-01)
 - **In the Signatures dialog** (decisions for review, Q44): for a signature the document changed after, View Signed Version opens the file's first bytes up to the end of the signed range, the revision that was signed, in a new tab. Signatures carry that length from the worker now; the dialog reads them again for the version shown, so the bytes cut are the ones checked.
