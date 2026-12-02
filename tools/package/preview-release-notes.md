@@ -17,7 +17,7 @@ To remove it, go to Settings › Apps › Installed apps › fiypdf › Uninstal
 
 ## What it looks like
 
-A Windows 11 design: light and dark themes, or as Windows is set (Edit › Preferences › Appearance), Windows contrast themes followed, and Mica behind the toolbars on Windows 11. Commands are grouped in tool sets (Home, Comment, Organize, Protect), with every command also in the menus; panels for pages, outline, comments, attachments and signatures open from the rail at the left; Find (Ctrl+F) floats over the page; F6 moves between the parts of the window. Drop a PDF anywhere on the window to open it.
+A Windows 11 design: light and dark themes, or as Windows is set (Edit › Preferences › Appearance), and Mica behind the toolbars on Windows 11. Commands are grouped in tool sets (Home, Comment, Organize, Protect), with every command also in the menus; panels for pages, outline, comments, attachments and signatures open from the rail at the left; Find (Ctrl+F) floats over the page; F6 moves between the parts of the window. Drop a PDF anywhere on the window to open it.
 
 ## What it does
 
