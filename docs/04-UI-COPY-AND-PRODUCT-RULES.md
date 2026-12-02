@@ -478,6 +478,8 @@ Buttons Remove (off until something is ticked) and Cancel.
 - This document's permissions do not allow changing its text.
 - Enter the word or phrase to replace. / Open a PDF to replace text in it.
 
+**Edit Text (Q61):** Edit, Edit Text… (Ctrl+E), and "Edit Text…" in the page's context menu. Window "Edit Text", label "Text", hint "The new text takes the place of the old on its line, in the same font where it has the letters. The rest of the line moves to fit.", buttons Replace and Cancel; "The new text must be on one line." while it has a line break. Messages: "Select the text to edit, on one page, then choose Edit Text." / "Select text on one line to edit it." / "We couldn't find that text on its page to edit it." / "Changed the text. Ctrl+Z undoes it." / "Changed the text. It uses a standard font for letters the document's font doesn't have. Ctrl+Z undoes it." / "We couldn't change this text."
+
 ## 5s. Form panel (as built 2026-12-02, for review; decisions for review, Q59)
 
 **Where:** the rail's Form button ("Show or hide form"); Protect, Fill In Form….

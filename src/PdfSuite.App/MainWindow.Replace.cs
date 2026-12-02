@@ -83,6 +83,85 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Edit, Edit Text… (Q61): changes the selected text, or the line being read, in place. The text's
+    /// own match on its page is found, so only that one changes, with Replace's checks and Undo.
+    /// </summary>
+    private async Task EditTextAsync()
+    {
+        if (_view.Session is not DocumentSession session)
+        {
+            return;
+        }
+
+        if (await _view.GetEditTargetAsync() is not (int page, string text, PageRect first))
+        {
+            ShowBriefly("Select the text to edit, on one page, then choose Edit Text.");
+            return;
+        }
+
+        if (text.Contains('\n', StringComparison.Ordinal) || text.Length > TextReplaceRequest.MaxLength)
+        {
+            ShowBriefly("Select text on one line to edit it.");
+            return;
+        }
+
+        IReadOnlyList<TextMatch> matches;
+        try
+        {
+            matches = await session.FindTextAsync(page, text, matchCase: true, wholeWord: false);
+        }
+        catch (Exception ex) when (ex is WorkerException or WorkerExitedException)
+        {
+            ShowBriefly("We couldn't read this page's text.");
+            return;
+        }
+
+        double x = (first.Left + first.Right) / 2, y = (first.Top + first.Bottom) / 2;
+        int index = -1;
+        for (int i = 0; i < matches.Count && index < 0; i++)
+        {
+            if (matches[i].Bounds.Any(b => b.Left - 1 <= x && x <= b.Right + 1 && b.Top - 1 <= y && y <= b.Bottom + 1))
+            {
+                index = i;
+            }
+        }
+
+        if (index < 0)
+        {
+            ShowBriefly("We couldn't find that text on its page to edit it.");
+            return;
+        }
+
+        string? edited = await CommentDialog.AskAsync(this, "Edit Text", "Replace", text, allowEmpty: true, label: "Text",
+            hint: "The new text takes the place of the old on its line, in the same font where it has the letters. The rest of the line moves to fit.",
+            problem: t => t.Contains('\n', StringComparison.Ordinal) ? "The new text must be on one line." : null);
+        if (edited is null || edited == text)
+        {
+            return;
+        }
+
+        var request = new TextReplaceRequest(text, edited, MatchCase: true, WholeWords: false, page, index);
+        TextReplaceResult? result = null;
+        await ApplyVersionAsync(
+            async s =>
+            {
+                result = await s.ReplaceTextAsync(request);
+                return result.Pdf ?? throw new NothingReplacedException(NothingReplaced(result, text, all: false));
+            },
+            string.Empty,
+            "We couldn't change this text.",
+            ex => ex switch
+            {
+                NothingReplacedException nothing => nothing.Message,
+                DocumentChangeNotAllowedException => "This document's permissions do not allow changing its text.",
+                _ => null,
+            },
+            describe: () => result!.WithStandardFont > 0
+                ? $"Changed the text. It uses a standard font for letters the document's font doesn't have. {Shortcuts.Label("Z")} undoes it."
+                : $"Changed the text. {Shortcuts.Label("Z")} undoes it.");
+    }
+
     private static string Replaced(TextReplaceResult result, bool all)
     {
         var text = new List<string> { all ? $"Replaced {Count(result.Replaced, "match", "matches")}." : "Replaced 1 match." };

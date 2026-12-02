@@ -101,7 +101,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Add images to pages | v1 | Not started | — |
 | Explain why content cannot be edited; offer Save As | v1 | Not started | — |
 | Replace or delete existing images | v2 | Not started | — |
-| Replace text within one text object, no reflow | v2 | Prototyped (ahead of plan) | Find and Replace (Ctrl+H; Q58): Replace and Replace All with Find's matching, each with Undo. Only the text operators that change are rewritten, in the same font; the rest of the line follows the replacement, nothing else on the page moves; letters a subset font lacks come from a standard font; every change is read back by PDFium and a page that does not check out is left as it was. Not: text not shown (scans' recognized text), form XObjects, Type 3 fonts, vertical text, matches across lines; no paragraph re-wrapping |
+| Replace text within one text object, no reflow | v2 | Prototyped (ahead of plan) | Edit Text (Ctrl+E; Q61) changes the selected text on one line in place, with the same engine. Find and Replace (Ctrl+H; Q58): Replace and Replace All with Find's matching, each with Undo. Only the text operators that change are rewritten, in the same font; the rest of the line follows the replacement, nothing else on the page moves; letters a subset font lacks come from a standard font; every change is read back by PDFium and a page that does not check out is left as it was. Not: text not shown (scans' recognized text), form XObjects, Type 3 fonts, vertical text, matches across lines; no paragraph re-wrapping |
 | Paragraph editing with reflow | Later | Not started | — |
 
 ## 4.6 OCR

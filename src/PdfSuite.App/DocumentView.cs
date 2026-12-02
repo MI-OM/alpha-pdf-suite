@@ -749,6 +749,40 @@ internal sealed partial class DocumentView : Control
     }
 
     /// <summary>
+    /// The text Edit Text would change (Q61): the selection, if it is on one page, with the box of its
+    /// first character; or with nothing selected the line being read. Null if there is neither.
+    /// </summary>
+    public async Task<(int Page, string Text, PageRect First)?> GetEditTargetAsync()
+    {
+        if (HasSelection)
+        {
+            var (start, end) = OrderedSelection();
+            if (start.Page != end.Page || await CharactersAsync(start.Page) is not { } characters)
+            {
+                return null;
+            }
+
+            int from = start.Caret;
+            while (from < end.Caret && char.IsWhiteSpace(characters.Text[from]))
+            {
+                from++;
+            }
+
+            string text = TextSelection.Extract(characters, from, end.Caret).TrimEnd();
+            return text.Length > 0 && from < characters.Boxes.Count ? (start.Page, text, characters.Boxes[from]) : null;
+        }
+
+        if ((CurrentReadingPosition() ?? _lastReadLine) is (int page, int line) && line >= 0
+            && _textLines.TryGetValue(page, out IReadOnlyList<TextLine>? lines) && line < lines.Count && lines[line].Text.Trim().Length > 0)
+        {
+            TextLine read = lines[line];
+            return (page, read.Text.Trim(), new PageRect(read.Left, read.Top, read.Right, read.Bottom));
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The text a highlight, underline or strikethrough would mark: the selection's lines on each page
     /// it covers, or with nothing selected the line being read, or last read, with the keyboard.
     /// Empty if there is neither.

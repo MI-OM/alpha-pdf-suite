@@ -42,6 +42,7 @@ internal sealed class ShortcutsDialog : Window
             ("Finding", [
                 ("Find", C("F")),
                 ("Find and replace", C("H")),
+                ("Edit the selected text, or the line being read", C("E")),
                 ("In the replacement box: replace the match shown", "Enter"),
                 ("Next match", "Enter or F3"),
                 ("Previous match", "Shift+Enter or Shift+F3"),

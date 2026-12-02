@@ -121,7 +121,9 @@ internal sealed partial class MainWindow : Window
         copyItem.Click += async (_, _) => await CopyAsync();
         var selectAllItem = new MenuItem { Header = "Select All", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.A) };
         selectAllItem.Click += async (_, _) => await _view.SelectAllOnPageAsync();
-        _view.ContextMenu = new ContextMenu { ItemsSource = new[] { copyItem, selectAllItem } };
+        var editTextItem = new MenuItem { Header = "Edit Text…", InputGesture = Shortcuts.Gesture(Avalonia.Input.Key.E) };
+        editTextItem.Click += async (_, _) => await EditTextAsync();
+        _view.ContextMenu = new ContextMenu { ItemsSource = new[] { copyItem, selectAllItem, editTextItem } };
         _searchPanel = new SearchPanel { IsVisible = false };
         _searchPanel.FindRequested += forward => _ = FindAsync(forward);
         _searchPanel.QueryChanged += OnSearchQueryChanged;
@@ -413,6 +415,10 @@ internal sealed partial class MainWindow : Window
             case Avalonia.Input.Key.H when modifiers == Shortcuts.Command:
                 e.Handled = true;
                 OpenReplace();
+                break;
+            case Avalonia.Input.Key.E when modifiers == Shortcuts.Command:
+                e.Handled = true;
+                _ = EditTextAsync();
                 break;
             case Avalonia.Input.Key.W when modifiers == Shortcuts.Command:
                 e.Handled = true;
