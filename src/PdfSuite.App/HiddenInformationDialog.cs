@@ -44,7 +44,7 @@ internal sealed class HiddenInformationDialog : Window
         _scripts = Choice(content, "Scripts and actions", found.Scripts,
             "Scripts, and actions that open programs or other files, send data or play media. Links to pages and websites stay.", found.Scripts > 0);
 
-        var remove = new Button { Content = "Remove", IsDefault = true };
+        var remove = new Button { Content = "Remove" };
         void Update() => remove.IsEnabled = new[] { _details, _attachments, _comments, _scripts }.Any(c => c.IsChecked == true);
         foreach (CheckBox box in new[] { _details, _attachments, _comments, _scripts })
         {

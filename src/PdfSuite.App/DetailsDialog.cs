@@ -43,7 +43,7 @@ internal sealed class DetailsDialog : Window
         AutomationProperties.SetHelpText(_keywords, hint.Text);
         content.Children.Add(hint);
 
-        var update = new Button { Content = "Update Details", IsDefault = true };
+        var update = new Button { Content = "Update Details", IsDefault = true, Classes = { "accent" } };
         update.Click += (_, _) =>
         {
             DocumentDetails edited = new DocumentDetails(_title.Text ?? string.Empty, _author.Text ?? string.Empty, _subject.Text ?? string.Empty, _keywords.Text ?? string.Empty).Normalized();

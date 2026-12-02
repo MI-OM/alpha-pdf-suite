@@ -6,7 +6,9 @@ Q48), published as the pre-release "fiypdf 0.1.0 preview 1". Phase 2 is built: l
 "Use Windows setting", contrast themes, Mica and the font (Q49); the icons are added, and are put
 to use with the command bar in phase 3. Phase 3 is built: menus, tabs, the command bar with its
 tool sets, the panel rail and the floating find box (Q50), with the menus kept under Windows' own
-title bar, as section 7 allowed. Phases 4 and 5 follow.
+title bar, as section 7 allowed. Phase 4 is built: the start screen with drag and drop, icon tools
+in the panels, and accent main actions in dialogs (Q51); Attachments and Signatures as panels, the
+search results list and a two-column thumbnail grid are left for later. Phase 5 follows.
 
 The plan has three parts:
 

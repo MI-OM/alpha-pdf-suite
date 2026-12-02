@@ -91,7 +91,7 @@ internal sealed class SplitDialog : Window
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         content.Children.Add(_status);
 
-        _split = new Button { Content = "Split and Save…", IsDefault = true };
+        _split = new Button { Content = "Split and Save…", IsDefault = true, Classes = { "accent" } };
         _split.Click += async (_, _) => await SplitAsync();
         _cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         _cancel.Click += (_, _) =>

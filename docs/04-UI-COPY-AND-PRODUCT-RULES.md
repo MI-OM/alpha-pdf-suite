@@ -48,6 +48,8 @@ If no recent documents exist, hide the recent-documents action or show an empty-
 
 **As built (2026-12-01, for review):** one screen serves both, shown whenever no document is open: the heading "Start with a document", the body above, an "Open PDF…" button, a "Recent documents" list (each entry opens its document; "Documents you open will be listed here." when there are none), and the welcome screen's privacy promise as "Your documents stay on this device. No account is needed, and nothing is sent anywhere." "Learn the basics" waits for a user guide.
 
+**As built for fiypdf (2026-12-01, for review; decisions for review, Q51):** the mark beside the heading "Open a PDF to get started"; the button "Open PDF…" with "Ctrl+O"; "or drop a PDF anywhere in this window"; a card headed "Recent" with "Clear list" ("Forget every document in this list. The documents themselves are not touched."), and for each document its name, its folder, and a button "Remove report.pdf from the list" ("Remove from the list. The document itself is not touched."); messages "Removed report.pdf from the list." and "The recent documents list is cleared."; with none, "Documents you open will be listed here."; then "Your documents stay on this device. No account is needed, and nothing is sent anywhere. This list keeps only names and locations, never pictures of your documents."
+
 ## 3. Main navigation
 
 Suggested menu structure:

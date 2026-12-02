@@ -52,7 +52,7 @@ internal sealed class PasswordDialog : Window
         _error.UseBrush(TextBlock.ForegroundProperty, Appearance.Error);
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
 
-        _unlock = new Button { Content = "Unlock PDF", IsDefault = true };
+        _unlock = new Button { Content = "Unlock PDF", IsDefault = true, Classes = { "accent" } };
         _unlock.Click += async (_, _) => await UnlockAsync();
         _cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         _cancel.Click += (_, _) => Close(false);

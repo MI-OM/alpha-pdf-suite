@@ -58,16 +58,24 @@ internal sealed partial class MainWindow
     /// <summary>The Pages tab's own tools: they act on the selected pages, or else the page in view.</summary>
     private IReadOnlyList<Control> BuildPageTools() =>
     [
-        EditButton("Rotate Left", "Turn the selected pages a quarter turn to the left", () => RotateAsync(-1)),
-        EditButton("Rotate Right", "Turn the selected pages a quarter turn to the right", () => RotateAsync(1)),
-        EditButton("Delete", $"Delete the selected pages ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync),
-        EditButton("Move Up", "Move the selected pages one place earlier", () => MovePagesAsync(-1)),
-        EditButton("Move Down", "Move the selected pages one place later", () => MovePagesAsync(1)),
-        EditButton("Duplicate", "Add a copy of the selected pages after them", DuplicatePagesAsync),
-        EditButton("Insert Blank Page", "Add a blank page after the selected pages, the size of the last one", InsertBlankPageAsync),
-        EditButton("Insert…", "Insert the pages of another PDF after the selected pages", InsertPagesAsync),
-        EditButton("Extract…", "Save the selected pages as a new PDF; this document is not changed", ExtractPagesAsync),
+        PanelCommand("Rotate Left", FluentIcons.ArrowRotateCounterclockwise, "Turn the selected pages a quarter turn to the left", () => RotateAsync(-1)),
+        PanelCommand("Rotate Right", FluentIcons.ArrowRotateClockwise, "Turn the selected pages a quarter turn to the right", () => RotateAsync(1)),
+        PanelCommand("Move Up", FluentIcons.ArrowUp, "Move the selected pages one place earlier", () => MovePagesAsync(-1)),
+        PanelCommand("Move Down", FluentIcons.ArrowDown, "Move the selected pages one place later", () => MovePagesAsync(1)),
+        PanelCommand("Duplicate", FluentIcons.DocumentCopy, "Add a copy of the selected pages after them", DuplicatePagesAsync),
+        PanelCommand("Insert Blank Page", FluentIcons.Document, "Add a blank page after the selected pages, the size of the last one", InsertBlankPageAsync),
+        PanelCommand("Insert…", FluentIcons.DocumentAdd, "Insert the pages of another PDF after the selected pages", InsertPagesAsync),
+        PanelCommand("Extract…", FluentIcons.DocumentArrowRight, "Save the selected pages as a new PDF; this document is not changed", ExtractPagesAsync),
+        PanelCommand("Delete", FluentIcons.Delete, $"Delete the selected pages ({Shortcuts.Label("Z")} undoes it)", DeletePagesAsync),
     ];
+
+    // A panel's command: an icon with its name for screen readers and in its tooltip (Q51).
+    private Button PanelCommand(string label, string icon, string tip, Func<Task> action)
+    {
+        Button button = Command(label, icon, tip, action);
+        Ui.ShowLabel(button, false);
+        return button;
+    }
 
     /// <summary>Called when a document has been opened from a file: it is the saved version, with no history.</summary>
     private void StartEditing(byte[] data, string? path)

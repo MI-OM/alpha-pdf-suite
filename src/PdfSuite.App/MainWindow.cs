@@ -173,6 +173,19 @@ internal sealed partial class MainWindow : Window
         // The empty workspace covers the view while no document is open (copy rules §2).
         _emptyWorkspace = new EmptyWorkspace(PickAndOpenAsync);
         _emptyWorkspace.ShowRecent(_recent.Paths, OpenRecentAsync);
+        _emptyWorkspace.RemoveRequested += path =>
+        {
+            _recent.Remove(path);
+            FillRecentMenu();
+            ShowBriefly($"Removed {Path.GetFileName(path)} from the list.");
+        };
+        _emptyWorkspace.ClearRequested += () =>
+        {
+            _recent.Clear();
+            FillRecentMenu();
+            ShowBriefly("The recent documents list is cleared.");
+        };
+        InstallDrop();
         var workspace = new Grid();
         workspace.Children.Add(_view);
         workspace.Children.Add(_emptyWorkspace);

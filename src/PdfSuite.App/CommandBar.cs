@@ -32,7 +32,7 @@ internal static class Ui
     };
 
     /// <summary>Gives a button an icon and a label, the label shown or not by the command bar.</summary>
-    public static T WithIcon<T>(this T button, string label, string icon, string tip)
+    public static T WithIcon<T>(this T button, string label, string icon, string tip, double iconSize = 18)
         where T : Button
     {
         var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
@@ -41,7 +41,7 @@ internal static class Ui
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { Icon(icon), text },
+            Children = { Icon(icon, iconSize), text },
         };
         button.Classes.Add("command");
         AutomationProperties.SetName(button, label);

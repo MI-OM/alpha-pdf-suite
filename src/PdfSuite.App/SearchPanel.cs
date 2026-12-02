@@ -53,7 +53,7 @@ internal sealed class SearchPanel : Border
         _wholeWords = new CheckBox { Content = "Whole words", Margin = new Thickness(16, 0, 0, 0) };
         _wholeWords.IsCheckedChanged += (_, _) => OptionsChanged?.Invoke();
 
-        Button close = new Button().WithIcon("Close", FluentIcons.Dismiss, "Close find (Escape)");
+        Button close = new Button().WithIcon("Close", FluentIcons.Dismiss, "Close find (Escape)", iconSize: 14);
         Ui.ShowLabel(close, false);
         close.Click += (_, _) => CloseRequested?.Invoke();
 

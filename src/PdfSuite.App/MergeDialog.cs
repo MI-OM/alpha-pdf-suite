@@ -68,7 +68,7 @@ internal sealed class MergeDialog : Window
         _status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        _mergeButton = new Button { Content = "Merge and Save", IsDefault = true };
+        _mergeButton = new Button { Content = "Merge and Save", IsDefault = true, Classes = { "accent" } };
         _mergeButton.Click += async (_, _) => await MergeAndSaveAsync();
         _cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         _cancel.Click += (_, _) =>

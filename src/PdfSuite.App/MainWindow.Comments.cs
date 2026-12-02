@@ -29,15 +29,15 @@ internal sealed partial class MainWindow
     /// <summary>The Comments tab's own tools. They act on the comment selected in the list.</summary>
     private IReadOnlyList<Control> BuildCommentTools()
     {
-        _editCommentButton = new Button { Content = "Edit Comment…", IsEnabled = false };
+        _editCommentButton = new Button { IsEnabled = false }.WithIcon("Edit Comment…", FluentIcons.DocumentEdit, "Change the selected comment's text");
         Avalonia.Controls.ToolTip.SetTip(_editCommentButton, "Change the selected comment's text");
         _editCommentButton.Click += async (_, _) => await EditCommentAsync();
-        _deleteCommentButton = new Button { Content = "Delete", IsEnabled = false };
+        _deleteCommentButton = new Button { IsEnabled = false }.WithIcon("Delete", FluentIcons.Delete, "Delete the selected comment");
         Avalonia.Controls.ToolTip.SetTip(_deleteCommentButton, $"Delete the selected comment ({Shortcuts.Label("Z")} undoes it)");
         _deleteCommentButton.Click += async (_, _) => await DeleteCommentAsync();
 
         // A menu of the named colours; the comment is redrawn in the shade for its kind (Q22).
-        _colourCommentButton = new Button { Content = "Change Colour", IsEnabled = false };
+        _colourCommentButton = new Button { IsEnabled = false }.WithIcon("Change Colour", FluentIcons.Color, "Give the selected comment or drawing another colour");
         Avalonia.Controls.ToolTip.SetTip(_colourCommentButton, "Give the selected comment or drawing another colour");
         _colourCommentButton.Flyout = new MenuFlyout
         {
@@ -49,7 +49,7 @@ internal sealed partial class MainWindow
             }).ToList(),
         };
         // Moving without dragging: where the comment's corner goes, typed (Q38; WCAG 2.5.7).
-        _moveCommentButton = new Button { Content = "Move…", IsEnabled = false };
+        _moveCommentButton = new Button { IsEnabled = false }.WithIcon("Move…", FluentIcons.DocumentArrowRight, "Move the selected comment");
         Avalonia.Controls.ToolTip.SetTip(_moveCommentButton, "Move the selected comment to another place on its page. You can also drag it on the page");
         _moveCommentButton.Click += async (_, _) => await MoveCommentFromDialogAsync();
         _view.CommentPressed += comment =>

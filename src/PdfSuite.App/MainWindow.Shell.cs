@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Platform.Storage;
 using Avalonia.Media;
 using PdfSuite.Pdf.Abstractions;
 
@@ -17,6 +19,29 @@ internal sealed partial class MainWindow
     private readonly List<(ToggleButton Button, int Index)> _railButtons = [];
     private CommandBar? _commandBar;
     private TextBlock? _panelTitle;
+
+    /// <summary>
+    /// PDFs dropped anywhere on the window open, each in its own tab (docs/fiypdf-plan.md §3; Q51). Only
+    /// files on this device are taken; anything else dropped is ignored.
+    /// </summary>
+    private void InstallDrop()
+    {
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = LocalFiles(e).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        });
+        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            foreach (string path in LocalFiles(e))
+            {
+                await OpenFileAsync(path);
+            }
+        });
+    }
+
+    private static List<string> LocalFiles(DragEventArgs e) =>
+        e.DataTransfer.TryGetFiles() is { } items ? [.. items.Select(i => i.TryGetLocalPath()).OfType<string>()] : [];
 
     /// <summary>A command button with an icon; it needs an open document unless told otherwise.</summary>
     private Button Command(string label, string icon, string tip, Func<Task> action, bool needsDocument = true)
@@ -260,7 +285,7 @@ internal sealed partial class MainWindow
     {
         _panelTitle = new TextBlock { FontWeight = FontWeight.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(_panelTitle, 2);
-        Button close = new Button().WithIcon("Close panel", FluentIcons.Dismiss, "Close the panel");
+        Button close = new Button().WithIcon("Close panel", FluentIcons.Dismiss, "Close the panel", iconSize: 14);
         Ui.ShowLabel(close, false);
         close.Click += (_, _) =>
         {

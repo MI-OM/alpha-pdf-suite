@@ -43,7 +43,7 @@ internal sealed class MoveCommentDialog : Window
         _left = Field(content, $"From the left edge ({unit})", b.Left, page.Width - (b.Right - b.Left));
         _top = Field(content, $"From the top edge ({unit})", b.Top, page.Height - (b.Bottom - b.Top));
 
-        var move = new Button { Content = "Move", IsDefault = true };
+        var move = new Button { Content = "Move", IsDefault = true, Classes = { "accent" } };
         move.Click += (_, _) => Close(Distance());
         var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => Close(null);

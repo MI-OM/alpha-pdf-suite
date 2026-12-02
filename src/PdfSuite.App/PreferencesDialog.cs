@@ -106,7 +106,7 @@ internal sealed class PreferencesDialog : Window
             _zoom.SelectedIndex = (int)DefaultZoom.ActualSize;
             _theme.SelectedIndex = (int)AppTheme.System;
         };
-        var save = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
+        var save = new Button { Content = "Save", IsDefault = true, Margin = new Thickness(8, 0, 0, 0), Classes = { "accent" } };
         save.Click += (_, _) => SaveAndClose();
         var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => Close(false);

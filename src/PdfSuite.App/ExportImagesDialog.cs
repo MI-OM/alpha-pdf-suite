@@ -85,7 +85,7 @@ internal sealed class ExportImagesDialog : Window
         content.Children.Add(_preview);
         content.Children.Add(_status);
 
-        _export = new Button { Content = "Export…", IsDefault = true };
+        _export = new Button { Content = "Export…", IsDefault = true, Classes = { "accent" } };
         _export.Click += async (_, _) => await ExportAsync();
         var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) =>
