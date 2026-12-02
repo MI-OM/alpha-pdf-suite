@@ -15,6 +15,10 @@ To remove it, go to Settings › Apps › Installed apps › fiypdf › Uninstal
 
 `SHA256SUMS.txt` lists each file's SHA-256. In PowerShell: `Get-FileHash .\fiypdf-setup-0.1.0-x64.exe`, and compare.
 
+## What it looks like
+
+A Windows 11 design: light and dark themes, or as Windows is set (Edit › Preferences › Appearance), Windows contrast themes followed, and Mica behind the toolbars on Windows 11. Commands are grouped in tool sets (Home, Comment, Organize, Protect), with every command also in the menus; panels for pages, outline, comments, attachments and signatures open from the rail at the left; Find (Ctrl+F) floats over the page; F6 moves between the parts of the window. Drop a PDF anywhere on the window to open it.
+
 ## What it does
 
 Read and search PDFs; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps; rotate, insert, delete, extract, split and merge pages; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
