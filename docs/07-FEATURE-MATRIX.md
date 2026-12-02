@@ -41,7 +41,7 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 |---|---|---|---|
 | Open local PDF files | v1 | Prototyped | From the command line or the native Open dialog. Parsed only in the worker. Close Document (Ctrl+W) closes it and ends its worker; a document closed and reopened is unchanged, and its file is never written to |
 | Multiple documents and tabs | v1 | Prototyped | Each document opens in its own tab, with its own history, zoom and place; Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+W (Q30) |
-| Single-page, continuous, facing-page and presentation modes | v1 | Prototyped (continuous only) | — |
+| Single-page, continuous, facing-page and presentation modes | v1 | Partly prototyped | Continuous, with View, Page Layout: One Page, Two Pages, and Two Pages with Cover; spreads centred at a middle spine, fits fitting a whole spread, Next and Previous moving a row, "Pages 3–4 of 60" (Q40). Single-page (non-scrolling) and presentation modes are not started |
 | Zoom | v1 | Prototyped | Zoom out and in buttons, Ctrl + wheel, and Ctrl + plus or minus, from 10% to 1,600%. Performance measured at 25–800% (S1) |
 | Fit to width, fit to page, rotation | v1 | Prototyped (fit width, fit page and actual size; rotation not started) | Buttons, and Ctrl+2, Ctrl+0 and Ctrl+1. A fit is kept as the window is resized |
 | Page navigation | v1 | Prototyped | Previous and next buttons, a page number box (Ctrl+G; Enter goes to the page), PageDown and PageUp, Ctrl+Home and Ctrl+End, the scroll wheel |

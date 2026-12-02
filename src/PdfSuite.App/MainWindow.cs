@@ -849,6 +849,15 @@ internal sealed partial class MainWindow : Window
         UpdateStatus();
     }
 
+    // "Page 3 of 10", or with two pages side by side "Pages 2–3 of 10".
+    private string PagesInView(DocumentSession session)
+    {
+        IReadOnlyList<int> pages = _view.CurrentPages;
+        return pages.Count == 2
+            ? $"Pages {pages[0] + 1}–{pages[1] + 1} of {session.PageSizes.Count}"
+            : $"Page {_view.CurrentPage + 1} of {session.PageSizes.Count}";
+    }
+
     // The view reports a change for every tile that arrives; the status is worked out once for each
     // round of the dispatcher, not for each.
     private bool _statusQueued;
@@ -887,7 +896,7 @@ internal sealed partial class MainWindow : Window
         _announcement.Text = _message ?? alert ?? string.Empty;
         string status = session is null
             ? "No document open."
-            : $"{_documentName}{(HasUnsavedChanges ? " (edited, not saved)" : string.Empty)}   Page {_view.CurrentPage + 1} of {session.PageSizes.Count}   {_view.Zoom:P0}";
+            : $"{_documentName}{(HasUnsavedChanges ? " (edited, not saved)" : string.Empty)}   {PagesInView(session)}   {_view.Zoom:P0}";
         if (_status.Text != status)
         {
             _status.Text = status;

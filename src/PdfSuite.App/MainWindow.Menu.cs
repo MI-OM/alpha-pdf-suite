@@ -60,6 +60,7 @@ internal sealed partial class MainWindow
             Item("_Actual Size", Run(() => _view.SetZoom(1)), Shortcuts.Gesture(Key.D1), Open),
             Item("Fit _Width", Run(_view.FitWidth), Shortcuts.Gesture(Key.D2), Open),
             Item("Fit _Page", Run(_view.FitPage), Shortcuts.Gesture(Key.D0), Open),
+            PageLayoutMenu(Open),
             new Separator(),
             Item("_Go to Page…", Run(_navigation.FocusPageNumber), Shortcuts.Gesture(Key.G), Open),
             Item("_Sidebar", Run(ToggleSidebar)),
@@ -107,6 +108,41 @@ internal sealed partial class MainWindow
             Item("_About", ShowAboutAsync));
 
         return new Menu { ItemsSource = new[] { file, edit, view, document, annotate, help } };
+    }
+
+    // View, Page Layout (Q40): one page to a row, two, or two after a cover page; the one in use is checked.
+    private MenuItem PageLayoutMenu(Func<bool> enabled)
+    {
+        (string Header, PageArrangement Arrangement)[] choices =
+        [
+            ("_One Page", PageArrangement.OnePage),
+            ("_Two Pages", PageArrangement.TwoPages),
+            ("Two Pages with _Cover", PageArrangement.TwoPagesWithCover),
+        ];
+        var items = choices.Select(c => new MenuItem { Header = c.Header, ToggleType = MenuItemToggleType.Radio, GroupName = "PageLayout", IsChecked = _view.Arrangement == c.Arrangement }).ToList();
+        for (int i = 0; i < items.Count; i++)
+        {
+            PageArrangement arrangement = choices[i].Arrangement;
+            items[i].Click += (_, _) =>
+            {
+                _view.Arrangement = arrangement;
+                for (int j = 0; j < items.Count; j++)
+                {
+                    items[j].IsChecked = choices[j].Arrangement == arrangement;
+                }
+
+                ShowBriefly(arrangement switch
+                {
+                    PageArrangement.TwoPages => "Showing two pages side by side.",
+                    PageArrangement.TwoPagesWithCover => "Showing two pages side by side, the first page alone as a cover.",
+                    _ => "Showing one page at a time.",
+                });
+            };
+        }
+
+        var menu = new MenuItem { Header = "Page _Layout", ItemsSource = items };
+        _menuStates.Add((menu, enabled));
+        return menu;
     }
 
     // A submenu of the stamps, available when its condition holds.

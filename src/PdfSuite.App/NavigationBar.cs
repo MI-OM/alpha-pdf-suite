@@ -34,7 +34,7 @@ internal sealed class NavigationBar : DockPanel
         _page.AddHandler(KeyDownEvent, OnPageKeyDown, RoutingStrategies.Tunnel);
         _page.LostFocus += (_, _) => Update();
         _total = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 8, 0) };
-        _next = Button("Next", "Go to the next page", "Next page", () => GoTo(_view.CurrentPage + 1));
+        _next = Button("Next", "Go to the next page", "Next page", () => GoTo(LastInView() + 1));
 
         Button zoomOut = Button("−", "Zoom out", "Zoom out", () => _view.SetZoom(_view.Zoom * 0.8), 16);
         Button zoomIn = Button("+", "Zoom in", "Zoom in", () => _view.SetZoom(_view.Zoom * 1.25));
@@ -118,6 +118,9 @@ internal sealed class NavigationBar : DockPanel
         }
 
         _previous.IsEnabled = count > 0 && _view.CurrentPage > 0;
-        _next.IsEnabled = count > 0 && _view.CurrentPage < count - 1;
+        _next.IsEnabled = count > 0 && LastInView() < count - 1;
     }
+
+    // With two pages side by side, Next goes past both: to the first page of the next row.
+    private int LastInView() => _view.CurrentPages is { Count: > 0 } pages ? pages[^1] : _view.CurrentPage;
 }

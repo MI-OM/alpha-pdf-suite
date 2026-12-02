@@ -58,6 +58,8 @@ internal sealed partial class DocumentView : Control
     private readonly HashSet<TileKey> _failed = [];
     private DocumentSession? _session;
     private double[] _pageTops = [];
+    private double[] _pageLefts = [];
+    private PageArrangement _arrangement = PageArrangement.OnePage;
     private double _extentHeight;
     private double _extentWidth;
     private double _zoom = 1;
@@ -142,13 +144,58 @@ internal sealed partial class DocumentView : Control
     /// <summary>Raised when the reader asks to copy (Ctrl+C, or Cmd+C on macOS). The window decides, as copying depends on the document's permissions.</summary>
     public event Action? CopyRequested;
 
+    /// <summary>The page at the middle of the view; in two-page arrangements, the first of its row.</summary>
     public int CurrentPage
     {
         get
         {
             int index = Array.BinarySearch(_pageTops, _offset.Y + (Bounds.Height / 2));
-            return Math.Clamp(index >= 0 ? index : ~index - 1, 0, Math.Max(_pageTops.Length - 1, 0));
+            return RowStart(Math.Clamp(index >= 0 ? index : ~index - 1, 0, Math.Max(_pageTops.Length - 1, 0)));
         }
+    }
+
+    /// <summary>The pages of the row at the middle of the view: one, or two side by side.</summary>
+    public IReadOnlyList<int> CurrentPages => _pageTops.Length == 0 ? [] : PageLayout.RowOf(CurrentPage, _pageTops.Length, _arrangement);
+
+    /// <summary>
+    /// How pages are placed: one to a row, or two side by side, with or without a cover page alone
+    /// first (decisions for review, Q40). Changing it keeps the page in view, and a fit mode.
+    /// </summary>
+    public PageArrangement Arrangement
+    {
+        get => _arrangement;
+        set
+        {
+            if (value == _arrangement)
+            {
+                return;
+            }
+
+            int page = CurrentPage;
+            _arrangement = value;
+            RecomputePageLayout();
+            if (ZoomMode != ZoomMode.Custom)
+            {
+                ApplyFit(ZoomMode);
+            }
+            else
+            {
+                ScrollToPage(page);
+            }
+
+            InvalidateAndUpdate();
+        }
+    }
+
+    // Pages in one row share a top; this is the first page of the row a page is in.
+    private int RowStart(int page)
+    {
+        while (page > 0 && page < _pageTops.Length && _pageTops[page - 1] == _pageTops[page])
+        {
+            page--;
+        }
+
+        return page;
     }
 
     /// <summary>
@@ -223,10 +270,21 @@ internal sealed partial class DocumentView : Control
             return;
         }
 
+        // One page to a row fits the page in view; two to a row fits a whole spread, so every row
+        // keeps the same zoom.
         int page = CurrentPage;
         PageSize size = _session.PageSizes[page];
-        double byWidth = (Bounds.Width - (2 * PageGap)) / (size.Width * DipsPerPoint);
-        double byHeight = (Bounds.Height - (2 * PageGap)) / (size.Height * DipsPerPoint);
+        double width = size.Width, gaps = 2 * PageGap;
+        if (_arrangement != PageArrangement.OnePage)
+        {
+            PageLayout points = PageLayout.Arrange(_session.PageSizes, 1, 0, _arrangement);
+            width = points.Width;
+            gaps = PageLayout.Rows(_pageTops.Length, _arrangement).Any(r => r.Count == 2) ? 3 * PageGap : 2 * PageGap;
+        }
+
+        double height = PageLayout.RowOf(page, _pageTops.Length, _arrangement).Max(p => _session.PageSizes[p].Height);
+        double byWidth = (Bounds.Width - gaps) / (width * DipsPerPoint);
+        double byHeight = (Bounds.Height - (2 * PageGap)) / (height * DipsPerPoint);
         SetZoom(mode == ZoomMode.FitPage ? Math.Min(byWidth, byHeight) : byWidth);
         ZoomMode = mode;
 
@@ -313,8 +371,17 @@ internal sealed partial class DocumentView : Control
             return _offset.X;
         }
 
-        double width = _session!.PageSizes[page].Width * DipsPerPoint * _zoom;
-        double pageLeft = (_extentWidth - width) / 2;
+        // A row that fits is centred; else the page, if it fits; else the page's left edge.
+        IReadOnlyList<int> row = PageLayout.RowOf(page, _pageTops.Length, _arrangement);
+        double scale = DipsPerPoint * _zoom;
+        double rowLeft = row.Min(p => _pageLefts[p]), rowRight = row.Max(p => _pageLefts[p] + (_session!.PageSizes[p].Width * scale));
+        if (rowRight - rowLeft <= Bounds.Width)
+        {
+            return rowLeft - ((Bounds.Width - (rowRight - rowLeft)) / 2);
+        }
+
+        double width = _session!.PageSizes[page].Width * scale;
+        double pageLeft = _pageLefts[page];
         return width <= Bounds.Width ? pageLeft - ((Bounds.Width - width) / 2) : pageLeft - PageGap;
     }
 
@@ -339,7 +406,7 @@ internal sealed partial class DocumentView : Control
         double x = _offset.X;
         if (_extentWidth > Bounds.Width)
         {
-            double pageLeft = (_extentWidth - (_session.PageSizes[hit.Page].Width * scale)) / 2;
+            double pageLeft = _pageLefts[hit.Page];
             double left = pageLeft + (hit.Match.Bounds.Min(b => b.Left) * scale);
             double right = pageLeft + (hit.Match.Bounds.Max(b => b.Right) * scale);
             if (left < _offset.X + margin || right > _offset.X + Bounds.Width - margin)
@@ -1192,19 +1259,11 @@ internal sealed partial class DocumentView : Control
 
     private void RecomputePageLayout()
     {
-        IReadOnlyList<PageSize> sizes = _session?.PageSizes ?? [];
-        _pageTops = new double[sizes.Count];
-        double y = PageGap;
-        double widest = 0;
-        for (int i = 0; i < sizes.Count; i++)
-        {
-            _pageTops[i] = y;
-            y += (sizes[i].Height * DipsPerPoint * _zoom) + PageGap;
-            widest = Math.Max(widest, sizes[i].Width * DipsPerPoint * _zoom);
-        }
-
-        _extentHeight = y;
-        _extentWidth = widest + (2 * PageGap);
+        PageLayout layout = PageLayout.Arrange(_session?.PageSizes ?? [], DipsPerPoint * _zoom, PageGap, _arrangement);
+        _pageTops = layout.Tops;
+        _pageLefts = layout.Lefts;
+        _extentHeight = layout.Height;
+        _extentWidth = layout.Width;
     }
 
     private Rect PageRect(int page)
@@ -1212,9 +1271,10 @@ internal sealed partial class DocumentView : Control
         PageSize size = _session!.PageSizes[page];
         double width = size.Width * DipsPerPoint * _zoom;
         double height = size.Height * DipsPerPoint * _zoom;
+        // Everything is centred in a view wider than the pages; otherwise it scrolls.
         double x = _extentWidth <= Bounds.Width
-            ? (Bounds.Width - width) / 2
-            : ((_extentWidth - width) / 2) - _offset.X;
+            ? _pageLefts[page] + ((Bounds.Width - _extentWidth) / 2)
+            : _pageLefts[page] - _offset.X;
         return new Rect(x, _pageTops[page] - _offset.Y, width, height);
     }
 
@@ -1228,7 +1288,7 @@ internal sealed partial class DocumentView : Control
         }
 
         int index = Array.BinarySearch(_pageTops, top);
-        int first = Math.Max(0, index >= 0 ? index : ~index - 1);
+        int first = RowStart(Math.Max(0, index >= 0 ? index : ~index - 1));
         for (int page = first; page < _pageTops.Length && _pageTops[page] < bottom; page++)
         {
             yield return page;

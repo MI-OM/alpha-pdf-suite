@@ -405,6 +405,14 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 - We couldn't read “factur-x.xml” from the document. Nothing was saved.
 - We couldn't read this document's attachments.
 
+## 5l. Page layout (as built 2026-12-01, for review; decisions for review, Q40)
+
+**Menu:** View, Page Layout: One Page, Two Pages, Two Pages with Cover; the one in use is checked.
+
+**Messages:** "Showing one page at a time." / "Showing two pages side by side." / "Showing two pages side by side, the first page alone as a cover."
+
+**Status bar:** "Page 3 of 60", or with two pages side by side "Pages 3–4 of 60".
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected
