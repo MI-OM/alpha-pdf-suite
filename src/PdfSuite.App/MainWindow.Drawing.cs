@@ -50,6 +50,7 @@ internal sealed partial class MainWindow
         }
 
         _pendingSignature = signature;
+        _pendingPicture = null;
         await ChooseToolAsync(DrawTool.Stamp);
     }
 
@@ -147,6 +148,7 @@ internal sealed partial class MainWindow
 
         _stampKind = kind;
         _pendingSignature = null;
+        _pendingPicture = null;
         await ChooseToolAsync(DrawTool.Stamp);
     }
 
@@ -188,7 +190,7 @@ internal sealed partial class MainWindow
             DrawTool.Stamp => AnnotationKind.Stamp,
             _ => AnnotationKind.Drawing,
         };
-        AnnotationColor toolColour = tool != DrawTool.Stamp ? _commentColour.For(drawn) : _pendingSignature is not null ? AddSignature.Ink : Stamps.Color(_stampKind);
+        AnnotationColor toolColour = tool != DrawTool.Stamp ? _commentColour.For(drawn) : _pendingSignature is not null || _pendingPicture is not null ? AddSignature.Ink : Stamps.Color(_stampKind);
         _view.StartTool(tool, toolColour, DrawingLineWidth);
         ShowTool();
         ShowBriefly(tool switch
@@ -197,6 +199,7 @@ internal sealed partial class MainWindow
             DrawTool.Ellipse => "Drag on the page to draw an ellipse, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.TextBox => "Click where the text box goes, or drag to set its width. Enter places it at the top left of the page in view. Escape cancels.",
             DrawTool.Stamp when _pendingSignature is not null => "Click where your signature goes. Enter places it at the top left of the page in view. Escape cancels.",
+            DrawTool.Stamp when _pendingPicture is not null => "Click where the picture goes. Enter places it at the top left of the page in view. Escape cancels.",
             DrawTool.Stamp => $"Click where the {Stamps.Title(_stampKind)} stamp goes. Enter places it at the top left of the page in view. Escape cancels.",
             _ => "Draw on the page. Press Enter, or choose Freehand again, to add the drawing.",
         });
@@ -242,6 +245,17 @@ internal sealed partial class MainWindow
                 await ApplyAnnotationsAsync(
                     [new AddSignature(drawing.Page, drawing.Bounds.Left, drawing.Bounds.Top, AddSignature.DefaultWidth, signature.Strokes, signature.Text, _preferences.AuthorName, signature.Picture)],
                     $"Signed page {drawing.Page + 1}. Drag the signature to move it, or its handles to resize it; Delete removes it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
+                return;
+            }
+            else if (drawing.Kind == AnnotationKind.Stamp && _pendingPicture is PlacedPicture picture)
+            {
+                // At 150 pixels an inch, but no wider than six tenths of the page (Q78).
+                _pendingPicture = null;
+                _view.ChooseNewest(drawing.Page);
+                double width = Math.Max(AddPicture.MinWidth, Math.Min(picture.Width * 72.0 / 150, _view.Session!.PageSizes[drawing.Page].Width * 0.6));
+                await ApplyAnnotationsAsync(
+                    [new AddPicture(drawing.Page, drawing.Bounds.Left, drawing.Bounds.Top, width, picture, _preferences.AuthorName)],
+                    $"Added the picture on page {drawing.Page + 1}. Drag it to move it, or its handles to resize it; Delete removes it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
                 return;
             }
             else if (drawing.Kind == AnnotationKind.Stamp)

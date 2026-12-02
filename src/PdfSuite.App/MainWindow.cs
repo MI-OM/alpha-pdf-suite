@@ -120,6 +120,7 @@ internal sealed partial class MainWindow : Window
         _outline.RenameRequested += (bookmark, title) => _ = RenameBookmarkAsync(bookmark, title);
         _outline.DeleteRequested += (bookmark, item) => _ = DeleteBookmarkAsync(bookmark, item);
         _view.CopyRequested += () => _ = CopyAsync();
+        InstallEditing();
         _view.LineByLineChanged += on => ShowBriefly(on
             ? "Reading line by line: Down and Up arrows move from line to line. Press F7 again to scroll with them."
             : "The arrow keys scroll. Press F7 to read line by line.");

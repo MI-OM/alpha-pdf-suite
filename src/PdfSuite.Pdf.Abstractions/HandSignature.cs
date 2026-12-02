@@ -39,3 +39,17 @@ public sealed record PlacedPicture(int Width, int Height, byte[] Rgb, byte[] Alp
     public bool IsValid => Width is > 0 and <= MaxSide && Height is > 0 and <= MaxSide
         && Rgb.LongLength == (long)Width * Height * 3 && Alpha.LongLength == (long)Width * Height;
 }
+
+/// <summary>
+/// Places a picture on the page (decisions for review, Q78): a stamp showing it,
+/// <paramref name="Width"/> points wide with its top left at (<paramref name="X"/>, <paramref name="Y"/>)
+/// on the page as shown, keeping its proportions and kept on the page. It is moved, resized and
+/// deleted like a comment, and made part of the page by Flatten.
+/// </summary>
+public sealed record AddPicture(int PageIndex, double X, double Y, double Width, PlacedPicture Picture, string Author = "") : AnnotationEdit(PageIndex)
+{
+    public const double MinWidth = 8;
+
+    /// <summary>The comment the picture's stamp carries, which also names it in the Comments list.</summary>
+    public const string Comment = "Picture";
+}

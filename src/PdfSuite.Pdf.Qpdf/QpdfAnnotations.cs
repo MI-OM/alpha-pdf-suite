@@ -157,6 +157,9 @@ public static class QpdfAnnotations
                 case AddSignature signature:
                     Add(edit, page, Signature(edit, page, geometry(change.PageIndex), signature, fonts, date));
                     break;
+                case AddPicture picture:
+                    Add(edit, page, PictureStamp(edit, page, geometry(change.PageIndex), picture, date));
+                    break;
                 case AddRedactionMark mark:
                     Add(edit, page, RedactionMark(edit, page, geometry(change.PageIndex), mark, date));
                     break;
@@ -401,6 +404,35 @@ public static class QpdfAnnotations
         3 => [0, -1, 1, 0, 0, 0],
         _ => [1, 0, 0, 1, 0, 0],
     };
+
+    // A picture placed on the page (Q78): a stamp whose appearance is the picture, fitted to the page.
+    private static QpdfObject PictureStamp(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddPicture add, string date)
+    {
+        PlacedPicture picture = add.Picture;
+        if (!picture.IsValid || !double.IsFinite(add.X) || !double.IsFinite(add.Y) || !double.IsFinite(add.Width) || add.Width < AddPicture.MinWidth)
+        {
+            throw new ArgumentException("A picture needs a place on the page, a width, and pixels that hold together.", nameof(add));
+        }
+
+        PageSize shown = geometry.DisplaySize;
+        double width = Math.Min(add.Width, shown.Width), height = width * picture.Height / picture.Width;
+        if (height > shown.Height)
+        {
+            height = shown.Height;
+            width = height * picture.Width / picture.Height;
+        }
+
+        double x = Math.Clamp(add.X, 0, Math.Max(0, shown.Width - width)), y = Math.Clamp(add.Y, 0, Math.Max(0, shown.Height - height));
+        var bounds = geometry.ToPage(new PageRect(x, y, x + width, y + height));
+        QpdfObject annotation = Annotation(edit, page, "/Stamp", bounds, new AnnotationColor(0, 0, 0), AddPicture.Comment, add.Author, date);
+        edit.Set(annotation, "/Name", edit.NewName("/Image"));
+        QpdfObject pictures = edit.NewDictionary();
+        edit.Set(pictures, "/FiyPicture", PictureObject(edit, picture));
+        QpdfObject resources = edit.NewDictionary();
+        edit.Set(resources, "/XObject", pictures);
+        SetAppearance(edit, annotation, (0, 0, width, height), $"q {Number(width)} 0 0 {Number(height)} 0 0 cm /FiyPicture Do Q", resources, RotationMatrix(geometry));
+        return annotation;
+    }
 
     // An image XObject of RGB samples with a soft mask of its opacity; qpdf compresses both when it
     // writes the file (Q77).

@@ -690,6 +690,11 @@ internal sealed partial class DocumentView : Control
 
         // A press anywhere else on the page lets go of the chosen comment (Q69).
         ClearChoice();
+        if (ClickToEdit && e.ClickCount == 1)
+        {
+            _ = ClickLineAsync(page, at);
+            return;
+        }
 
         if (e.ClickCount == 2)
         {
@@ -1099,6 +1104,34 @@ internal sealed partial class DocumentView : Control
         }
     }
 
+    private bool _clickToEdit;
+
+    /// <summary>While on, a click on a line of text raises <see cref="LineClicked"/> instead of selecting (Edit tool set, Q78).</summary>
+    public bool ClickToEdit
+    {
+        get => _clickToEdit;
+        set
+        {
+            _clickToEdit = value;
+            Cursor = value ? TextCursor : Cursor.Default;
+        }
+    }
+
+    private static readonly Cursor TextCursor = new(StandardCursorType.Ibeam);
+
+    /// <summary>Raised on a click while <see cref="ClickToEdit"/> is on: the page, and the line clicked, or null if no text is there.</summary>
+    public event Action<int, TextLine?>? LineClicked;
+
+    /// <summary>Raised when Escape turns <see cref="ClickToEdit"/> off.</summary>
+    public event Action? ClickToEditEnded;
+
+    private async Task ClickLineAsync(int page, Point at)
+    {
+        IReadOnlyList<TextLine> lines = await GetTextLinesAsync(page) ?? [];
+        TextLine? line = lines.FirstOrDefault(l => l.Text.Trim().Length > 0 && l.Left - 2 <= at.X && at.X <= l.Right + 2 && l.Top - 2 <= at.Y && at.Y <= l.Bottom + 2);
+        LineClicked?.Invoke(page, line);
+    }
+
     /// <summary>
     /// The wheel, over the document or its scroll bars: it scrolls through the pages; with Shift,
     /// sideways; with Ctrl (Cmd on macOS), it zooms.
@@ -1201,6 +1234,10 @@ internal sealed partial class DocumentView : Control
             case Key.Escape when CancelCommentDrag(): break;
             case Key.Escape when HasSelection: ClearSelection(); break;
             case Key.Escape when ClearChoice(): break;
+            case Key.Escape when ClickToEdit:
+                ClickToEdit = false;
+                ClickToEditEnded?.Invoke();
+                break;
 
             // Delete or Backspace removes the comment, signature or stamp chosen on the page (Q69).
             case Key.Delete or Key.Back when e.KeyModifiers == KeyModifiers.None && _commentDrag is null && _commentResize is null && _chosen is PageAnnotation chosen:

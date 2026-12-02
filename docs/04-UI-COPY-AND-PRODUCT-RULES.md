@@ -616,6 +616,12 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Window "Sign":** "Draw or type your signature, or use a picture of it, then click where it goes on the page. This adds a picture of your signature; it is not a digital signature." Ways: Draw, Type, Image. Image: Choose Image… ("A photo or scan of your signature on white paper, or a PNG that is see-through around it"; picker titled "Choose a picture of your signature"), the picture as it will be placed (named "Your signature, as it will be placed"), "Make the white paper see-through" ("For a photo or scan: the paper around your signature is not placed on the page"), and a status: "Choose a photo or scan of your signature." / "Your signature, with the paper around it made see-through." / "Your signature, as the picture shows it." / "Your remembered signature." / "We couldn't read that picture. Choose a PNG, JPEG, BMP, GIF, WebP or TIFF file."
 
+## 5z7. The Edit tool set (as built 2026-12-02, for review; decisions for review, Q78)
+
+**Where:** the command bar's Edit tool set, after Home: Edit Text (a toggle: "Click a line of text to change it, in the document's own font (Escape stops)"), Add Text ("Click where new text goes, or drag to set its width"), Add Image… ("Place a picture on the page; then move it, resize it or delete it"; picker titled "Add an image to the page"), Recognize Text… ("Make the words in scanned pages editable as found text: searchable and copyable (OCR)").
+
+**Messages:** "Click a line of text to edit it. Escape, or another tool set, stops editing." / "Stopped editing text." / "There is no text there. Click a line of text to edit it." / "The words on this page are part of a picture, so they can't be edited as text. Recognize Text makes them searchable and copyable; to change them, edit the original document." / "Click where the picture goes. Enter places it at the top left of the page in view. Escape cancels." / "Added the picture on page 2. Drag it to move it, or its handles to resize it; Delete removes it. Ctrl+Z undoes it." / "Deleted the picture on page 2. Ctrl+Z undoes it." / "We couldn't read the image “logo.png”. It may be damaged, too large, or of a kind fiypdf does not read."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

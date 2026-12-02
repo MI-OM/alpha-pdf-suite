@@ -228,8 +228,8 @@ internal sealed partial class MainWindow
     private Task DeleteAnnotationAsync(PageAnnotation chosen)
     {
         // A signature placed with Sign is a stamp whose comment says it is a signature.
-        string what = chosen.Kind == AnnotationKind.Stamp && chosen.Contents.StartsWith("Signature", StringComparison.Ordinal)
-            ? "signature"
+        string what = chosen.Kind == AnnotationKind.Stamp && chosen.Contents.StartsWith("Signature", StringComparison.Ordinal) ? "signature"
+            : chosen.Kind == AnnotationKind.Stamp && chosen.Contents == AddPicture.Comment ? "picture"
             : CommentsPanel.KindName(chosen.Kind).ToLowerInvariant();
         return ApplyAnnotationsAsync([new RemoveAnnotation(chosen.PageIndex, chosen.Index)],
             $"Deleted the {what} on page {chosen.PageIndex + 1}. {Shortcuts.Label("Z")} undoes it.");

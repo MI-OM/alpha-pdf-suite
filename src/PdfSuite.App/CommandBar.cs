@@ -15,6 +15,7 @@ namespace PdfSuite.App;
 internal enum ToolSet
 {
     Home,
+    Edit,
     Comment,
     Organize,
     Protect,
@@ -305,6 +306,7 @@ internal sealed class CommandBar : Border
     private static readonly (ToolSet Set, string Name)[] Sets =
     [
         (ToolSet.Home, "Home"),
+        (ToolSet.Edit, "Edit"),
         (ToolSet.Comment, "Comment"),
         (ToolSet.Organize, "Organize"),
         (ToolSet.Protect, "Protect"),

@@ -106,6 +106,12 @@ internal sealed partial class MainWindow
             return;
         }
 
+        await EditTextAtAsync(session, page, text, first);
+    }
+
+    // Edits a piece of text on one line, found on its page by its first character (Q61, Q78).
+    private async Task EditTextAtAsync(DocumentSession session, int page, string text, PageRect first)
+    {
         IReadOnlyList<TextMatch> matches;
         try
         {

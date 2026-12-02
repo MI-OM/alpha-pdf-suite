@@ -40,6 +40,41 @@ public sealed class PictureSignatureTests
         Assert.Equal(72, stamp.Bounds.Bottom - stamp.Bounds.Top, 1);
     }
 
+    // Add Image (Q78): a picture placed as a stamp draws, and Flatten makes it part of the page.
+    [Fact]
+    public async Task APlacedPicture_Draws_AndFlattenMakesItPartOfThePage()
+    {
+        const int width = 120, height = 60;
+        byte[] rgb = new byte[width * height * 3], alpha = new byte[width * height];
+        Array.Fill(alpha, (byte)255);
+        for (int i = 0; i < width * height; i++)
+        {
+            (rgb[i * 3], rgb[(i * 3) + 1], rgb[(i * 3) + 2]) = ((byte)200, (byte)30, (byte)30);
+        }
+
+        using DocumentSession session = await DocumentSession.OpenAsync(StartWorker, Fixtures.SimpleText(), null, Ct);
+        byte[] placed = await session.EditAnnotationsAsync([new AddPicture(0, 400, 600, 120, new PlacedPicture(width, height, rgb, alpha), "Tester")], Ct);
+
+        using (var document = (PdfiumDocument)new PdfiumEngine().Open(placed))
+        {
+            byte[] red = Pixel(document, 460, 630);
+            Assert.True(red[2] > 150 && red[1] < 80, $"The picture should be red, not {red[2]},{red[1]},{red[0]}.");
+        }
+
+        using DocumentSession withPicture = await DocumentSession.OpenAsync(StartWorker, placed, null, Ct);
+        PageAnnotation stamp = Assert.Single(await withPicture.GetAnnotationPlacesAsync(Ct), a => a.Kind == AnnotationKind.Stamp);
+        Assert.Equal(AddPicture.Comment, stamp.Contents);
+        Assert.Equal(new PageRect(400, 600, 520, 660), new PageRect(Math.Round(stamp.Bounds.Left), Math.Round(stamp.Bounds.Top), Math.Round(stamp.Bounds.Right), Math.Round(stamp.Bounds.Bottom)));
+
+        (byte[] flat, int flattened, _) = await withPicture.FlattenCommentsAsync(Ct);
+        Assert.Equal(1, flattened);
+        using var flattenedDocument = (PdfiumDocument)new PdfiumEngine().Open(flat);
+        byte[] stillRed = Pixel(flattenedDocument, 460, 630);
+        Assert.True(stillRed[2] > 150 && stillRed[1] < 80, "The flattened picture should still be drawn.");
+        using DocumentSession after = await DocumentSession.OpenAsync(StartWorker, flat, null, Ct);
+        Assert.Empty(await after.GetAnnotationPlacesAsync(Ct));
+    }
+
     private static byte[] Pixel(PdfiumDocument document, double x, double y)
     {
         byte[] bgra = new byte[4];

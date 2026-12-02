@@ -170,6 +170,14 @@ internal sealed partial class MainWindow
                 Command("Compare…", FluentIcons.History, "Compare this document with an older version and see what changed", CompareAsync),
                 Command("Recognize Text…", FluentIcons.Textbox, "Find the words in scanned pages, so they can be searched and copied (OCR)", RecognizeTextAsync),
             ],
+            [ToolSet.Edit] =
+            [
+                _editTextButton,
+                Command("Add Text", FluentIcons.Textbox, "Click where new text goes, or drag to set its width", () => ChooseToolAsync(DrawTool.TextBox)),
+                Command("Add Image…", FluentIcons.ImageArrowForward, "Place a picture on the page; then move it, resize it or delete it", AddImageAsync),
+                Ui.Separator(),
+                Command("Recognize Text…", FluentIcons.Search, "Make the words in scanned pages editable as found text: searchable and copyable (OCR)", RecognizeTextAsync),
+            ],
             [ToolSet.Comment] =
             [
                 Command("Highlight", FluentIcons.Highlight, "Highlight the selected text, or the line being read", () => MarkUpAsync(AnnotationKind.Highlight)),
@@ -238,6 +246,7 @@ internal sealed partial class MainWindow
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { find, Ui.Separator(), _navigation, Ui.Separator(), layout, fullScreen } };
 
         _commandBar = new CommandBar(sets, right);
+        _commandBar.SetChanged += set => SetEditing(set == ToolSet.Edit);
         _commandBar.Collapse([.. _navigation.Collapsible, layout]);
         UpdateEditButtons();
         return _commandBar;

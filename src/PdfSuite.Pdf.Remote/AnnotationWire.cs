@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13, AddPictureTag = 14;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -28,6 +28,7 @@ public static class AnnotationWire
         AddSignature g => 24 + PayloadWriter.SizeOf(g.Text) + PayloadWriter.SizeOf(g.Author) + 4 + g.Strokes.Sum(s => 4 + (16 * s.Count))
             + 4 + (g.Picture is PlacedPicture p ? 8 + p.Rgb.Length + p.Alpha.Length : 0),
         AddRedactionMark r => 32 + PayloadWriter.SizeOf(r.Author),
+        AddPicture p => 24 + PayloadWriter.SizeOf(p.Author) + 8 + p.Picture.Rgb.Length + p.Picture.Alpha.Length,
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
 
@@ -144,6 +145,18 @@ public static class AnnotationWire
                         writer.WriteBytes(picture.Alpha);
                     }
 
+                    break;
+                case AddPicture placed:
+                    writer.WriteInt32(AddPictureTag);
+                    writer.WriteInt32(placed.PageIndex);
+                    writer.WriteDouble(placed.X);
+                    writer.WriteDouble(placed.Y);
+                    writer.WriteDouble(placed.Width);
+                    writer.WriteString(placed.Author);
+                    writer.WriteInt32(placed.Picture.Width);
+                    writer.WriteInt32(placed.Picture.Height);
+                    writer.WriteBytes(placed.Picture.Rgb);
+                    writer.WriteBytes(placed.Picture.Alpha);
                     break;
                 case AddRedactionMark mark:
                     writer.WriteInt32(AddRedactionMarkTag);
@@ -295,6 +308,11 @@ public static class AnnotationWire
 
                     edits.Add(new AddSignature(page, signX, signY, signWidth, signStrokes, signText, signAuthor, signPicture));
                     break;
+                case AddPictureTag:
+                    double placedX = reader.ReadDouble(), placedY = reader.ReadDouble(), placedWidth = reader.ReadDouble();
+                    string placedAuthor = reader.ReadString() ?? string.Empty;
+                    edits.Add(new AddPicture(page, placedX, placedY, placedWidth, ReadPicture(ref reader), placedAuthor));
+                    break;
                 case AddRedactionMarkTag:
                     PageRect marked = ReadRect(ref reader);
                     edits.Add(new AddRedactionMark(page, marked, reader.ReadString() ?? string.Empty));
@@ -429,6 +447,19 @@ public static class AnnotationWire
         }
 
         return strokes;
+    }
+
+    private static PlacedPicture ReadPicture(ref PayloadReader reader)
+    {
+        int width = reader.ReadInt32(), height = reader.ReadInt32();
+        if (width is <= 0 or > PlacedPicture.MaxSide || height is <= 0 or > PlacedPicture.MaxSide)
+        {
+            throw new InvalidDataException("A picture is too large.");
+        }
+
+        int pixels = width * height;
+        byte[] rgb = reader.ReadBytes(pixels * 3).ToArray();
+        return new PlacedPicture(width, height, rgb, reader.ReadBytes(pixels).ToArray());
     }
 
     private static PageRect ReadRect(ref PayloadReader reader) => new(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
