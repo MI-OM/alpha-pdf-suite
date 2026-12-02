@@ -89,6 +89,10 @@ internal static unsafe partial class QpdfNative
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial uint qpdf_oh_new_unicode_string(nint qpdf, string utf8);
 
+    // Makes a string of any bytes, zeros included.
+    [LibraryImport(Library)]
+    internal static partial uint qpdf_oh_new_binary_string(nint qpdf, byte* bytes, nuint length);
+
     // Returns UTF-8 owned by qpdf, valid until the next call on this handle.
     [LibraryImport(Library)]
     internal static partial nint qpdf_oh_get_utf8_value(nint qpdf, uint handle);

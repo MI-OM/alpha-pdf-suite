@@ -16,6 +16,7 @@ internal sealed class ActiveContentNotice : Border
 {
     private readonly TextBlock _summary;
     private readonly Button _attachments;
+    private readonly Button _signatures;
     private ActiveContent? _content;
 
     public ActiveContentNotice()
@@ -38,6 +39,8 @@ internal sealed class ActiveContentNotice : Border
         };
         _attachments = new Button { Content = "Attachments…", Margin = new Thickness(8, 0, 0, 0) };
         _attachments.Click += (_, _) => AttachmentsRequested?.Invoke();
+        _signatures = new Button { Content = "Signatures…", Margin = new Thickness(8, 0, 0, 0) };
+        _signatures.Click += (_, _) => SignaturesRequested?.Invoke();
         var dismiss = new Button { Content = "Dismiss", Margin = new Thickness(8, 0, 0, 0) };
         AutomationProperties.SetName(dismiss, "Dismiss this notice");
         dismiss.Click += (_, _) =>
@@ -49,6 +52,7 @@ internal sealed class ActiveContentNotice : Border
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(details);
         buttons.Children.Add(_attachments);
+        buttons.Children.Add(_signatures);
         buttons.Children.Add(dismiss);
         var row = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Right);
@@ -63,13 +67,27 @@ internal sealed class ActiveContentNotice : Border
     /// <summary>Raised to list the document's attached files, so one can be saved (Q37).</summary>
     public event Action? AttachmentsRequested;
 
-    /// <summary>Shows what was found, or hides the bar when there is nothing, or it was dismissed.</summary>
-    public void Show(ActiveContent? content, bool dismissed)
+    /// <summary>Raised to show the document's signatures (Q42).</summary>
+    public event Action? SignaturesRequested;
+
+    /// <summary>
+    /// Shows what was found and whether the document is signed, or hides the bar when there is nothing
+    /// to say, or it was dismissed.
+    /// </summary>
+    public void Show(ActiveContent? content, bool dismissed, int signatures)
     {
         _content = content;
-        bool show = content is { Any: true } && !dismissed;
-        _summary.Text = show ? SummaryOf(content!) : string.Empty;
+        bool active = content is { Any: true };
+        bool show = (active || signatures > 0) && !dismissed;
+        string signed = signatures switch
+        {
+            0 => string.Empty,
+            1 => "This document is signed; Signatures… shows whether it has changed since.",
+            _ => $"This document has {signatures} signatures; Signatures… shows whether it has changed since.",
+        };
+        _summary.Text = !show ? string.Empty : string.Join(" ", new[] { active ? SummaryOf(content!) : string.Empty, signed }.Where(t => t.Length > 0));
         _attachments.IsVisible = content is { AttachedFiles: > 0 };
+        _signatures.IsVisible = signatures > 0;
         IsVisible = show;
     }
 

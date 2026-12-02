@@ -348,6 +348,11 @@ internal sealed partial class MainWindow
     private async Task EditAsync(IReadOnlyList<PageSpec> pages, IReadOnlyList<int> selectAfter, string done, IReadOnlyList<PageSource>? others = null)
     {
         await FinishDrawingAsync();
+        if (!await ConfirmChangeToSignedAsync())
+        {
+            return;
+        }
+
         await _versionGate.WaitAsync();
         try
         {
@@ -407,6 +412,11 @@ internal sealed partial class MainWindow
         if (finishDrawing)
         {
             await FinishDrawingAsync();
+        }
+
+        if (!await ConfirmChangeToSignedAsync())
+        {
+            return;
         }
 
         await _versionGate.WaitAsync();

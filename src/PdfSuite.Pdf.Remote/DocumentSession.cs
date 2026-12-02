@@ -190,6 +190,13 @@ public sealed class DocumentSession : IDisposable
         return await client.FlattenCommentsAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document's signatures, their integrity checked (decisions for review, Q42).</summary>
+    public async Task<IReadOnlyList<DocumentSignature>> GetSignaturesAsync(CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.GetSignaturesAsync(documentId, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document's attached files (decisions for review, Q37).</summary>
     public async Task<IReadOnlyList<AttachedFile>> GetAttachmentsAsync(CancellationToken cancellationToken = default)
     {

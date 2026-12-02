@@ -211,6 +211,15 @@ public sealed unsafe class QpdfEdit : IDisposable
     /// <summary>A PDF text string (PDFDocEncoding where possible, otherwise UTF-16BE).</summary>
     public QpdfObject NewText(string text) => Checked(QpdfNative.qpdf_oh_new_unicode_string(Handle, text));
 
+    /// <summary>A string of bytes, which need not be text.</summary>
+    public QpdfObject NewBinaryString(ReadOnlySpan<byte> bytes)
+    {
+        fixed (byte* b = bytes)
+        {
+            return Checked(QpdfNative.qpdf_oh_new_binary_string(Handle, b, (nuint)bytes.Length));
+        }
+    }
+
     public QpdfObject NewInteger(long value) => Checked(QpdfNative.qpdf_oh_new_integer(Handle, value));
 
     /// <summary>A real number written with at most <paramref name="decimals"/> decimal places.</summary>

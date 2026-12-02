@@ -415,6 +415,21 @@ Do not promise OCR will always recognize every word correctly. Show the search l
 
 **Full screen (decisions for review, Q41):** View, Full Screen (F11). Panel at the top: "Full screen. Press Esc to leave; arrow keys go from page to page." with a Leave Full Screen button. On leaving: "Left full screen at page 12." Keyboard Shortcuts lists "Full screen; again, or Escape, to leave" (F11) and "In full screen: next or previous page" (Right or Left arrow, Space, Page Down or Page Up).
 
+## 5m. Signatures (as built 2026-12-01, for review; decisions for review, Q42)
+
+**Notice bar:** "This document is signed; Signatures… shows whether it has changed since." (or "This document has 2 signatures; …"), with a Signatures… button.
+
+**Dialog, heading "Signatures":** first "Signatures are checked only for changes. Whether to trust who signed is not checked here: certificates are not checked against trusted authorities, and revocation and timestamps are not checked." (or "This document has no signatures."); then each signature: "Signed by Test Signer." (or "Signature 2, by a signer it does not name."), "Signed Tuesday, 1 December 2026 12:00.", "Reason: Approved.", its state, "Certificate issued by Example CA, valid from 1/12/2026 to 31/12/2027.", and "It has a timestamp, which is not checked." when so.
+
+**States:**
+- Intact: the document has not changed since it was signed.
+- Intact, but the document was changed after this signature.
+- Broken: the signed part of the document has changed since it was signed.
+- Broken: the signature does not match the document and its certificate.
+- Not checked: its format (adbe.x509.rsa_sha1) is not one this app checks. (or: its byte range is not valid; its signature data could not be read; it does not include the signer's certificate; it uses a digest algorithm, or a signature algorithm, this app does not check)
+
+**Before the first change to a signed document,** heading "Change a signed document?": "This document has a signature. Any change makes a new version in which it no longer matches, so apps will show it as broken. The file you opened is not changed." Buttons Change It and Cancel, Cancel the default. Asked once for each open document.
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

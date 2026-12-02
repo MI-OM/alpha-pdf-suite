@@ -132,6 +132,7 @@ internal sealed partial class MainWindow : Window
         _tabsBar.Chosen += tab => _ = ShowTabAsync(tab);
         _tabsBar.CloseRequested += tab => _ = CloseTabAsync(tab);
         _notice.AttachmentsRequested += () => _ = ShowAttachmentsAsync();
+        _notice.SignaturesRequested += () => _ = ShowSignaturesAsync();
         _notice.Dismissed += () =>
         {
             if (_activeTab is DocumentTab shown)
@@ -499,7 +500,7 @@ internal sealed partial class MainWindow : Window
         ClearSearch();
         _searchPanel.Status = string.Empty;
         _view.SetDocument(null);
-        _notice.Show(null, dismissed: false);
+        _notice.Show(null, dismissed: false, signatures: 0);
         _outline.Show(null);
         _pages.Show(null);
         _ = LoadCommentsAsync(null);

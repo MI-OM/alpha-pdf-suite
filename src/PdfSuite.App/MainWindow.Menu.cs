@@ -82,6 +82,7 @@ internal sealed partial class MainWindow
             Item("_Merge PDFs…", MergeFilesAsync),
             Item("Edit _Details…", EditDetailsFromMenuAsync, null, Open),
             Item("Attac_hments…", ShowAttachmentsAsync, null, Open),
+            Item("Si_gnatures…", ShowSignaturesAsync, null, Open),
             Item("Document _Properties", ShowPropertiesAsync, Shortcuts.Gesture(Key.D), Open));
 
         MenuItem annotate = Top("_Annotate",

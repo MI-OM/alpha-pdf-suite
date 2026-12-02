@@ -64,6 +64,9 @@ public interface IPdfDocument : IDisposable
     /// with what each does. Reading them follows nothing.
     /// </summary>
     IReadOnlyList<PageLink> GetLinks(int pageIndex);
+
+    /// <summary>The document's signatures as it holds them, at most <see cref="DocumentSignature.MaxListed"/>; checked with <see cref="PdfSignatures.Check"/>.</summary>
+    IReadOnlyList<RawSignature> GetSignatures();
 }
 
 /// <summary>Page width and height in PDF points (1/72 inch), as reported by the engine.</summary>

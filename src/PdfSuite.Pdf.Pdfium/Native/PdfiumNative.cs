@@ -65,6 +65,30 @@ internal static unsafe partial class PdfiumNative
     internal const uint PDFACTION_GOTO = 1;
     internal const uint PDFACTION_URI = 3;
 
+    // fpdf_signature.h: a document's signatures. Lengths are in bytes and include any terminator.
+    [LibraryImport(Library)]
+    internal static partial int FPDF_GetSignatureCount(nint document);
+
+    [LibraryImport(Library)]
+    internal static partial nint FPDF_GetSignatureObject(nint document, int index);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFSignatureObj_GetContents(nint signature, byte* buffer, CULong length);
+
+    // The byte range's numbers, as ints; the return is how many there are.
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFSignatureObj_GetByteRange(nint signature, int* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFSignatureObj_GetSubFilter(nint signature, byte* buffer, CULong length);
+
+    // UTF-16LE with a terminator.
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFSignatureObj_GetReason(nint signature, byte* buffer, CULong length);
+
+    [LibraryImport(Library)]
+    internal static partial CULong FPDFSignatureObj_GetTime(nint signature, byte* buffer, CULong length);
+
     // fpdf_doc.h: link annotations. A URI is 7-bit ASCII with a terminator; the length includes it.
     [LibraryImport(Library)]
     internal static partial int FPDFLink_Enumerate(nint page, int* startPos, nint* linkAnnot);

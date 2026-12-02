@@ -127,6 +127,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.FlattenComments:
                     FlattenComments(request);
                     break;
+                case MessageKind.GetSignatures:
+                    GetSignatures(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -563,6 +566,25 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         }
 
         MessageIO.Write(output, MessageKind.Attachments, request.RequestId, payload);
+    }
+
+    // Payload: [docId]. Response: Signatures (SignatureWire): each signature checked here, where the
+    // untrusted CMS data is parsed, against the document's bytes.
+    private void GetSignatures(in Message request)
+    {
+        int id = new PayloadReader(request.Payload).ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        IReadOnlyList<RawSignature> raw = document.GetSignatures();
+        var checkedSignatures = new List<DocumentSignature>(raw.Count);
+        for (int i = 0; i < raw.Count; i++)
+        {
+            checkedSignatures.Add(PdfSignatures.Check(i, raw[i], document.Data));
+        }
+
+        byte[] payload = new byte[SignatureWire.SizeOf(checkedSignatures)];
+        var writer = new PayloadWriter(payload);
+        SignatureWire.Write(ref writer, checkedSignatures);
+        MessageIO.Write(output, MessageKind.Signatures, request.RequestId, payload);
     }
 
     // Payload: [docId]. Response: Flattened, [int32 flattened][int32 left as they were] then the new

@@ -85,6 +85,7 @@ internal sealed partial class MainWindow
         try
         {
             found = await session.GetActiveContentAsync();
+            tab.Signatures ??= await session.GetSignaturesAsync();
         }
         catch (Exception ex) when (ex is WorkerException or WorkerExitedException or InvalidDataException or OperationCanceledException)
         {
@@ -99,7 +100,7 @@ internal sealed partial class MainWindow
 
         if (tab == _activeTab)
         {
-            _notice.Show(tab.Content, tab.NoticeDismissed);
+            _notice.Show(tab.Content, tab.NoticeDismissed, tab.Signatures?.Count ?? 0);
         }
     }
 
@@ -140,7 +141,7 @@ internal sealed partial class MainWindow
         _documentSize = tab.Size;
         _currentData = tab.CurrentData;
         _savedData = tab.SavedData;
-        _notice.Show(tab.Content, tab.NoticeDismissed);
+        _notice.Show(tab.Content, tab.NoticeDismissed, tab.Signatures?.Count ?? 0);
         _undo.Clear();
         _undo.AddRange(tab.Undo);
         _redo.Clear();

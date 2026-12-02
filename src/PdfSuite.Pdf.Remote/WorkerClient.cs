@@ -876,6 +876,18 @@ public sealed class WorkerClient : IDisposable
         return AnnotationWire.ReadAnnotations(ref reader, pageCount);
     }
 
+    /// <summary>The document's signatures, checked in the worker; see <see cref="PdfSignatures.Check"/>.</summary>
+    public async Task<IReadOnlyList<DocumentSignature>> GetSignaturesAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[4];
+        new PayloadWriter(header).WriteInt32(documentId);
+        using Message response = await RequestAsync(MessageKind.GetSignatures, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+        ThrowIfError(response);
+        Expect(response, MessageKind.Signatures);
+        var reader = new PayloadReader(response.Payload);
+        return SignatureWire.Read(ref reader);
+    }
+
     /// <summary>Makes the document's comments part of its pages; see <c>QpdfFlatten.FlattenComments</c>.</summary>
     /// <exception cref="DocumentChangeNotAllowedException">The document's permissions forbid it.</exception>
     public async Task<(byte[] Pdf, int Flattened, int Left)> FlattenCommentsAsync(int documentId, TimeSpan timeout, CancellationToken cancellationToken = default)

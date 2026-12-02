@@ -123,16 +123,16 @@ A platform is declared supported only when PRD §6's conditions are met: a clean
 | Warn about embedded files, suspicious links, active content | v1 | Prototyped | On opening, qpdf looks through the document's structure in the worker; a bar says what it holds that never runs or opens here (scripts, attached files, actions opening other files or programs, forms that send data, XFA forms, media), with Details… and Dismiss (Q36). Links are confirmed one by one when followed (Q35) |
 | Never execute embedded files, scripts or links automatically | v1 | Prototyped (by design) | The PDFium build has no JavaScript engine. Links are followed only when the reader clicks or activates one: to a page here, or to a web or email address after confirming. Links to files, programs and scripts are never followed (Q35). Attachments are not opened at all |
 | Confirm before opening external links | v1 | Prototyped | "Open this link?" names the website or recipient on its own and shows the full address in ASCII; Cancel is the default. Only http, https and mailto, without a user name before the website (Q35) |
-| Warn when an edit will invalidate a signature | v1 | Not started | — |
+| Warn when an edit will invalidate a signature | v1 | Prototyped | "Change a signed document?" before the first change to a signed document, Cancel the default (Q42) |
 
 ## 4.8 Digital signatures
 
 | Capability | Release | Status | Notes |
 |---|---|---|---|
-| List signatures; check byte-range integrity | v1 | Not started | — |
-| Report revisions added after signing | v1 | Not started | — |
-| Show signer certificate details | v1 | Not started | — |
-| Show trust, revocation and timestamp as "Not evaluated" | v1 | Not started | — |
+| List signatures; check byte-range integrity | v1 | Prototyped | Document, Signatures…: each signature's signer, time, reason and state; the byte range checked, the digest against the signed attributes, and RSA or ECDSA against the certificate, in the worker; tested with signatures made by OpenSSL (Q42) |
+| Report revisions added after signing | v1 | Partly prototyped | "Intact, but the document was changed after this signature" when bytes follow the signed range; what the later revisions changed is not shown yet (Q42) |
+| Show signer certificate details | v1 | Partly prototyped | The signer and issuer names and the validity dates; the full certificate is not shown yet (Q42) |
+| Show trust, revocation and timestamp as "Not evaluated" | v1 | Prototyped | The Signatures dialog says first that trust, revocation and timestamps are not checked, and a timestamp is reported as not checked (Q42) |
 | Validate chain, revocation, timestamps; DocMDP and FieldMDP analysis | v2 | Not started | — |
 | PAdES B-B and B-T signing | v2 | Not started | — |
 | Long-term validation | Later | Not started | — |

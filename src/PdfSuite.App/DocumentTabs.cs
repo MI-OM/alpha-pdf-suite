@@ -42,6 +42,12 @@ internal sealed class DocumentTab(DocumentSession session, string name, string? 
     /// <summary>Whether the reader dismissed the notice about <see cref="Content"/>.</summary>
     public bool NoticeDismissed { get; set; }
 
+    /// <summary>The document's signatures, once checked (Q42).</summary>
+    public IReadOnlyList<PdfSuite.Pdf.Abstractions.DocumentSignature>? Signatures { get; set; }
+
+    /// <summary>Whether the reader agreed to change this signed document, breaking its signatures.</summary>
+    public bool SignedChangeAccepted { get; set; }
+
     public bool Unsaved => !ReferenceEquals(CurrentData, SavedData);
 }
 

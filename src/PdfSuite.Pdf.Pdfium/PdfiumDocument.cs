@@ -858,6 +858,58 @@ public sealed unsafe class PdfiumDocument : IPdfDocument
         return (page, top);
     }
 
+    public IReadOnlyList<RawSignature> GetSignatures()
+    {
+        lock (PdfiumLibrary.Sync)
+        {
+            ThrowIfDisposed();
+            int count = Math.Min(PdfiumNative.FPDF_GetSignatureCount(_document), DocumentSignature.MaxListed);
+            var signatures = new List<RawSignature>(Math.Max(count, 0));
+            for (int i = 0; i < count; i++)
+            {
+                nint signature = PdfiumNative.FPDF_GetSignatureObject(_document, i);
+                if (signature == 0)
+                {
+                    continue;
+                }
+
+                byte[] contents = Bytes((b, l) => PdfiumNative.FPDFSignatureObj_GetContents(signature, (byte*)b, l), 16 * 1024 * 1024);
+                int ranges = (int)Math.Min(PdfiumNative.FPDFSignatureObj_GetByteRange(signature, null, new CULong(0)).Value, 64);
+                int[] range = new int[ranges];
+                fixed (int* r = range)
+                {
+                    PdfiumNative.FPDFSignatureObj_GetByteRange(signature, r, new CULong((uint)ranges));
+                }
+
+                string subFilter = Ascii(Bytes((b, l) => PdfiumNative.FPDFSignatureObj_GetSubFilter(signature, (byte*)b, l), 1024));
+                string time = Ascii(Bytes((b, l) => PdfiumNative.FPDFSignatureObj_GetTime(signature, (byte*)b, l), 1024));
+                byte[] reason = Bytes((b, l) => PdfiumNative.FPDFSignatureObj_GetReason(signature, (byte*)b, l), 64 * 1024);
+                string reasonText = System.Text.Encoding.Unicode.GetString(reason).TrimEnd('\0');
+                signatures.Add(new RawSignature(contents, [.. range.Select(n => (long)n)], subFilter, reasonText.Length <= 1_000 ? reasonText : reasonText[..1_000], time));
+            }
+
+            return signatures;
+        }
+    }
+
+    // A value PDFium writes into a buffer after saying how long it is; none past the limit.
+    private static byte[] Bytes(Func<nint, CULong, CULong> read, int limit)
+    {
+        int length = (int)Math.Min(read(0, new CULong(0)).Value, (ulong)limit);
+        byte[] buffer = new byte[Math.Max(length, 0)];
+        fixed (byte* b = buffer)
+        {
+            if (length > 0)
+            {
+                read((nint)b, new CULong((uint)length));
+            }
+        }
+
+        return buffer;
+    }
+
+    private static string Ascii(byte[] bytes) => System.Text.Encoding.ASCII.GetString(bytes).TrimEnd('\0');
+
     public IReadOnlyList<PageLink> GetLinks(int pageIndex)
     {
         lock (PdfiumLibrary.Sync)
