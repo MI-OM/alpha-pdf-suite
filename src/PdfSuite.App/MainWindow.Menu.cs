@@ -81,6 +81,10 @@ internal sealed partial class MainWindow
             Item("D_uplicate Pages", DuplicatePagesAsync, null, Open),
             Item("_Delete Page", DeletePagesAsync, null, Open),
             new Separator(),
+            Item("Add Page _Numbers…", () => AddHeaderFooterAsync(pageNumbers: true), null, Open),
+            Item("_Header && Footer…", () => AddHeaderFooterAsync(pageNumbers: false), null, Open),
+            Item("_Watermark…", AddWatermarkAsync, null, Open),
+            new Separator(),
             Item("_Extract Pages…", ExtractPagesAsync, null, Open),
             Item("_Split PDF…", SplitDocumentAsync, null, Open),
             Item("_Merge PDFs…", MergeFilesAsync));

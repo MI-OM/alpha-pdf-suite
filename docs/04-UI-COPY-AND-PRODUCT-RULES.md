@@ -513,6 +513,16 @@ Buttons Remove (off until something is ticked) and Cancel.
 - We couldn't redact this document. Nothing was changed.
 - This document's permissions do not allow changing it.
 
+## 5u. Page numbers, headers and footers, watermarks (as built 2026-12-02, for review; decisions for review, Q62)
+
+**Where:** Pages menu: Add Page Numbers…, Header & Footer…, Watermark…. Organize tool set: Page Numbers… ("Number every page, at the top or bottom"), Watermark… ("Put text such as CONFIDENTIAL across every page").
+
+**Header & Footer / Add Page Numbers window:** "Type what goes at the top and bottom of every page. Leave a box empty for nothing there." Boxes named "Header, left" … "Footer, right"; Text size; Distance from the edges (0.25 in (6 mm), 0.5 in (13 mm), 0.75 in (19 mm), 1 in (25 mm)); Start numbering at. Note: "<<page>> is the page number, <<pages>> the number of pages, <<date>> today's date. Text is Helvetica, black; it goes on every page, over its content." Buttons Add and Cancel.
+
+**Watermark window:** "Type the watermark's text, such as CONFIDENTIAL or DRAFT." Text, Size (Small, Medium, Large), Opacity (Light (25%), Strong (50%)), Direction (Diagonal, Across), Colour (Grey, Red, Blue). Note: "The watermark goes across the middle of every page, over its content, in Helvetica Bold." Buttons Add and Cancel.
+
+**Messages:** "These characters can't be drawn in Helvetica: 第. Remove them to add the text." / "Added page numbers to 3 pages. Ctrl+Z undoes it." / "Added the header and footer to 3 pages. Ctrl+Z undoes it." / "Added the watermark “CONFIDENTIAL” to 3 pages. Ctrl+Z undoes it." / "We couldn't add page numbers." / "We couldn't add the watermark." / "This document's permissions do not allow changing it."
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

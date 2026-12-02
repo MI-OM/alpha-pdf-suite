@@ -944,6 +944,42 @@ public sealed class WorkerClient : IDisposable
         return await ChangeAsync(MessageKind.Detach, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The document with a header and footer on every page (Q62).</summary>
+    public async Task<byte[]> AddHeaderFooterAsync(int documentId, HeaderFooter spec, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8 + spec.Texts.Sum(PayloadWriter.SizeOf) + 16 + 4 + PayloadWriter.SizeOf(spec.Date)];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(1);
+        foreach (string text in spec.Texts)
+        {
+            writer.WriteString(text);
+        }
+
+        writer.WriteDouble(spec.FontSize);
+        writer.WriteDouble(spec.Margin);
+        writer.WriteInt32(spec.FirstNumber);
+        writer.WriteString(spec.Date);
+        return await ChangeAsync(MessageKind.AddPageMarks, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The document with a watermark on every page (Q62).</summary>
+    public async Task<byte[]> AddWatermarkAsync(int documentId, Watermark spec, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        byte[] header = new byte[8 + PayloadWriter.SizeOf(spec.Text) + 24 + 24];
+        var writer = new PayloadWriter(header);
+        writer.WriteInt32(documentId);
+        writer.WriteInt32(2);
+        writer.WriteString(spec.Text);
+        writer.WriteDouble(spec.FontSize);
+        writer.WriteDouble(spec.Opacity);
+        writer.WriteDouble(spec.Angle);
+        writer.WriteDouble(spec.Color.R);
+        writer.WriteDouble(spec.Color.G);
+        writer.WriteDouble(spec.Color.B);
+        return await ChangeAsync(MessageKind.AddPageMarks, header, ReadOnlyMemory<byte>.Empty, timeout, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The document's form and its fields' widgets (Q59).</summary>
     public async Task<DocumentForm> GetFormAsync(int documentId, int pageCount, TimeSpan timeout, CancellationToken cancellationToken = default)
     {

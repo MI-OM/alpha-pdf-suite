@@ -43,6 +43,7 @@ public enum MessageKind : byte
     ReplaceText = 29,
     GetForm = 30,
     FillForm = 31,
+    AddPageMarks = 32,
     AllocateForTest = 90,
     CountDocumentsForTest = 91,
 

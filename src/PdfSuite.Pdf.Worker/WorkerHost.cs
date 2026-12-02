@@ -151,6 +151,9 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
                 case MessageKind.FillForm:
                     FillForm(request);
                     break;
+                case MessageKind.AddPageMarks:
+                    AddPageMarks(request);
+                    break;
                 case MessageKind.GetOutline:
                     GetOutline(request);
                     break;
@@ -701,6 +704,38 @@ internal sealed class WorkerHost(Stream input, Stream output, bool allowTestComm
         using (var copy = (PdfiumDocument)_engine.Open(document.Data, _passwords[id]))
         {
             result = copy.FillForm(edits);
+        }
+
+        MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);
+    }
+
+    // Payload: [int32 document][int32 kind: 1 header and footer, 2 watermark] then its fields
+    // (WorkerClient.AddHeaderFooterAsync, AddWatermarkAsync). Response: Transformed. Permissions:
+    // modify (bit 4). Q62.
+    private void AddPageMarks(in Message request)
+    {
+        var reader = new PayloadReader(request.Payload);
+        int id = reader.ReadInt32(), kind = reader.ReadInt32();
+        var document = (PdfiumDocument)_documents[id];
+        var source = new PageSource(document.Data.ToArray(), _passwords[id], OwnerAccess: document.GetDocumentInfo().Permissions.Modify);
+        byte[] result;
+        if (kind == 1)
+        {
+            var spec = new HeaderFooter(
+                reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty,
+                reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty, reader.ReadString() ?? string.Empty,
+                reader.ReadDouble(), reader.ReadDouble(), reader.ReadInt32(), reader.ReadString() ?? string.Empty);
+            result = QpdfPageMarks.AddHeaderFooter(source, spec, document.GetPageGeometry, Fonts.Value.Regular);
+        }
+        else if (kind == 2)
+        {
+            var spec = new Watermark(reader.ReadString() ?? string.Empty, reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble(),
+                new AnnotationColor(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble()));
+            result = QpdfPageMarks.AddWatermark(source, spec, document.GetPageGeometry, Fonts.Value.Bold);
+        }
+        else
+        {
+            throw new ArgumentException("Unknown page mark.");
         }
 
         MessageIO.Write(output, MessageKind.Transformed, request.RequestId, result);

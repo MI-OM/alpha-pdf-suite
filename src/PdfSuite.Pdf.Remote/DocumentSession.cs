@@ -237,6 +237,20 @@ public sealed class DocumentSession : IDisposable
         return await client.RedactAsync(data, areas, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>This version with a header and footer on every page (Q62).</summary>
+    public async Task<byte[]> AddHeaderFooterAsync(HeaderFooter spec, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.AddHeaderFooterAsync(documentId, spec, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This version with a watermark on every page (Q62).</summary>
+    public async Task<byte[]> AddWatermarkAsync(Watermark spec, CancellationToken cancellationToken = default)
+    {
+        var (client, documentId, _) = await ReadyClientAsync(cancellationToken).ConfigureAwait(false);
+        return await client.AddWatermarkAsync(documentId, spec, WorkerClient.StructureTimeout(_data.LongLength), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>This version's form: its type and its fields' widgets (Q59).</summary>
     public async Task<DocumentForm> GetFormAsync(CancellationToken cancellationToken = default)
     {
