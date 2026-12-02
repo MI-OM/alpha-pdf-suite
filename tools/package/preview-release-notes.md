@@ -21,7 +21,7 @@ A Windows 11 design: light and dark themes, or as Windows is set (Edit › Prefe
 
 ## What it does
 
-Read and search PDFs; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps; rotate, insert, delete, extract, split and merge pages; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
+Read and search PDFs, which open fitted to the window; highlight, underline, add notes, shapes, freehand drawings, text boxes and stamps, then move them, or resize them by their handles; rotate, insert, delete, extract, split and merge pages; check signatures; see attachments and scripts before trusting a document; remove hidden information before sharing; print. Requires Windows 10 (version 1809) or later on x64, or Windows 11 on Arm.
 
 ## Report a problem
 
