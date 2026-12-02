@@ -336,6 +336,9 @@ the document, so they move, resize, delete and undo (Q75); Compress PDF saving a
 with a picture (Q77); the Edit tool set with click-to-edit and Add Image (Q78); and Export to Word
 (Q79).
 
+**Then the first group of the remaining gaps, released as preview 8:** lines, arrows and callouts
+(Q80); replies, review status, Hide Comments and Summarize Comments (Q81); and Prepare Form (Q82).
+
 ## 7. Risks
 
 | Risk | What I will do |

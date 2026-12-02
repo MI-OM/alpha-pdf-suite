@@ -25,13 +25,13 @@ Read and search PDFs, which open fitted to the window, scrolling with the wheel,
 
 ## New in this preview
 
-- **Edit tool set** (as Acrobat's Edit PDF): click any line of text to edit it; Add Text; **Add Image…** places a picture you can move, resize and delete; Recognize Text for scans. Words that are part of a picture can't be edited as text, and fiypdf now says so.
-- **Export to Word** (File › Export to Word…): a Word document of the text, its sizes, bold and italic, and the pictures, opened in your word processor to edit.
-- **Sign with a picture**: the Sign window has a third way, Image: choose a photo or scan of your signature, and its white paper is made see-through.
-- **Redaction marks** can now be moved, resized, deleted with Delete, and undone with Ctrl+Z; they are kept in the document until you apply them.
-- **Compress PDF** now saves a compressed copy under a new name and opens it; your original stays as it is.
+- **Prepare Form**: add text fields, check boxes, radio buttons, dropdowns and signature fields to a document (Edit tool set › Add Form Field, or Edit › Prepare Form), and remove them.
+- **Lines, arrows and callouts** join the drawing tools; a callout's pointer stays put when you edit its text or resize it.
+- **Replies and review status**: reply to a comment, or mark it Accepted, Rejected, Cancelled or Completed, in the Comments panel; replies show under their comment.
+- **Hide Comments** (View menu) shows the pages without their comments.
+- **Summarize Comments** (Annotate menu, Comment tool set) makes a PDF listing every comment by page, with replies and status.
 
-Earlier previews added scrolling with the keys and scroll bars, Delete on the page, Compress PDF, Recognize Text (OCR), Compare with Older Version, Office files as PDFs, Sign with Certificate, page numbers and watermarks, images to PDF, bookmarks, Flatten Form, Edit Text, Find and Replace, forms, redaction, Sign, the Print window and attachments.
+Earlier previews added the Edit tool set, Export to Word, signing with a picture, redaction marks you can move and undo, Compress PDF, Recognize Text (OCR), Compare with Older Version, Office files as PDFs, Sign with Certificate, scrolling with the keys, page numbers and watermarks, images to PDF, bookmarks, Flatten Form, Edit Text, Find and Replace, forms, redaction, Sign, the Print window and attachments.
 
 ## Report a problem
 
