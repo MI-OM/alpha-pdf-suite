@@ -68,17 +68,21 @@ internal sealed partial class MainWindow
         }
 
         MenuItem rectangle = Tool("Rectangle", DrawTool.Rectangle), ellipse = Tool("Ellipse", DrawTool.Ellipse), freehand = Tool("Freehand", DrawTool.Freehand);
+        MenuItem line = Tool("Line", DrawTool.Line), arrow = Tool("Arrow", DrawTool.Arrow), callout = Tool("Callout…", DrawTool.Callout);
         MenuItem textBox = Tool("Text Box…", DrawTool.TextBox);
         var stamp = new MenuItem { Header = "Stamp", ItemsSource = StampItems() };
         var width = new MenuItem { Header = "Line Width", ItemsSource = LineWidthItems() };
         var finish = new MenuItem { Header = "Finish Drawing" };
         finish.Click += async (_, _) => await FinishDrawingAsync();
-        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, freehand, textBox, stamp, new Separator(), width, new Separator(), finish } };
+        var menu = new MenuFlyout { ItemsSource = new Control[] { rectangle, ellipse, line, arrow, freehand, textBox, callout, stamp, new Separator(), width, new Separator(), finish } };
         menu.Opening += (_, _) =>
         {
             rectangle.IsChecked = _view.Tool == DrawTool.Rectangle;
             ellipse.IsChecked = _view.Tool == DrawTool.Ellipse;
             freehand.IsChecked = _view.Tool == DrawTool.Freehand;
+            line.IsChecked = _view.Tool == DrawTool.Line;
+            arrow.IsChecked = _view.Tool == DrawTool.Arrow;
+            callout.IsChecked = _view.Tool == DrawTool.Callout;
             textBox.IsChecked = _view.Tool == DrawTool.TextBox;
             finish.IsEnabled = _view.Tool != DrawTool.None;
         };
@@ -186,8 +190,9 @@ internal sealed partial class MainWindow
         {
             DrawTool.Rectangle => AnnotationKind.Rectangle,
             DrawTool.Ellipse => AnnotationKind.Ellipse,
-            DrawTool.TextBox => AnnotationKind.TextBox,
+            DrawTool.TextBox or DrawTool.Callout => AnnotationKind.TextBox,
             DrawTool.Stamp => AnnotationKind.Stamp,
+            DrawTool.Line or DrawTool.Arrow => AnnotationKind.Line,
             _ => AnnotationKind.Drawing,
         };
         AnnotationColor toolColour = tool != DrawTool.Stamp ? _commentColour.For(drawn) : _pendingSignature is not null || _pendingPicture is not null ? AddSignature.Ink : Stamps.Color(_stampKind);
@@ -198,6 +203,9 @@ internal sealed partial class MainWindow
             DrawTool.Rectangle => "Drag on the page to draw a rectangle, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.Ellipse => "Drag on the page to draw an ellipse, or click to place one. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.TextBox => "Click where the text box goes, or drag to set its width. Enter places it at the top left of the page in view. Escape cancels.",
+            DrawTool.Line => "Drag from where the line starts to where it ends, or click to place one 2 inches long. Enter places one at the top left of the page in view. Escape cancels.",
+            DrawTool.Arrow => "Drag from where the arrow starts to what it points at, or click to place one 2 inches long. Enter places one at the top left of the page in view. Escape cancels.",
+            DrawTool.Callout => "Press on what the callout points at and drag to where its text goes, or click to place it. Enter places one at the top left of the page in view. Escape cancels.",
             DrawTool.Stamp when _pendingSignature is not null => "Click where your signature goes. Enter places it at the top left of the page in view. Escape cancels.",
             DrawTool.Stamp when _pendingPicture is not null => "Click where the picture goes. Enter places it at the top left of the page in view. Escape cancels.",
             DrawTool.Stamp => $"Click where the {Stamps.Title(_stampKind)} stamp goes. Enter places it at the top left of the page in view. Escape cancels.",
@@ -231,12 +239,14 @@ internal sealed partial class MainWindow
             AnnotationEdit edit;
             if (drawing.Kind == AnnotationKind.TextBox)
             {
-                if (await AskTextBoxTextAsync("Add Text Box", "Add Text Box") is not string text)
+                PagePoint? pointer = drawing.Strokes is [[var spot]] ? spot : null;
+                string heading = pointer is null ? "Add Text Box" : "Add Callout";
+                if (await AskTextBoxTextAsync(heading, heading) is not string text)
                 {
                     return;
                 }
 
-                edit = new AddTextBox(drawing.Page, drawing.Bounds, text, drawing.Color, Author: _preferences.AuthorName);
+                edit = new AddTextBox(drawing.Page, drawing.Bounds, text, drawing.Color, Author: _preferences.AuthorName, Pointer: pointer);
             }
             else if (drawing.Kind == AnnotationKind.Stamp && _pendingSignature is SignatureChoice signature)
             {
@@ -266,6 +276,10 @@ internal sealed partial class MainWindow
                     $"Added the {Stamps.Title(kind)} stamp on page {drawing.Page + 1}; Delete removes it. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);
                 return;
             }
+            else if (drawing.Kind == AnnotationKind.Line && drawing.Strokes is [[var from, var to]])
+            {
+                edit = new AddLine(drawing.Page, from, to, drawing.Color, drawing.Width, drawing.Arrow, Author: _preferences.AuthorName);
+            }
             else
             {
                 edit = drawing.Kind == AnnotationKind.Drawing
@@ -277,7 +291,8 @@ internal sealed partial class MainWindow
             {
                 AnnotationKind.Rectangle => "a rectangle",
                 AnnotationKind.Ellipse => "an ellipse",
-                AnnotationKind.TextBox => "a text box",
+                AnnotationKind.TextBox => drawing.Strokes.Count > 0 ? "a callout" : "a text box",
+                AnnotationKind.Line => drawing.Arrow ? "an arrow" : "a line",
                 _ => "a drawing",
             };
             await ApplyAnnotationsAsync([edit], $"Added {what} on page {drawing.Page + 1}. {Shortcuts.Label("Z")} undoes it.", finishDrawing: false);

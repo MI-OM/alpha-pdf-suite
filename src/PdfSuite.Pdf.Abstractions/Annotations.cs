@@ -97,6 +97,18 @@ public sealed record AddNote(int PageIndex, double X, double Y, AnnotationColor 
 public readonly record struct PagePoint(double X, double Y);
 
 /// <summary>
+/// Adds a straight line from <paramref name="From"/> to <paramref name="To"/> on the page as shown
+/// (decisions for review, Q80), <paramref name="Width"/> points wide; with <paramref name="Arrow"/>,
+/// an open arrowhead at <paramref name="To"/>.
+/// </summary>
+public sealed record AddLine(int PageIndex, PagePoint From, PagePoint To, AnnotationColor Color, double Width = 2, bool Arrow = false, string Comment = "", string Author = "")
+    : AnnotationEdit(PageIndex)
+{
+    /// <summary>The shortest line, in points.</summary>
+    public const double MinLength = 2;
+}
+
+/// <summary>
 /// Marks an area for redaction (decisions for review, Q75): a redaction annotation over
 /// <paramref name="Bounds"/> on the page as shown, drawn as a light red area with a red outline inside
 /// it, that does not print. Nothing is removed until the marks are applied.
@@ -128,7 +140,8 @@ public sealed record AddInk(int PageIndex, IReadOnlyList<IReadOnlyList<PagePoint
 /// width are <paramref name="Bounds"/>' on the page as shown; it is as tall as its text needs, and at
 /// least as tall as <paramref name="Bounds"/>. It reads upright on a turned page.
 /// </summary>
-public sealed record AddTextBox(int PageIndex, PageRect Bounds, string Text, AnnotationColor Color, double FontSize = AddTextBox.DefaultFontSize, string Author = "")
+/// <remarks>With <paramref name="Pointer"/>, a callout (Q80): a leader line with an arrow from the box to that point on the page as shown.</remarks>
+public sealed record AddTextBox(int PageIndex, PageRect Bounds, string Text, AnnotationColor Color, double FontSize = AddTextBox.DefaultFontSize, string Author = "", PagePoint? Pointer = null)
     : AnnotationEdit(PageIndex)
 {
     public const double DefaultWidth = 200;

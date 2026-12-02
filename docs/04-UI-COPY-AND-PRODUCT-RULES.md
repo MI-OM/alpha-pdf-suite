@@ -628,6 +628,12 @@ Buttons Remove (off until something is ticked) and Cancel.
 
 **Messages:** "Making a Word document…" (or "… with LibreOffice…") / "Exported to report.docx. It opens in your word processor, to edit. Text, its sizes, bold and italic, and pictures are kept; columns, tables and exact layout are not." (the last sentence only when fiypdf made it; "Open it in your word processor to edit it." when it could not be opened) / "The Word document was not saved." / "This document's permissions do not allow copying its text, so it can't be exported to Word." / "We couldn't export this document to Word."
 
+## 5z9. Lines, arrows and callouts (as built 2026-12-02, for review; decisions for review, Q80)
+
+**Where:** the Draw menu (Comment tool set) and the Annotate menu: Line, Arrow, Callout… (Annotate: Draw Line, Draw Arrow, Add Callout…).
+
+**Messages:** "Drag from where the line starts to where it ends, or click to place one 2 inches long. Enter places one at the top left of the page in view. Escape cancels." / "Drag from where the arrow starts to what it points at, or click to place one 2 inches long. …" / "Press on what the callout points at and drag to where its text goes, or click to place it. …" / window "Add Callout" (as Add Text Box) / "Added a line on page 2. Ctrl+Z undoes it." (or "an arrow", "a callout").
+
 ## 6. Password-protected document
 
 **Heading:** This document is password-protected

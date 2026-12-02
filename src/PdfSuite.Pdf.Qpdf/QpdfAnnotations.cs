@@ -149,13 +149,28 @@ public static class QpdfAnnotations
                     Add(edit, page, Ink(edit, page, geometry(change.PageIndex), ink, date));
                     break;
                 case AddTextBox box:
-                    Add(edit, page, TextBox(edit, page, geometry(change.PageIndex), box, FontsFor(fonts).Regular, date));
+                    QpdfObject textBox = TextBox(edit, page, geometry(change.PageIndex), box, FontsFor(fonts).Regular, date);
+                    if (box.Pointer is PagePoint pointer)
+                    {
+                        if (!double.IsFinite(pointer.X) || !double.IsFinite(pointer.Y))
+                        {
+                            throw new ArgumentException("A callout needs a point on the page.", nameof(edits));
+                        }
+
+                        PageSize shown = geometry(change.PageIndex).DisplaySize;
+                        MakeCallout(edit, textBox, geometry(change.PageIndex).ToPage(Math.Clamp(pointer.X, 0, shown.Width), Math.Clamp(pointer.Y, 0, shown.Height)));
+                    }
+
+                    Add(edit, page, textBox);
                     break;
                 case AddStamp stamp:
                     Add(edit, page, Stamp(edit, page, geometry(change.PageIndex), stamp, FontsFor(fonts).Bold, date));
                     break;
                 case AddSignature signature:
                     Add(edit, page, Signature(edit, page, geometry(change.PageIndex), signature, fonts, date));
+                    break;
+                case AddLine line:
+                    Add(edit, page, Line(edit, page, geometry(change.PageIndex), line, date));
                     break;
                 case AddPicture picture:
                     Add(edit, page, PictureStamp(edit, page, geometry(change.PageIndex), picture, date));
@@ -326,6 +341,9 @@ public static class QpdfAnnotations
 
                 SetInkAppearance(edit, target, strokes, BorderWidth(edit, target), c, rect);
                 break;
+            case AnnotationKind.Line when LineEnds(edit, target) is var (from, to, arrow):
+                SetLineAppearance(edit, target, from, to, BorderWidth(edit, target), arrow, c);
+                break;
             default:
                 throw new ArgumentException("Only highlights, underlines, strikethroughs, notes, rectangles, ellipses and drawings can change colour here.", nameof(recolor));
         }
@@ -458,6 +476,162 @@ public static class QpdfAnnotations
         edit.Set(dictionary, "/SMask", mask);
         edit.Set(dictionary, "/Interpolate", edit.NewBoolean(true));
         return image;
+    }
+
+    // A line or an arrow (Q80): /Line from one end to the other, an open arrowhead at the second end
+    // for an arrow, with an appearance drawn in page space.
+    private static QpdfObject Line(QpdfEdit edit, QpdfObject page, PageGeometry geometry, AddLine line, string date)
+    {
+        double width = LineWidth(line.Width);
+        PageSize shown = geometry.DisplaySize;
+        (double X, double Y) Kept(PagePoint p) => (Math.Clamp(p.X, 0, shown.Width), Math.Clamp(p.Y, 0, shown.Height));
+        if (!double.IsFinite(line.From.X + line.From.Y + line.To.X + line.To.Y))
+        {
+            throw new ArgumentException("A line needs two ends on the page.", nameof(line));
+        }
+
+        var (fx, fy) = Kept(line.From);
+        var (tx, ty) = Kept(line.To);
+        if (Math.Sqrt(((tx - fx) * (tx - fx)) + ((ty - fy) * (ty - fy))) < AddLine.MinLength)
+        {
+            throw new ArgumentException($"A line needs to be at least {AddLine.MinLength} points long.", nameof(line));
+        }
+
+        (double X, double Y) from = geometry.ToPage(fx, fy), to = geometry.ToPage(tx, ty);
+        double reach = ArrowLength(width) + width;
+        var bounds = (Math.Min(from.X, to.X) - reach, Math.Min(from.Y, to.Y) - reach, Math.Max(from.X, to.X) + reach, Math.Max(from.Y, to.Y) + reach);
+        QpdfObject annotation = Annotation(edit, page, "/Line", bounds, line.Color, line.Comment, line.Author, date);
+        edit.Set(annotation, "/L", NumberArray(edit, from.X, from.Y, to.X, to.Y));
+        edit.Set(annotation, "/BS", BorderStyle(edit, width));
+        if (line.Arrow)
+        {
+            QpdfObject ends = edit.NewArray();
+            edit.Append(ends, edit.NewName("/None"));
+            edit.Append(ends, edit.NewName("/OpenArrow"));
+            edit.Set(annotation, "/LE", ends);
+        }
+
+        SetLineAppearance(edit, annotation, from, to, width, line.Arrow, line.Color);
+        return annotation;
+    }
+
+    private static double ArrowLength(double width) => Math.Max(8, width * 4);
+
+    // A line's ends from /L, and whether it ends in an arrow (/LE's second end is not /None).
+    private static ((double X, double Y) From, (double X, double Y) To, bool Arrow)? LineEnds(QpdfEdit edit, QpdfObject target)
+    {
+        QpdfObject ends = edit.Get(target, "/L");
+        if (!edit.IsArray(ends) || edit.Items(ends) is not { Count: 4 } numbers || !numbers.All(edit.IsNumber))
+        {
+            return null;
+        }
+
+        QpdfObject styles = edit.Get(target, "/LE");
+        bool arrow = edit.IsArray(styles) && edit.Items(styles) is { Count: 2 } pair && edit.NameValue(pair[1]) is string last && last != "/None";
+        return ((edit.NumberValue(numbers[0]), edit.NumberValue(numbers[1])), (edit.NumberValue(numbers[2]), edit.NumberValue(numbers[3])), arrow);
+    }
+
+    // Drawn in page space over the annotation's rectangle: the line, and the arrowhead's two
+    // strokes 30 degrees either side of it at the second end.
+    private static void SetLineAppearance(QpdfEdit edit, QpdfObject annotation, (double X, double Y) from, (double X, double Y) to, double width, bool arrow, AnnotationColor color)
+    {
+        var content = new StringBuilder();
+        content.Append(Rgb(color)).Append(" RG ").Append(Number(width)).Append(" w 1 J 1 j\n");
+        content.Append(Xy(from)).Append(" m ").Append(Xy(to)).Append(" l S\n");
+        if (arrow)
+        {
+            double angle = Math.Atan2(to.Y - from.Y, to.X - from.X), length = ArrowLength(width);
+            foreach (double side in new[] { -Math.PI / 6, Math.PI / 6 })
+            {
+                double a = angle + Math.PI + side;
+                content.Append(Xy((to.X + (length * Math.Cos(a)), to.Y + (length * Math.Sin(a))))).Append(" m ").Append(Xy(to)).Append(" l S\n");
+            }
+        }
+
+        double reach = ArrowLength(width) + width;
+        var box = (Math.Min(from.X, to.X) - reach, Math.Min(from.Y, to.Y) - reach, Math.Max(from.X, to.X) + reach, Math.Max(from.Y, to.Y) + reach);
+        edit.Set(annotation, "/Rect", NumberArray(edit, box.Item1, box.Item2, box.Item3, box.Item4));
+        SetAppearance(edit, annotation, box, content.ToString(), null, null);
+    }
+
+    // A text box made a callout (Q80): its rectangle grows to take in a leader line from the middle
+    // of its nearest side to the pointed-at spot, with an open arrow there; /RD says where the box is
+    // within it, and the new appearance draws the box's own appearance there, then the leader.
+    private static void MakeCallout(QpdfEdit edit, QpdfObject annotation, (double X, double Y) pointer)
+    {
+        var box = Rect(edit, edit.Get(annotation, "/Rect")) ?? throw new ArgumentException("A callout needs its box.", nameof(annotation));
+        QpdfObject normal = edit.Get(edit.Get(annotation, "/AP"), "/N");
+        if (!edit.IsStream(normal))
+        {
+            throw new ArgumentException("A callout needs its box's appearance.", nameof(annotation));
+        }
+
+        double cx = (box.Left + box.Right) / 2, cy = (box.Bottom + box.Top) / 2;
+        (double X, double Y) end = pointer.X < box.Left ? (box.Left, cy) : pointer.X > box.Right ? (box.Right, cy) : pointer.Y > box.Top ? (cx, box.Top) : (cx, box.Bottom);
+        double reach = ArrowLength(1) + 1;
+        var whole = (Left: Math.Min(box.Left, pointer.X - reach), Bottom: Math.Min(box.Bottom, pointer.Y - reach), Right: Math.Max(box.Right, pointer.X + reach), Top: Math.Max(box.Top, pointer.Y + reach));
+
+        // Where the box's own appearance lands: its BBox through its Matrix, onto the box.
+        QpdfObject form = edit.StreamDictionary(normal);
+        double[] bbox = Numbers(edit, edit.Get(form, "/BBox"), 4) ?? [0, 0, box.Right - box.Left, box.Top - box.Bottom];
+        double[] m = Numbers(edit, edit.Get(form, "/Matrix"), 6) ?? [1, 0, 0, 1, 0, 0];
+        (double X, double Y)[] corners = [.. new[] { (bbox[0], bbox[1]), (bbox[2], bbox[1]), (bbox[0], bbox[3]), (bbox[2], bbox[3]) }
+            .Select(p => ((m[0] * p.Item1) + (m[2] * p.Item2) + m[4], (m[1] * p.Item1) + (m[3] * p.Item2) + m[5]))];
+        double fx0 = corners.Min(p => p.X), fy0 = corners.Min(p => p.Y), fx1 = corners.Max(p => p.X), fy1 = corners.Max(p => p.Y);
+        double a = (box.Right - box.Left) / Math.Max(1e-6, fx1 - fx0), d = (box.Top - box.Bottom) / Math.Max(1e-6, fy1 - fy0);
+        double e = box.Left - (fx0 * a), f = box.Bottom - (fy0 * d);
+
+        AnnotationColor color = Color(edit, edit.Get(annotation, "/C")) ?? new AnnotationColor(0, 0, 0);
+        var content = new StringBuilder();
+        content.Append(CultureInfo.InvariantCulture, $"q {Number(a)} 0 0 {Number(d)} {Number(e)} {Number(f)} cm /FiyBox Do Q\n");
+        content.Append(Rgb(color)).Append(" RG 1 w 1 J 1 j\n").Append(Xy(end)).Append(" m ").Append(Xy(pointer)).Append(" l S\n");
+        double angle = Math.Atan2(pointer.Y - end.Y, pointer.X - end.X), length = ArrowLength(1);
+        foreach (double side in new[] { -Math.PI / 6, Math.PI / 6 })
+        {
+            double turned = angle + Math.PI + side;
+            content.Append(Xy((pointer.X + (length * Math.Cos(turned)), pointer.Y + (length * Math.Sin(turned))))).Append(" m ").Append(Xy(pointer)).Append(" l S\n");
+        }
+
+        QpdfObject forms = edit.NewDictionary();
+        edit.Set(forms, "/FiyBox", normal);
+        QpdfObject resources = edit.NewDictionary();
+        edit.Set(resources, "/XObject", forms);
+        edit.Set(annotation, "/Rect", NumberArray(edit, whole.Left, whole.Bottom, whole.Right, whole.Top));
+        edit.Set(annotation, "/RD", NumberArray(edit, box.Left - whole.Left, box.Bottom - whole.Bottom, whole.Right - box.Right, whole.Top - box.Top));
+        edit.Set(annotation, "/IT", edit.NewName("/FreeTextCallout"));
+        edit.Set(annotation, "/CL", NumberArray(edit, pointer.X, pointer.Y, end.X, end.Y));
+        edit.Set(annotation, "/LE", edit.NewName("/OpenArrow"));
+        SetAppearance(edit, annotation, (whole.Left, whole.Bottom, whole.Right, whole.Top), content.ToString(), resources, null);
+    }
+
+    // A callout made by fiypdf back to its plain box (its rectangle less /RD), the pointed-at spot
+    // returned; null for anything else, including callouts made elsewhere without /RD.
+    private static (double X, double Y)? UnwrapCallout(QpdfEdit edit, QpdfObject annotation)
+    {
+        if (!edit.IsName(edit.Get(annotation, "/IT"), "/FreeTextCallout") || Numbers(edit, edit.Get(annotation, "/CL"), 4) is not double[] leader
+            || Numbers(edit, edit.Get(annotation, "/RD"), 4) is not double[] rd || Rect(edit, edit.Get(annotation, "/Rect")) is not { } whole)
+        {
+            return null;
+        }
+
+        edit.Set(annotation, "/Rect", NumberArray(edit, whole.Left + rd[0], whole.Bottom + rd[1], whole.Right - rd[2], whole.Top - rd[3]));
+        foreach (string key in new[] { "/RD", "/IT", "/CL", "/LE" })
+        {
+            edit.Remove(annotation, key);
+        }
+
+        return (leader[0], leader[1]);
+    }
+
+    // An array of at least so many numbers, or null.
+    private static double[]? Numbers(QpdfEdit edit, QpdfObject value, int count)
+    {
+        if (!edit.IsArray(value) || edit.Items(value) is not { } items || items.Count < count || !items.Take(count).All(edit.IsNumber))
+        {
+            return null;
+        }
+
+        return [.. items.Take(count).Select(edit.NumberValue)];
     }
 
     // A redaction mark (Q75): /Redact over the area, black once applied (/IC), not printed, with an
@@ -910,9 +1084,20 @@ public static class QpdfAnnotations
 
             case AnnotationKind.TextBox:
             {
-                if (edit.Has(target, "/CL"))
+                // A callout: its box keeps its place within the whole, stretched with it; the
+                // pointed-at spot stays where it is (Q80).
+                (double X, double Y)? pointer = UnwrapCallout(edit, target);
+                if (pointer is null && edit.Has(target, "/CL"))
                 {
                     throw new ArgumentException($"Comment {resize.Index + 1} on page {resize.PageIndex + 1} is a callout, which cannot be redrawn here.", nameof(resize));
+                }
+
+                if (pointer is not null && Rect(edit, edit.Get(target, "/Rect")) is { } inner)
+                {
+                    PageRect whole = geometry.ToDisplay(old.Left, old.Bottom, old.Right, old.Top), box = geometry.ToDisplay(inner.Left, inner.Bottom, inner.Right, inner.Top);
+                    double sx = (right - left) / Math.Max(1e-6, whole.Right - whole.Left), sy = (bottom - top) / Math.Max(1e-6, whole.Bottom - whole.Top);
+                    double newLeft = left + ((box.Left - whole.Left) * sx), newTop = top + ((box.Top - whole.Top) * sy);
+                    (left, top, right, bottom) = (newLeft, newTop, newLeft + ((box.Right - box.Left) * sx), newTop + ((box.Bottom - box.Top) * sy));
                 }
 
                 TextBoxFont font = FontsFor(fonts).Regular;
@@ -936,6 +1121,11 @@ public static class QpdfAnnotations
                 SetTextBoxEntries(edit, target, size);
                 AnnotationColor? border = Color(edit, edit.Get(target, "/C"));
                 SetTextBoxAppearance(edit, target, geometry, lines, size, width, height, border ?? new AnnotationColor(0, 0, 0), border is null ? 0 : BorderWidth(edit, target), font);
+                if (pointer is { } at)
+                {
+                    MakeCallout(edit, target, at);
+                }
+
                 break;
             }
 
@@ -1185,10 +1375,22 @@ public static class QpdfAnnotations
     // gives, keeping its top-left corner and width as shown, and growing down if the text needs it.
     private static void RedrawTextBox(QpdfEdit edit, QpdfObject target, PageGeometry geometry, SetAnnotationComment comment, TextBoxFont font)
     {
-        if (edit.Has(target, "/CL"))
+        // A callout's box is redrawn on its own and its leader put back (Q80).
+        (double X, double Y)? pointer = UnwrapCallout(edit, target);
+        if (pointer is null && edit.Has(target, "/CL"))
         {
             throw new ArgumentException($"Comment {comment.Index + 1} on page {comment.PageIndex + 1} is a callout, which cannot be redrawn here.", nameof(comment));
         }
+
+        RedrawTextBoxOnly(edit, target, geometry, comment, font);
+        if (pointer is { } at)
+        {
+            MakeCallout(edit, target, at);
+        }
+    }
+
+    private static void RedrawTextBoxOnly(QpdfEdit edit, QpdfObject target, PageGeometry geometry, SetAnnotationComment comment, TextBoxFont font)
+    {
 
         string text = TextBoxFont.Normalize(comment.Comment);
         if (TextBoxFont.Unsupported(text).Count > 0)

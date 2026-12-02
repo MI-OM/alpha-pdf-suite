@@ -9,7 +9,7 @@ namespace PdfSuite.Pdf.Remote;
 /// </summary>
 public static class AnnotationWire
 {
-    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13, AddPictureTag = 14;
+    private const int AddTextMarkupTag = 1, AddNoteTag = 2, SetCommentTag = 3, RemoveTag = 4, SetColorTag = 5, AddShapeTag = 6, AddInkTag = 7, AddTextBoxTag = 8, AddStampTag = 9, MoveTag = 10, ResizeTag = 11, AddSignatureTag = 12, AddRedactionMarkTag = 13, AddPictureTag = 14, AddLineTag = 15;
     private const int MaxLines = 1_000;
 
     public static int SizeOf(IReadOnlyList<AnnotationEdit> edits) => 4 + edits.Sum(e => 8 + e switch
@@ -21,13 +21,14 @@ public static class AnnotationWire
         SetAnnotationColor => 4 + 24,
         AddShape s => 4 + 32 + 24 + 8 + PayloadWriter.SizeOf(s.Comment) + PayloadWriter.SizeOf(s.Author),
         AddInk k => 24 + 8 + PayloadWriter.SizeOf(k.Comment) + PayloadWriter.SizeOf(k.Author) + 4 + k.Strokes.Sum(s => 4 + (16 * s.Count)),
-        AddTextBox t => 32 + PayloadWriter.SizeOf(t.Text) + 24 + 8 + PayloadWriter.SizeOf(t.Author),
+        AddTextBox t => 32 + PayloadWriter.SizeOf(t.Text) + 24 + 8 + PayloadWriter.SizeOf(t.Author) + 4 + 16,
         AddStamp s => 4 + 16 + PayloadWriter.SizeOf(s.Author),
         MoveAnnotation => 4 + 16,
         ResizeAnnotation => 4 + 32,
         AddSignature g => 24 + PayloadWriter.SizeOf(g.Text) + PayloadWriter.SizeOf(g.Author) + 4 + g.Strokes.Sum(s => 4 + (16 * s.Count))
             + 4 + (g.Picture is PlacedPicture p ? 8 + p.Rgb.Length + p.Alpha.Length : 0),
         AddRedactionMark r => 32 + PayloadWriter.SizeOf(r.Author),
+        AddLine l => 32 + 24 + 8 + 4 + PayloadWriter.SizeOf(l.Comment) + PayloadWriter.SizeOf(l.Author),
         AddPicture p => 24 + PayloadWriter.SizeOf(p.Author) + 8 + p.Picture.Rgb.Length + p.Picture.Alpha.Length,
         _ => throw new ArgumentException($"Unknown annotation change {e.GetType().Name}.", nameof(edits)),
     });
@@ -111,6 +112,9 @@ public static class AnnotationWire
                     WriteColor(ref writer, t.Color);
                     writer.WriteDouble(t.FontSize);
                     writer.WriteString(t.Author);
+                    writer.WriteInt32(t.Pointer is null ? 0 : 1);
+                    writer.WriteDouble(t.Pointer?.X ?? 0);
+                    writer.WriteDouble(t.Pointer?.Y ?? 0);
                     break;
                 case AddStamp s:
                     writer.WriteInt32(AddStampTag);
@@ -145,6 +149,19 @@ public static class AnnotationWire
                         writer.WriteBytes(picture.Alpha);
                     }
 
+                    break;
+                case AddLine line:
+                    writer.WriteInt32(AddLineTag);
+                    writer.WriteInt32(line.PageIndex);
+                    writer.WriteDouble(line.From.X);
+                    writer.WriteDouble(line.From.Y);
+                    writer.WriteDouble(line.To.X);
+                    writer.WriteDouble(line.To.Y);
+                    WriteColor(ref writer, line.Color);
+                    writer.WriteDouble(line.Width);
+                    writer.WriteInt32(line.Arrow ? 1 : 0);
+                    writer.WriteString(line.Comment);
+                    writer.WriteString(line.Author);
                     break;
                 case AddPicture placed:
                     writer.WriteInt32(AddPictureTag);
@@ -275,7 +292,10 @@ public static class AnnotationWire
                     string text = reader.ReadString() ?? string.Empty;
                     AnnotationColor boxColor = ReadColor(ref reader);
                     double fontSize = reader.ReadDouble();
-                    edits.Add(new AddTextBox(page, box, text, boxColor, fontSize, reader.ReadString() ?? string.Empty));
+                    string boxAuthor = reader.ReadString() ?? string.Empty;
+                    bool callout = reader.ReadInt32() != 0;
+                    var pointer = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
+                    edits.Add(new AddTextBox(page, box, text, boxColor, fontSize, boxAuthor, callout ? pointer : null));
                     break;
                 case AddStampTag:
                     var stampKind = (StampKind)reader.ReadInt32();
@@ -307,6 +327,15 @@ public static class AnnotationWire
                     }
 
                     edits.Add(new AddSignature(page, signX, signY, signWidth, signStrokes, signText, signAuthor, signPicture));
+                    break;
+                case AddLineTag:
+                    var lineFrom = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
+                    var lineTo = new PagePoint(reader.ReadDouble(), reader.ReadDouble());
+                    AnnotationColor lineColor = ReadColor(ref reader);
+                    double lineWidth = reader.ReadDouble();
+                    bool lineArrow = reader.ReadInt32() != 0;
+                    string lineComment = reader.ReadString() ?? string.Empty;
+                    edits.Add(new AddLine(page, lineFrom, lineTo, lineColor, lineWidth, lineArrow, lineComment, reader.ReadString() ?? string.Empty));
                     break;
                 case AddPictureTag:
                     double placedX = reader.ReadDouble(), placedY = reader.ReadDouble(), placedWidth = reader.ReadDouble();

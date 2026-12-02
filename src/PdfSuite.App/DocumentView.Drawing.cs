@@ -16,13 +16,16 @@ internal enum DrawTool
     Freehand,
     TextBox,
     Stamp,
+    Line,
+    Arrow,
+    Callout,
 }
 
 /// <summary>
 /// A rectangle, an ellipse or a freehand drawing made on one page, in points on the page as shown.
 /// <paramref name="Strokes"/> is empty for a rectangle or an ellipse.
 /// </summary>
-internal sealed record Drawing(int Page, AnnotationKind Kind, PageRect Bounds, IReadOnlyList<IReadOnlyList<PagePoint>> Strokes, AnnotationColor Color, double Width);
+internal sealed record Drawing(int Page, AnnotationKind Kind, PageRect Bounds, IReadOnlyList<IReadOnlyList<PagePoint>> Strokes, AnnotationColor Color, double Width, bool Arrow = false);
 
 /// <summary>
 /// The drawing tools (decisions for review, Q32).
@@ -346,6 +349,36 @@ internal sealed partial class DocumentView
         }
 
         PageSize size = _session.PageSizes[page];
+
+        // A line or an arrow (Q80): from the press to the release; a click gives one 2 inches long.
+        if (_tool is DrawTool.Line or DrawTool.Arrow)
+        {
+            bool click = Math.Abs(end.X - start.X) < ClickSlop && Math.Abs(end.Y - start.Y) < ClickSlop;
+            Point to = click ? new Point(Math.Min(size.Width, start.X + DefaultShapeWidth), start.Y) : end;
+            var line = new Drawing(page, AnnotationKind.Line, new PageRect(Math.Min(start.X, to.X), Math.Min(start.Y, to.Y), Math.Max(start.X, to.X), Math.Max(start.Y, to.Y)),
+                [[new PagePoint(start.X, start.Y), new PagePoint(to.X, to.Y)]], _toolColor, _toolWidth, _tool == DrawTool.Arrow);
+            _shownDrawings.Add(line);
+            SetTool(DrawTool.None);
+            Drawn?.Invoke(line);
+            return;
+        }
+
+        // A callout (Q80): it points where the press was; its text box goes where the drag ends, or
+        // up and to the right of a click.
+        if (_tool == DrawTool.Callout)
+        {
+            bool click = Math.Abs(end.X - start.X) < ClickSlop && Math.Abs(end.Y - start.Y) < ClickSlop;
+            double boxWidth = Math.Min(AddTextBox.DefaultWidth, size.Width), boxHeight = Math.Min(TextBoxMinimum, size.Height);
+            Point corner = click ? new Point(start.X + 48, start.Y - 72) : end;
+            double boxLeft = Math.Clamp(corner.X, 0, size.Width - boxWidth), boxTop = Math.Clamp(corner.Y, 0, size.Height - boxHeight);
+            var callout = new Drawing(page, AnnotationKind.TextBox, new PageRect(boxLeft, boxTop, boxLeft + boxWidth, boxTop + boxHeight),
+                [[new PagePoint(start.X, start.Y)]], _toolColor, 1);
+            _shownDrawings.Add(callout);
+            SetTool(DrawTool.None);
+            Drawn?.Invoke(callout);
+            return;
+        }
+
         bool textBox = _tool == DrawTool.TextBox;
         double minimum = textBox ? TextBoxMinimum : _toolWidth + 4;
         PageRect bounds;
@@ -431,7 +464,7 @@ internal sealed partial class DocumentView
         {
             if (drawing.Page == page)
             {
-                Draw(drawing.Kind, drawing.Bounds, drawing.Strokes, drawing.Color, drawing.Width);
+                Draw(drawing.Kind, drawing.Bounds, drawing.Strokes, drawing.Color, drawing.Width, drawing.Arrow);
             }
         }
 
@@ -446,16 +479,42 @@ internal sealed partial class DocumentView
             Draw(AnnotationKind.Drawing, default, strokes, _toolColor, _toolWidth);
         }
 
-        if (_shapeStart is Point a && _shapeEnd is Point b && _tool != DrawTool.Stamp)
+        if (_shapeStart is Point ca && _shapeEnd is Point cb && _tool == DrawTool.Callout)
+        {
+            var box = new PageRect(cb.X, cb.Y, cb.X + AddTextBox.DefaultWidth, cb.Y + TextBoxMinimum);
+            Draw(AnnotationKind.TextBox, box, [[new PagePoint(ca.X, ca.Y)]], _toolColor, 1);
+        }
+        else if (_shapeStart is Point la && _shapeEnd is Point lb && _tool is DrawTool.Line or DrawTool.Arrow)
+        {
+            Draw(AnnotationKind.Line, default, [[new PagePoint(la.X, la.Y), new PagePoint(lb.X, lb.Y)]], _toolColor, _toolWidth, _tool == DrawTool.Arrow);
+        }
+        else if (_shapeStart is Point a && _shapeEnd is Point b && _tool != DrawTool.Stamp)
         {
             Draw(_tool == DrawTool.Ellipse ? AnnotationKind.Ellipse : AnnotationKind.Rectangle,
                 new PageRect(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y)), [], _toolColor, _tool == DrawTool.TextBox ? 1 : _toolWidth);
         }
 
-        void Draw(AnnotationKind kind, PageRect bounds, IReadOnlyList<IReadOnlyList<PagePoint>> strokes, AnnotationColor color, double width)
+        void Draw(AnnotationKind kind, PageRect bounds, IReadOnlyList<IReadOnlyList<PagePoint>> strokes, AnnotationColor color, double width, bool arrow = false)
         {
             var brush = new SolidColorBrush(Color.FromRgb((byte)(color.R * 255), (byte)(color.G * 255), (byte)(color.B * 255)));
             var pen = new Pen(brush, width * scale, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            if (kind == AnnotationKind.Line && strokes is [[var from, var to]])
+            {
+                context.DrawLine(pen, At(from.X, from.Y), At(to.X, to.Y));
+                if (arrow)
+                {
+                    // As the document draws it: two strokes 30 degrees either side, at the end.
+                    double angle = Math.Atan2(to.Y - from.Y, to.X - from.X), length = Math.Max(8, width * 4);
+                    foreach (double side in new[] { -Math.PI / 6, Math.PI / 6 })
+                    {
+                        double turned = angle + Math.PI + side;
+                        context.DrawLine(pen, At(to.X + (length * Math.Cos(turned)), to.Y + (length * Math.Sin(turned))), At(to.X, to.Y));
+                    }
+                }
+
+                return;
+            }
+
             if (kind == AnnotationKind.Drawing)
             {
                 foreach (IReadOnlyList<PagePoint> points in strokes)
@@ -488,6 +547,14 @@ internal sealed partial class DocumentView
             if (kind == AnnotationKind.Stamp)
             {
                 return;
+            }
+
+            // A callout's leader, from the middle of the box's nearest side to the spot it points at.
+            if (kind == AnnotationKind.TextBox && strokes is [[var spot]])
+            {
+                double cx = (bounds.Left + bounds.Right) / 2, cy = (bounds.Top + bounds.Bottom) / 2;
+                (double X, double Y) side = spot.X < bounds.Left ? (bounds.Left, cy) : spot.X > bounds.Right ? (bounds.Right, cy) : spot.Y < bounds.Top ? (cx, bounds.Top) : (cx, bounds.Bottom);
+                context.DrawLine(new Pen(brush, scale, lineCap: PenLineCap.Round), At(side.X, side.Y), At(spot.X, spot.Y));
             }
 
             // Inside the bounds, as the document draws it.
