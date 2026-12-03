@@ -18,3 +18,8 @@ Thumbs.db
 # Test results
 TestResults/
 *.trx
+
+# Keep only licensing documents in the public docs folder
+/docs/*
+!/docs/licensing/
+!/docs/licensing/**
